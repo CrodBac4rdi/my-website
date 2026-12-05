@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useBackground } from "./BackgroundProvider";
-import { getImageUrl } from "@/lib/tmdb";
+import { getImageUrl } from "@/lib/tmdb-image";
 import { CheckCircle2, Image as ImageIcon, XCircle } from "lucide-react";
 
 export default function BackgroundGallery({ backgrounds }: { backgrounds: any[] }) {

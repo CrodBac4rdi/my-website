@@ -121,7 +121,7 @@ export default function RecommendationsCarousel() {
         <div ref={scroller} className="flex gap-5 overflow-x-auto scrollbar-hide px-4 md:px-8 pb-4">
           {loop.map((m: any, i: number) => (
             <div key={`${i}-${m.id}`} className="w-[150px] md:w-[170px] shrink-0">
-              <AnimeCard media={m} index={i % items.length} />
+              <AnimeCard media={m} index={i % items.length} sizes="170px" />
             </div>
           ))}
         </div>

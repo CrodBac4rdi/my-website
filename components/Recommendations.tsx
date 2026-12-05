@@ -1,30 +1,15 @@
-'use client';
-
-import { useEffect, useState } from "react";
 import AnimeCard from "./AnimeCard";
 import { Sparkles } from "lucide-react";
-import { getMediaDetails } from "@/lib/tmdb";
 
-export default function Recommendations({ animeId }: { animeId: string }) {
-  const [recommendations, setRecommendations] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+// Die Detailseite lädt TMDB-Empfehlungen bereits mit (append_to_response) → kein zweiter
+// Client-Fetch mit API-Key und kein fest verdrahtetes 'tv' mehr (Filme bekamen Serien-Vorschläge).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default function Recommendations({ items }: { items: any[] }) {
+  const recommendations = items
+    .filter((item, i, self) => self.findIndex((x) => x.id === item.id) === i)
+    .slice(0, 6);
 
-  useEffect(() => {
-    async function fetchRecs() {
-      try {
-        // Fetch recommendations from TMDB
-        const data = await getMediaDetails(animeId, 'tv');
-        setRecommendations(data?.recommendations?.results?.slice(0, 6) || []);
-      } catch (error) {
-        console.error("Failed to fetch recommendations:", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchRecs();
-  }, [animeId]);
-
-  if (loading || recommendations.length === 0) return null;
+  if (recommendations.length === 0) return null;
 
   return (
     <section className="space-y-8 container mx-auto">
@@ -39,11 +24,9 @@ export default function Recommendations({ animeId }: { animeId: string }) {
       </div>
       
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
-        {recommendations
-          .filter((item, i, self) => self.findIndex(x => x.id === item.id) === i)
-          .map((media, index) => (
-            <AnimeCard key={media.id} media={media} index={index} />
-          ))}
+        {recommendations.map((media, index) => (
+          <AnimeCard key={media.id} media={media} index={index} />
+        ))}
       </div>
     </section>
   );

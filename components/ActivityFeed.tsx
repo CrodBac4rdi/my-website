@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Activity, Bookmark, CheckCircle2, Star, ListPlus, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 
 type ActivityRow = {
   id: string;

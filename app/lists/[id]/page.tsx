@@ -9,7 +9,7 @@ import {
   Globe, Lock, List, X, Share2,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 import { toast } from '@/lib/toast';
 import { addListItemAction, removeListItemAction, setListVisibilityAction } from '@/lib/actions/lists';
 import AnimeCard from '@/components/AnimeCard';

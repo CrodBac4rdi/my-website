@@ -6,7 +6,8 @@ import SetBackgroundButton from '@/components/SetBackgroundButton';
 import Recommendations from '@/components/Recommendations';
 import ReviewSection from '@/components/ReviewSection';
 import RecordRecentView from '@/components/RecordRecentView';
-import { getMediaDetailWithFallback, getImageUrl } from '@/lib/tmdb';
+import { getMediaDetailWithFallback } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/seo';
 
@@ -310,7 +311,7 @@ export default async function MediaDetail({
       </div>
 
       <div className="space-y-16 pt-16 mt-16 border-t border-white/5">
-        <Recommendations animeId={resolvedParams.id} />
+        <Recommendations items={media.recommendations?.results ?? []} />
         <ReviewSection
           animeId={resolvedParams.id}
           mediaTitle={media.name || media.title || 'Unbekannt'}

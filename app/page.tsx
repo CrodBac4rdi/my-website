@@ -55,7 +55,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           <div className="flex gap-5 overflow-x-auto pb-4 scrollbar-hide">
             {trendingWeek.slice(0, 18).map((m: any, i: number) => (
               <div key={m.id} className="w-[150px] md:w-[168px] shrink-0">
-                <AnimeCard media={m} index={i} />
+                <AnimeCard media={m} index={i} sizes="170px" />
               </div>
             ))}
           </div>

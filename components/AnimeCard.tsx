@@ -7,7 +7,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 import { fetchTrailerKey } from '@/lib/actions';
 import { toast } from '@/lib/toast';
 import { addToWatchlistAction, removeFromWatchlistAction } from '@/lib/actions/watchlist';
@@ -35,6 +35,8 @@ interface AnimeCardProps {
   watchlistRating?: number;
   onStatusChange?: (status: string) => void;
   onRatingChange?: (rating: number) => void;
+  /** Für Reihen mit fester Kartenbreite (z.B. "170px"); Default passt zu den 2–6-spaltigen Grids. */
+  sizes?: string;
 }
 
 export default function AnimeCard({
@@ -44,6 +46,7 @@ export default function AnimeCard({
   watchlistRating,
   onStatusChange,
   onRatingChange,
+  sizes = '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw',
 }: AnimeCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [isOnWatchlist, setIsOnWatchlist] = useState(false);
@@ -153,7 +156,7 @@ export default function AnimeCard({
             src={getImageUrl(media.poster_path)}
             alt=""
             fill
-            sizes="(max-width: 768px) 50vw, (max-width: 1280px) 25vw, 200px"
+            sizes={sizes}
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
         )}

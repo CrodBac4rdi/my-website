@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Check, ImagePlus, Loader2 } from 'lucide-react';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 
 // Banner-Auswahl aus denselben Anime-Backdrops wie die App-Hintergründe.
 export default function BannerPicker({

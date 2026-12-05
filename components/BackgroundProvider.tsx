@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
-import { getImageUrl, isTmdbImage } from '@/lib/tmdb';
+import { getImageUrl, isTmdbImage } from '@/lib/tmdb-image';
 
 type BackgroundContextType = {
   backgroundUrl: string | null;

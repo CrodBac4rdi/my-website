@@ -9,7 +9,7 @@ import {
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { getImageUrl, isTmdbImage } from '@/lib/tmdb';
+import { getImageUrl, isTmdbImage } from '@/lib/tmdb-image';
 import AnimeCard from '@/components/AnimeCard';
 import ActivityFeed from '@/components/ActivityFeed';
 import AvatarPicker from '@/components/AvatarPicker';

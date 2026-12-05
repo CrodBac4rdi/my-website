@@ -8,7 +8,7 @@ import {
   Calendar, List as ListIcon, User, Download, CornerDownLeft, Loader2, Users, HelpCircle, Sparkles,
 } from 'lucide-react';
 import Image from 'next/image';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 import { getRecentMedia, type RecentItem } from '@/lib/recentHistory';
 
 type NavCommand = {

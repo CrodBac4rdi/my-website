@@ -9,7 +9,7 @@ import { getProfileByUsername, getWatchlistStats } from '@/lib/services/profile'
 import { getWatchlist } from '@/lib/services/watchlist';
 import { getPublicListsByUser } from '@/lib/services/lists';
 import { getFollowCounts, isFollowing } from '@/lib/services/follows';
-import { getImageUrl, isTmdbImage } from '@/lib/tmdb';
+import { getImageUrl, isTmdbImage } from '@/lib/tmdb-image';
 import AnimeCard from '@/components/AnimeCard';
 import FollowSection from '@/components/FollowSection';
 

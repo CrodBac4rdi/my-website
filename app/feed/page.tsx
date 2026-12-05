@@ -5,7 +5,7 @@ import { pageMetadata } from '@/lib/seo';
 import { Activity, Bookmark, CheckCircle2, Star, ListPlus, Users, Compass } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getSocialFeed } from '@/lib/services/follows';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 
 export const metadata = pageMetadata({
   title: 'Feed',

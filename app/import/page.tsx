@@ -80,14 +80,14 @@ export default function ImportPage() {
         <div className="w-20 h-20 bg-primary-500/10 rounded-3xl mx-auto flex items-center justify-center border border-primary-500/20">
           <Database size={40} className="text-primary-500" />
         </div>
-        <h1 className="font-display text-4xl font-bold">Listen-Import</h1>
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">Listen-Import</h1>
         <p className="text-muted text-lg">
           Migriere deine Watchlist von MyAnimeList (MAL) oder AniList. Titel werden via TMDB
           abgeglichen.
         </p>
       </div>
 
-      <div className="bg-elev/50 border border-line p-8 md:p-10 rounded-[2.5rem] space-y-8">
+      <div className="bg-elev/50 border border-line p-8 md:p-10 rounded-2xl space-y-8">
         {/* FILE PICKER */}
         <div className="border-2 border-dashed border-line-strong rounded-3xl p-10 hover:bg-surface-3/50 transition-colors relative text-center">
           <input
@@ -110,7 +110,7 @@ export default function ImportPage() {
 
         {entries && !done && (
           <p className="text-center text-muted font-medium">
-            <span className="font-black text-white">{entries.length}</span> Einträge erkannt.
+            <span className="font-black text-fg">{entries.length}</span> Einträge erkannt.
           </p>
         )}
 
@@ -134,7 +134,7 @@ export default function ImportPage() {
           <button
             onClick={handleImport}
             disabled={!entries || importing}
-            className="bg-primary-600 hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-4 px-10 rounded-2xl w-full flex justify-center items-center gap-2 transition-all shadow-xl shadow-primary-500/20"
+            className="bg-primary-600 hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed text-on-obi font-bold py-4 px-10 rounded-2xl w-full flex justify-center items-center gap-2 transition-all shadow-xl"
           >
             {importing ? <Loader2 size={24} className="animate-spin" /> : <Database size={24} />}
             {importing ? 'Importiere…' : 'Import starten'}
@@ -147,14 +147,14 @@ export default function ImportPage() {
             <div className="flex items-center justify-center gap-8">
               <div className="text-center">
                 <CheckCircle2 size={40} className="mx-auto text-green-500" />
-                <p className="text-2xl font-black text-white mt-2">{importedCount}</p>
-                <p className="text-xs text-faint uppercase tracking-wider">importiert</p>
+                <p className="text-2xl font-black text-fg mt-2">{importedCount}</p>
+                <p className="text-xs text-faint">importiert</p>
               </div>
               {failedCount > 0 && (
                 <div className="text-center">
                   <XCircle size={40} className="mx-auto text-danger" />
-                  <p className="text-2xl font-black text-white mt-2">{failedCount}</p>
-                  <p className="text-xs text-faint uppercase tracking-wider">ohne Treffer</p>
+                  <p className="text-2xl font-black text-fg mt-2">{failedCount}</p>
+                  <p className="text-xs text-faint">ohne Treffer</p>
                 </div>
               )}
             </div>

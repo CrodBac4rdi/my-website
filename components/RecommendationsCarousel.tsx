@@ -73,7 +73,7 @@ export default function RecommendationsCarousel() {
             <Sparkles className="text-primary-400" size={22} />
           </div>
           <div>
-            <p className="text-[11px] font-bold text-primary-400 uppercase tracking-[0.2em]">Für dich</p>
+            <p className="text-[11px] font-bold text-primary-400">Für dich</p>
             <h2 className="font-display text-2xl md:text-3xl font-bold text-fg tracking-tight leading-none">
               Wegen deiner Watchlist
             </h2>

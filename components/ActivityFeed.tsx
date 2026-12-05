@@ -91,9 +91,9 @@ export default function ActivityFeed() {
             )}
             <div className="min-w-0 flex-1">
               <p className="text-sm text-muted leading-tight">
-                <span className="font-bold text-white">{title}</span> {label}
+                <span className="font-bold text-fg">{title}</span> {label}
               </p>
-              <p className="text-[10px] text-faint uppercase tracking-wider mt-0.5">
+              <p className="text-[10px] text-faint mt-0.5">
                 {new Date(a.created_at).toLocaleDateString('de-DE')}
               </p>
             </div>

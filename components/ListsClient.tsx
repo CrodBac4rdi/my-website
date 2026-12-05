@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { Loader2, Plus, List, Trash2, Globe, Lock } from 'lucide-react';
+import { Loader2, Plus, Trash2, Globe, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from '@/lib/toast';
 import { createListAction, deleteListAction } from '@/lib/actions/lists';
@@ -54,8 +54,8 @@ export default function ListsClient({ initialLists }: { initialLists: CustomList
   return (
     <div className="max-w-5xl mx-auto pb-20 space-y-12 pt-8">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-4xl font-bold flex items-center gap-4">
-          <List className="text-primary-500" size={40} /> Meine Listen
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">
+          Meine Listen
         </h1>
       </div>
 
@@ -73,7 +73,7 @@ export default function ListsClient({ initialLists }: { initialLists: CustomList
           <button
             type="submit"
             disabled={creating}
-            className="bg-primary-600 hover:bg-primary-500 text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 transition-colors disabled:opacity-50"
+            className="bg-primary-600 hover:bg-primary-500 text-on-obi font-bold px-6 py-3 rounded-xl flex items-center gap-2 transition-colors disabled:opacity-50"
           >
             {creating ? <Loader2 className="animate-spin" size={20} /> : <Plus size={20} />}
             Erstellen
@@ -96,7 +96,7 @@ export default function ListsClient({ initialLists }: { initialLists: CustomList
                 <div className="flex items-center gap-2 mb-2">
                   <h3 className="text-xl font-bold truncate">{list.name}</h3>
                   <span
-                    className={`shrink-0 inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
+                    className={`shrink-0 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       list.is_public
                         ? 'bg-success/10 border-success/30 text-success'
                         : 'bg-surface-3 border-line text-faint'

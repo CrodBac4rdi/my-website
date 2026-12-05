@@ -185,12 +185,11 @@ export default function ReviewSection({
 
       {/* REVIEW FORM */}
       {user ? (
-        <form onSubmit={handleSubmit} className="bg-elev/50 border border-line p-8 md:p-10 rounded-[2.5rem] space-y-8 backdrop-blur-md relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-64 h-64 bg-primary-600/5 blur-[100px] pointer-events-none" />
+        <form onSubmit={handleSubmit} className="bg-elev/50 border border-line p-8 md:p-10 rounded-2xl space-y-8 relative overflow-hidden">
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
             <div className="space-y-1">
-              <span className="text-xs font-bold text-faint uppercase tracking-widest block">Deine Wertung</span>
+              <span className="text-xs font-bold text-faint block">Deine Wertung</span>
               <p className="text-muted font-medium">Wie gefällt dir dieser Titel?</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -201,7 +200,7 @@ export default function ReviewSection({
                   onClick={() => setRating(num)}
                   className={`w-10 h-10 rounded-xl font-bold transition-all border flex items-center justify-center ${
                     rating >= num
-                      ? 'bg-primary-600 border-primary-500 text-white shadow-lg shadow-primary-500/20'
+                      ? 'bg-primary-600 border-primary-500 text-on-obi shadow-lg'
                       : 'bg-bg border-line text-faint hover:border-line-strong'
                   }`}
                 >
@@ -237,7 +236,7 @@ export default function ReviewSection({
             <button
               type="submit"
               disabled={submitting || newReview.trim().length < 10}
-              className="bg-primary-600 hover:bg-primary-500 text-white font-bold py-4 px-10 rounded-2xl transition-all shadow-xl shadow-primary-500/20 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="bg-primary-600 hover:bg-primary-500 text-on-obi font-bold py-4 px-10 rounded-2xl transition-all shadow-xl flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? <Loader2 size={24} className="animate-spin" /> : <Send size={20} />}
               Feedback abschicken
@@ -245,7 +244,7 @@ export default function ReviewSection({
           </div>
         </form>
       ) : (
-        <div className="bg-elev/30 border border-line border-dashed p-12 rounded-[2.5rem] text-center">
+        <div className="bg-elev/30 border border-line border-dashed p-12 rounded-2xl text-center">
           <p className="text-muted font-medium text-lg">Logge dich ein, um deine Meinung zu teilen!</p>
         </div>
       )}
@@ -263,7 +262,7 @@ export default function ReviewSection({
               const spoilerRevealed = revealedSpoilers.has(review.id);
 
               return (
-                <div key={review.id} className="bg-elev/40 border border-line p-8 rounded-[2rem] space-y-6 hover:border-line-strong transition-colors">
+                <div key={review.id} className="bg-elev/40 border border-line p-8 rounded-2xl space-y-6 hover:border-line-strong transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 bg-surface-3 rounded-2xl flex items-center justify-center border border-line-strong overflow-hidden">
@@ -277,7 +276,7 @@ export default function ReviewSection({
                         <h4 className="font-bold text-fg text-lg leading-none">
                           {review.profiles?.username || 'Anonymer User'}
                         </h4>
-                        <p className="text-[10px] font-bold text-faint uppercase tracking-widest mt-1.5">
+                        <p className="text-[10px] font-bold text-faint mt-1.5">
                           {new Date(review.created_at).toLocaleDateString('de-DE')}
                           {review.updated_at !== review.created_at && ' · bearbeitet'}
                         </p>
@@ -311,7 +310,7 @@ export default function ReviewSection({
                         onClick={() => toggleSpoiler(review.id)}
                         className="absolute inset-0 flex items-center justify-center"
                       >
-                        <span className="bg-danger/90 text-white font-bold px-4 py-2 rounded-xl text-sm backdrop-blur-sm">
+                        <span className="bg-danger/90 text-fg font-bold px-4 py-2 rounded-xl text-sm">
                           ⚠ Spoiler anzeigen
                         </span>
                       </button>
@@ -329,7 +328,7 @@ export default function ReviewSection({
                     title={user ? undefined : 'Bitte zuerst einloggen'}
                     className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                       votedIds.has(review.id)
-                        ? 'bg-primary-600 border-primary-500 text-white'
+                        ? 'bg-primary-600 border-primary-500 text-on-obi'
                         : 'bg-surface-3 border-line-strong text-muted hover:text-fg hover:border-primary-500/50'
                     }`}
                   >

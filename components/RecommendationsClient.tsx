@@ -21,10 +21,7 @@ export default function RecommendationsClient() {
   return (
     <div className="max-w-[1500px] mx-auto pb-24 pt-8 space-y-8">
       <header className="space-y-3">
-        <div className="flex items-center gap-2 text-primary-400 font-bold uppercase tracking-[0.2em] text-xs">
-          <Sparkles size={16} /> Für dich
-        </div>
-        <h1 className="font-display text-4xl md:text-5xl font-bold text-fg tracking-tight">Wegen deiner Watchlist</h1>
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">Wegen deiner Watchlist</h1>
         <p className="text-muted max-w-xl">
           Vorschläge auf Basis der Titel, die du zuletzt gemerkt hast – ganz ohne KI, rein aus den Verknüpfungen von TMDB.
         </p>

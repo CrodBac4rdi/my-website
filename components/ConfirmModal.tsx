@@ -49,7 +49,7 @@ export default function ConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60"
       onClick={onCancel}
     >
       <div
@@ -77,7 +77,7 @@ export default function ConfirmModal({
 
         {requireText && (
           <div className="space-y-2">
-            <label htmlFor={inputId} className="text-[11px] font-bold text-faint uppercase tracking-wider">
+            <label htmlFor={inputId} className="text-[11px] font-bold text-faint">
               Tippe <span className="text-fg">{requireText}</span> zum Bestätigen
             </label>
             <input
@@ -86,7 +86,7 @@ export default function ConfirmModal({
               autoComplete="off"
               spellCheck={false}
               onChange={(e) => setTyped(e.target.value)}
-              className="w-full bg-white/[.04] border border-line rounded-md px-3.5 py-2.5 text-sm text-fg focus:outline-none focus:border-danger focus:ring-2 focus:ring-danger/30"
+              className="w-full bg-surface-1 border border-line rounded-md px-3.5 py-2.5 text-sm text-fg focus:outline-none focus:border-danger focus:ring-2 focus:ring-danger/30"
               placeholder={requireText}
               autoFocus
             />
@@ -99,7 +99,7 @@ export default function ConfirmModal({
             onClick={onCancel}
             disabled={loading}
             autoFocus={!requireText}
-            className="px-5 h-11 rounded-md text-sm font-medium text-muted hover:bg-white/[.05] transition disabled:opacity-50"
+            className="px-5 h-11 rounded-md text-sm font-medium text-muted hover:bg-surface-1 transition disabled:opacity-50"
           >
             {cancelLabel}
           </button>
@@ -110,7 +110,7 @@ export default function ConfirmModal({
             className={`inline-flex items-center gap-2 px-5 h-11 rounded-md text-sm font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none ${
               danger
                 ? 'bg-danger/15 text-danger border border-danger/40 hover:bg-danger/25'
-                : 'bg-primary-600 hover:bg-primary-500 text-white shadow-glow'
+                : 'bg-primary-600 hover:bg-primary-500 text-on-obi shadow-glow'
             }`}
           >
             {loading && <Loader2 size={16} className="animate-spin" aria-hidden />}

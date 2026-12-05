@@ -1,5 +1,4 @@
 import AnimeCard from "./AnimeCard";
-import { Sparkles } from "lucide-react";
 
 // Die Detailseite lädt TMDB-Empfehlungen bereits mit (append_to_response) → kein zweiter
 // Client-Fetch mit API-Key und kein fest verdrahtetes 'tv' mehr (Filme bekamen Serien-Vorschläge).
@@ -12,22 +11,17 @@ export default function Recommendations({ items }: { items: any[] }) {
   if (recommendations.length === 0) return null;
 
   return (
-    <section className="space-y-8 container mx-auto">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-primary-500/10 rounded-xl border border-primary-500/20">
-            <Sparkles className="text-primary-400" size={24} />
-          </div>
-          <h2 className="font-display text-3xl font-bold tracking-tight">Vorschläge</h2>
-        </div>
-        <div className="h-px flex-1 bg-gradient-to-r from-line to-transparent ml-8 hidden md:block"></div>
-      </div>
-      
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
+    <section aria-labelledby="similar">
+      <h2 id="similar" className="font-display text-[28px] leading-none">
+        Ähnliche Titel
+      </h2>
+      <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-6">
         {recommendations.map((media, index) => (
-          <AnimeCard key={media.id} media={media} index={index} />
+          <li key={media.id}>
+            <AnimeCard media={media} index={index} sizes="(min-width: 1024px) 200px, (min-width: 640px) 30vw, 45vw" />
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

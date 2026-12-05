@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { Dela_Gothic_One, Zen_Kaku_Gothic_New } from "next/font/google";
 import "./globals.css";
 import Header from "../components/header";
 import { Analytics } from "@vercel/analytics/next";
@@ -8,15 +8,15 @@ import { ThemeProvider } from "../components/ThemeProvider";
 import { I18nProvider } from "../lib/i18n";
 import { SITE_URL, SITE_NAME, DEFAULT_TITLE, SITE_DESCRIPTION } from "../lib/seo";
 
-// Cinematic Dark Glass: Space Grotesk (Display), Inter (UI), JetBrains Mono (Code/Tokens)
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const grotesk = Space_Grotesk({
+// Obi: Dela Gothic One (Titel, wie Obi-Werbezeilen) + Zen Kaku Gothic New (Text/UI).
+// Beide stammen aus japanischer Drucktypografie; japanische Glyphen fallen auf System-Gothic zurück.
+const dela = Dela_Gothic_One({ weight: "400", subsets: ["latin"], variable: "--font-dela", display: "swap" });
+const zenKaku = Zen_Kaku_Gothic_New({
+  weight: ["400", "500", "700"],
   subsets: ["latin"],
-  variable: "--font-grotesk",
+  variable: "--font-zenkaku",
   display: "swap",
-  weight: ["500", "600", "700"],
 });
-const jbmono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jbmono", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -60,7 +60,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060711",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#10111d" },
+    { media: "(prefers-color-scheme: light)", color: "#efe9dc" },
+  ],
 };
 
 import { BackgroundProvider } from "../components/BackgroundProvider";
@@ -75,13 +78,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="de" suppressHydrationWarning>
-      <body className={`${inter.variable} ${grotesk.variable} ${jbmono.variable} bg-bg text-fg min-h-screen flex flex-col antialiased selection:bg-primary-600 selection:text-white transition-colors duration-300`}>
+      <body className={`${dela.variable} ${zenKaku.variable} bg-bg text-fg min-h-screen flex flex-col antialiased`}>
         <ThemeProvider>
         <I18nProvider>
         <BackgroundProvider>
           <a
             href="#main"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[400] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-primary-600 focus:text-white focus:font-semibold"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[400] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-obi focus:text-on-obi focus:font-bold"
           >
             Zum Inhalt springen
           </a>

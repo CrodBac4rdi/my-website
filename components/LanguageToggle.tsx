@@ -9,7 +9,7 @@ export default function LanguageToggle() {
     <button
       onClick={() => setLanguage(language === 'de' ? 'en' : 'de')}
       aria-label={`Sprache ${language.toUpperCase()} – wechseln zu ${language === 'de' ? 'EN' : 'DE'}`}
-      className="p-2 bg-elev/50 dark:bg-white/10 rounded-xl border border-line dark:border-white/20 text-slate-800 dark:text-white hover:bg-slate-200 dark:hover:bg-white/20 transition-all font-bold text-xs uppercase"
+      className="flex size-9 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-line-strong hover:text-fg text-xs font-bold uppercase"
     >
       {language}
     </button>

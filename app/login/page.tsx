@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { Mail, Lock, Film, AlertCircle, ArrowRight, Loader2, ArrowLeft } from 'lucide-react';
+import { Mail, Lock, AlertCircle, ArrowRight, Loader2, ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
@@ -11,7 +11,7 @@ const inputClass =
   'w-full bg-white/[.04] border border-line rounded-md py-3.5 pl-12 pr-4 text-sm text-fg placeholder:text-faint transition hover:border-line-strong focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30';
 const iconClass =
   'absolute left-4 top-1/2 -translate-y-1/2 text-faint group-focus-within:text-primary-500 transition-colors';
-const labelClass = 'block mb-2 text-[11px] font-bold text-faint uppercase tracking-wider ml-1';
+const labelClass = 'block mb-2 text-sm font-bold text-muted';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -79,23 +79,16 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center p-4">
-      <div className="w-full max-w-md glass p-10 rounded-2xl relative overflow-hidden">
-        <div className="absolute -top-24 -left-24 w-48 h-48 bg-primary-500/20 blur-[100px] pointer-events-none" />
-
-        <div className="flex justify-center mb-10">
-          <div className="bg-primary-600/10 p-4 rounded-xl border border-primary-500/20 text-primary-500">
-            <Film size={40} />
-          </div>
-        </div>
+      <div className="w-full max-w-md glass p-8 md:p-10 rounded-2xl relative overflow-hidden">
 
         <div className="text-center space-y-2 mb-10">
-          <h2 className="text-3xl font-display font-bold text-fg tracking-tight">
+          <h1 className="font-display text-3xl">
             {mode === 'reset' ? 'Passwort zurücksetzen' : 'Willkommen zurück'}
-          </h2>
+          </h1>
           <p className="text-muted font-medium">
             {mode === 'reset'
               ? 'Wir schicken dir einen Reset-Link per E-Mail.'
-              : 'Logge dich ein, um deine Watchlist zu verwalten.'}
+              : 'Melde dich an, um deine Watchlist zu führen.'}
           </p>
         </div>
 
@@ -132,7 +125,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-primary-600 hover:bg-primary-500 text-white py-3.5 rounded-md font-semibold transition disabled:opacity-50 shadow-glow flex items-center justify-center gap-2 active:scale-[.98]"
+                className="w-full bg-primary-600 hover:bg-primary-500 text-on-obi py-3.5 rounded-md font-semibold transition disabled:opacity-50 shadow-glow flex items-center justify-center gap-2 active:scale-[.98]"
               >
                 {loading ? <Loader2 className="animate-spin" size={20} /> : 'Reset-Link senden'}
               </button>
@@ -191,7 +184,7 @@ export default function LoginPage() {
               <button
                 onClick={handleSignIn}
                 disabled={loading}
-                className="w-full bg-primary-600 hover:bg-primary-500 text-white py-3.5 rounded-md font-semibold transition disabled:opacity-50 shadow-glow flex items-center justify-center gap-2 group active:scale-[.98]"
+                className="w-full bg-primary-600 hover:bg-primary-500 text-on-obi py-3.5 rounded-md font-semibold transition disabled:opacity-50 shadow-glow flex items-center justify-center gap-2 group active:scale-[.98]"
               >
                 {loading
                   ? <Loader2 className="animate-spin" size={20} />
@@ -200,7 +193,7 @@ export default function LoginPage() {
               <button
                 onClick={handleSignUp}
                 disabled={loading}
-                className="w-full bg-white/[.06] hover:bg-white/[.1] text-fg py-3.5 rounded-md font-semibold transition border border-line backdrop-blur"
+                className="w-full bg-surface-1 hover:bg-surface-3 text-fg py-3.5 rounded-md font-semibold transition border border-line"
               >
                 Neu hier? Registrieren
               </button>

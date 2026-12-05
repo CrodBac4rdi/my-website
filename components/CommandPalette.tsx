@@ -228,10 +228,10 @@ export default function CommandPalette({ authed }: { authed: boolean }) {
       aria-modal="true"
       aria-label="Befehlspalette"
     >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/60" />
 
       <div
-        className="relative w-full max-w-xl bg-elev/95 border border-line-strong rounded-2xl shadow-pop overflow-hidden backdrop-blur-xl"
+        className="relative w-full max-w-xl bg-elev/95 border border-line-strong rounded-2xl shadow-pop overflow-hidden"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* INPUT */}
@@ -261,7 +261,7 @@ export default function CommandPalette({ authed }: { authed: boolean }) {
 
           {recentCount > 0 && (
             <div className="px-2">
-              <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-faint">Zuletzt angesehen</p>
+              <p className="px-3 py-1.5 text-[10px] font-bold text-faint">Zuletzt angesehen</p>
               {recent.map((m, i) => {
                 const idx = i;
                 return (
@@ -271,7 +271,7 @@ export default function CommandPalette({ authed }: { authed: boolean }) {
                     onMouseMove={() => setActive(idx)}
                     onClick={() => activate(idx)}
                     className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors ${
-                      active === idx ? 'bg-primary-600/20 text-fg' : 'text-muted hover:bg-white/[.04]'
+                      active === idx ? 'bg-primary-600/20 text-fg' : 'text-muted hover:bg-surface-1'
                     }`}
                   >
                     <Image
@@ -297,7 +297,7 @@ export default function CommandPalette({ authed }: { authed: boolean }) {
 
           {navCount > 0 && (
             <div className="px-2 mt-1">
-              <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-faint">Navigation</p>
+              <p className="px-3 py-1.5 text-[10px] font-bold text-faint">Navigation</p>
               {navMatches.map((c, i) => {
                 const idx = recentCount + i;
                 return (
@@ -307,7 +307,7 @@ export default function CommandPalette({ authed }: { authed: boolean }) {
                     onMouseMove={() => setActive(idx)}
                     onClick={() => activate(idx)}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${
-                      active === idx ? 'bg-primary-600/20 text-fg' : 'text-muted hover:bg-white/[.04]'
+                      active === idx ? 'bg-primary-600/20 text-fg' : 'text-muted hover:bg-surface-1'
                     }`}
                   >
                     <span className={active === idx ? 'text-primary-400' : 'text-faint'}>{c.icon}</span>
@@ -321,7 +321,7 @@ export default function CommandPalette({ authed }: { authed: boolean }) {
 
           {results.length > 0 && (
             <div className="px-2 mt-1">
-              <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-faint">Treffer</p>
+              <p className="px-3 py-1.5 text-[10px] font-bold text-faint">Treffer</p>
               {results.map((m, i) => {
                 const idx = navCount + i;
                 return (
@@ -331,7 +331,7 @@ export default function CommandPalette({ authed }: { authed: boolean }) {
                     onMouseMove={() => setActive(idx)}
                     onClick={() => activate(idx)}
                     className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors ${
-                      active === idx ? 'bg-primary-600/20 text-fg' : 'text-muted hover:bg-white/[.04]'
+                      active === idx ? 'bg-primary-600/20 text-fg' : 'text-muted hover:bg-surface-1'
                     }`}
                   >
                     <Image

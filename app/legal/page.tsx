@@ -1,14 +1,12 @@
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Shield, FileText, Code2, AlertTriangle, Database, Sparkles } from "lucide-react";
+import { FileText, Code2, AlertTriangle, Database, Sparkles } from "lucide-react";
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata({
   title: 'Legal & Privacy',
   description: 'Rechtliche Informationen, TMDB Credits und Datenschutzrichtlinien.',
-  path: '/legal',
-});
+  path: '/legal' });
 
 export default function LegalPage() {
   return (
@@ -16,10 +14,7 @@ export default function LegalPage() {
 
       {/* HEADER */}
       <div className="space-y-5 text-center max-w-2xl mx-auto">
-        <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary-500/10 border border-primary-500/20 text-primary-400 rounded-full font-bold tracking-widest uppercase text-xs">
-          <Shield size={14} /> Rechtliches & Sicherheit
-        </div>
-        <h1 className="font-display text-4xl md:text-6xl font-bold text-fg tracking-tight">
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">
           Legal &amp; Privacy
         </h1>
         <p className="text-muted text-lg leading-relaxed">
@@ -33,16 +28,16 @@ export default function LegalPage() {
         {/* SIDEBAR NAVIGATION */}
         <aside className="lg:col-span-1">
           <nav className="sticky top-32 p-4 glass rounded-2xl flex flex-col gap-1">
-            <a href="#tmdb" className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/[.06] transition-colors text-muted hover:text-fg font-medium">
+            <a href="#tmdb" className="flex items-center gap-3 p-3 rounded-xl hover:bg-surface-1 transition-colors text-muted hover:text-fg font-medium">
               <Code2 size={18} className="text-primary-400" /> API &amp; Credits
             </a>
-            <a href="#privacy" className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/[.06] transition-colors text-muted hover:text-fg font-medium">
+            <a href="#privacy" className="flex items-center gap-3 p-3 rounded-xl hover:bg-surface-1 transition-colors text-muted hover:text-fg font-medium">
               <Database size={18} className="text-success" /> Privacy Policy
             </a>
-            <a href="#tos" className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/[.06] transition-colors text-muted hover:text-fg font-medium">
+            <a href="#tos" className="flex items-center gap-3 p-3 rounded-xl hover:bg-surface-1 transition-colors text-muted hover:text-fg font-medium">
               <FileText size={18} className="text-primary-400" /> Terms of Service
             </a>
-            <a href="#dmca" className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/[.06] transition-colors text-muted hover:text-fg font-medium">
+            <a href="#dmca" className="flex items-center gap-3 p-3 rounded-xl hover:bg-surface-1 transition-colors text-muted hover:text-fg font-medium">
               <AlertTriangle size={18} className="text-danger" /> DMCA Disclaimer
             </a>
           </nav>
@@ -57,16 +52,7 @@ export default function LegalPage() {
               <Code2 className="text-primary-400" /> TMDB API &amp; Credits
             </h2>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 p-6 bg-primary-600/10 border border-primary-700/30 rounded-xl">
-              <div className="w-20 h-20 flex-shrink-0">
-                <Image
-                  src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cb3fd056e3f7162571d2862136e586114848f2d2249d43cc94edb2a.svg"
-                  alt="TMDB Logo"
-                  width={80}
-                  height={80}
-                  unoptimized
-                  className="w-full h-full object-contain"
-                />
-              </div>
+              {/* Die frühere Logo-URL von themoviedb.org liefert 403; offizielles Logo als Datei in /public ablegen. */}
               <div className="space-y-2">
                 <p className="text-lg font-bold text-fg">The Movie Database (TMDB)</p>
                 <p className="text-muted leading-relaxed italic">
@@ -168,7 +154,7 @@ export default function LegalPage() {
 
       {/* VIBECODED CREDIT */}
       <div className="max-w-2xl mx-auto text-center space-y-3 pt-4">
-        <div className="inline-flex items-center gap-2 px-4 py-2 bg-surface-2 border border-line rounded-full text-faint text-xs font-bold uppercase tracking-widest">
+        <div className="inline-flex items-center gap-2 px-4 py-2 bg-surface-2 border border-line rounded-full text-faint text-xs font-bold">
           <Sparkles size={14} className="text-primary-400" /> Made with AI
         </div>
         <p className="text-muted leading-relaxed">

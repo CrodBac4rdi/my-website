@@ -100,7 +100,7 @@ export default function PushToggle() {
       className={`inline-flex items-center gap-2 h-10 px-4 rounded-lg text-sm font-semibold transition disabled:opacity-60 ${
         enabled
           ? 'bg-surface-3 border border-line-strong text-fg hover:border-danger/40 hover:text-danger'
-          : 'bg-primary-600 hover:bg-primary-500 text-white shadow-glow'
+          : 'bg-primary-600 hover:bg-primary-500 text-on-obi shadow-glow'
       }`}
     >
       {loading ? <Loader2 size={16} className="animate-spin" /> : enabled ? <BellOff size={16} /> : <Bell size={16} />}

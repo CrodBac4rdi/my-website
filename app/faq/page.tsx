@@ -1,51 +1,41 @@
 import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
-import { HelpCircle, ChevronDown, Sparkles, Smartphone } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import InstallButton from '@/components/InstallButton';
 
 export const metadata = pageMetadata({
   title: 'FAQ',
   description: 'Häufige Fragen zu HORIZON – Watchlist, Profile, Daten und App-Installation.',
-  path: '/faq',
-});
+  path: '/faq' });
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: 'Was ist HORIZON?',
-    a: 'HORIZON ist dein persönliches Logbuch für Anime, Serien und Filme: entdecken, auf die Watchlist setzen, mit Status & Rating pflegen, Listen bauen und Reviews lesen.',
-  },
+    a: 'HORIZON ist dein persönliches Logbuch für Anime, Serien und Filme: entdecken, auf die Watchlist setzen, mit Status & Rating pflegen, Listen bauen und Reviews lesen.' },
   {
     q: 'Kostet HORIZON etwas?',
-    a: 'Nein. HORIZON ist ein privates Hobby-Projekt und komplett kostenlos – keine Abos, keine versteckten Kosten, keine Werbung.',
-  },
+    a: 'Nein. HORIZON ist ein privates Hobby-Projekt und komplett kostenlos – keine Abos, keine versteckten Kosten, keine Werbung.' },
   {
     q: 'Woher kommen die Daten?',
-    a: 'Alle Titel, Cover, Trailer und Metadaten stammen von TMDB (The Movie Database) und werden serverseitig zwischengespeichert. HORIZON selbst hostet keine Streams.',
-  },
+    a: 'Alle Titel, Cover, Trailer und Metadaten stammen von TMDB (The Movie Database) und werden serverseitig zwischengespeichert. HORIZON selbst hostet keine Streams.' },
   {
     q: 'Wie funktioniert die Watchlist?',
-    a: 'Über das „+" auf jeder Karte landet ein Titel auf deiner Watchlist. Dort setzt du einen Status (geplant, schaut, abgeschlossen, pausiert, abgebrochen) und eine Bewertung von 1–10.',
-  },
+    a: 'Über das „+" auf jeder Karte landet ein Titel auf deiner Watchlist. Dort setzt du einen Status (geplant, schaut, abgeschlossen, pausiert, abgebrochen) und eine Bewertung von 1–10.' },
   {
     q: 'Was bedeutet ein öffentliches Profil?',
-    a: 'Standardmäßig ist dein Profil privat. Stellst du es öffentlich, sind Username, Profilbild und Watchlist sichtbar – Statistiken, Bio und Aktivität schaltest du einzeln dazu. Erreichbar unter /u/deinname.',
-  },
+    a: 'Standardmäßig ist dein Profil privat. Stellst du es öffentlich, sind Username, Profilbild und Watchlist sichtbar – Statistiken, Bio und Aktivität schaltest du einzeln dazu. Erreichbar unter /u/deinname.' },
   {
     q: 'Kann ich anderen folgen?',
-    a: 'Ja. Öffentlichen Profilen kannst du folgen; ihre Aktivitäten erscheinen dann in deinem Feed. Privaten Profilen kann man nicht folgen.',
-  },
+    a: 'Ja. Öffentlichen Profilen kannst du folgen; ihre Aktivitäten erscheinen dann in deinem Feed. Privaten Profilen kann man nicht folgen.' },
   {
     q: 'Werden meine Daten verkauft?',
-    a: 'Nein. Es gibt kein Tracking zu Werbezwecken und keinen Datenverkauf. Details stehen unter Legal & Privacy.',
-  },
+    a: 'Nein. Es gibt kein Tracking zu Werbezwecken und keinen Datenverkauf. Details stehen unter Legal & Privacy.' },
   {
     q: 'Wie lösche ich meinen Account?',
-    a: 'Im Profil unter „Danger Zone" → „Account löschen". Das entfernt Profil, Watchlist, Listen, Reviews und Benachrichtigungen unwiderruflich.',
-  },
+    a: 'Im Profil unter „Danger Zone" → „Account löschen". Das entfernt Profil, Watchlist, Listen, Reviews und Benachrichtigungen unwiderruflich.' },
   {
     q: 'Gibt es Episoden-Tracking?',
-    a: 'Bewusst nicht. Manuelles Abhaken einzelner Folgen pflegt auf Dauer niemand – die Watchlist mit Status hält den Überblick schlanker.',
-  },
+    a: 'Bewusst nicht. Manuelles Abhaken einzelner Folgen pflegt auf Dauer niemand – die Watchlist mit Status hält den Überblick schlanker.' },
 ];
 
 function Item({ q, a }: { q: string; a: React.ReactNode }) {
@@ -64,18 +54,12 @@ export default function FaqPage() {
   return (
     <div className="max-w-3xl mx-auto pb-24 pt-8 space-y-10">
       <header className="space-y-3">
-        <div className="flex items-center gap-2 text-primary-400 font-bold uppercase tracking-[0.2em] text-xs">
-          <HelpCircle size={16} /> Hilfe
-        </div>
-        <h1 className="font-display text-4xl md:text-5xl font-bold text-fg tracking-tight">Häufige Fragen</h1>
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">Häufige Fragen</h1>
         <p className="text-muted max-w-xl">Alles Wichtige zu HORIZON auf einen Blick.</p>
       </header>
 
       {/* INSTALL CTA */}
       <section className="glass rounded-3xl p-6 md:p-8 flex flex-col md:flex-row md:items-center gap-5">
-        <div className="w-12 h-12 rounded-2xl bg-primary-600 flex items-center justify-center shrink-0 shadow-glow">
-          <Smartphone size={22} className="text-white" />
-        </div>
         <div className="flex-1">
           <h2 className="font-display text-xl font-bold text-fg">HORIZON als App installieren</h2>
           <p className="text-muted text-sm mt-1 max-w-lg leading-relaxed">

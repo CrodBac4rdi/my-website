@@ -31,7 +31,7 @@ function StatTile({ icon, value, label, accent }: { icon: React.ReactNode; value
     <div className="glass rounded-xl p-4 flex flex-col gap-1">
       <div className={accent}>{icon}</div>
       <div className="text-2xl font-display font-bold text-fg leading-none">{value}</div>
-      <div className="text-[11px] font-bold text-faint uppercase tracking-wider">{label}</div>
+      <div className="text-[11px] font-bold text-faint">{label}</div>
     </div>
   );
 }
@@ -53,7 +53,7 @@ export default async function PublicProfilePage({
         <div className="p-4 rounded-2xl bg-surface-2 border border-line">
           <Lock size={40} className="text-faint" />
         </div>
-        <h1 className="font-display text-3xl font-bold text-fg">@{username} ist privat</h1>
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">@{username} ist privat</h1>
         <p className="text-muted max-w-sm">Dieses Profil wurde nicht öffentlich gestellt.</p>
         <Link href="/" className="text-primary-400 hover:underline font-semibold">Zur Startseite</Link>
       </div>
@@ -110,7 +110,7 @@ export default async function PublicProfilePage({
             )}
           </div>
           <div className="md:pb-3 flex-1">
-            <h1 className="font-display text-4xl font-bold text-fg leading-none">{username}</h1>
+            <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">{username}</h1>
             {pf.bio && profile.bio && <p className="text-muted mt-3 max-w-xl leading-relaxed">{profile.bio}</p>}
           </div>
           <div className="md:pb-3">

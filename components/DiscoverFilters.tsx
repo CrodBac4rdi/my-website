@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Loader2 } from "lucide-react";
+import Link from "next/link";
 import AnimeCard from "@/components/AnimeCard";
 
 interface DiscoverFiltersProps {
@@ -74,16 +75,29 @@ export default function DiscoverFilters({ initialDiscover, initialGenre = "" }: 
   }, [loadMore]);
 
   return (
-    <div className="space-y-12">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 md:gap-10 xl:gap-12 px-2">
-        {discover.map((media: any, index: number) => (
-          <AnimeCard key={media.id} media={media} index={index} />
-        ))}
+    <div>
+      <div className="flex items-end justify-between gap-6">
+        <h2 className="font-display text-[28px] leading-none md:text-[34px]">Mehr entdecken</h2>
+        <Link href="/discover" className="text-sm font-bold text-muted underline-offset-4 hover:text-fg hover:underline">
+          Mit Filtern suchen
+        </Link>
       </div>
+      <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+        {discover.map((media: any, index: number) => (
+          <li key={media.id}>
+            <AnimeCard
+              media={media}
+              index={index}
+              sizes="(min-width: 1280px) 220px, (min-width: 1024px) 20vw, (min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw"
+            />
+          </li>
+        ))}
+      </ul>
 
-      <div ref={observerTarget} className="flex justify-center pt-8 pb-16 h-20">
-        {loading && <Loader2 className="animate-spin text-primary-500" size={40} />}
-        {!loading && !hasMore && <p className="text-faint font-bold uppercase tracking-widest text-sm">Keine weiteren Ergebnisse</p>}
+      <div ref={observerTarget} className="flex h-20 justify-center pb-16 pt-10" aria-live="polite">
+        {loading && <Loader2 className="animate-spin text-muted" size={28} aria-label="Lädt weitere Titel …" />}
+        {!loading && !hasMore && <p className="text-sm text-faint">Das war alles. Mit Filtern findest du mehr.</p>}
       </div>
     </div>
   );

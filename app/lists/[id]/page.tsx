@@ -221,8 +221,8 @@ export default function ListDetailPage() {
         </Link>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="font-display text-3xl font-bold tracking-tight truncate">{list.name}</h1>
-            <span className={`flex items-center gap-1.5 text-xs font-bold uppercase px-3 py-1 rounded-full border ${
+            <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none truncate">{list.name}</h1>
+            <span className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border ${
               list.is_public
                 ? 'bg-green-500/10 border-green-500/30 text-green-400'
                 : 'bg-surface-3 border-line-strong text-muted'
@@ -244,7 +244,7 @@ export default function ListDetailPage() {
             <button
               onClick={toggleVisibility}
               title={list.is_public ? 'Auf privat stellen' : 'Öffentlich machen'}
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl font-semibold text-sm border bg-white/[.06] border-line text-muted hover:text-fg transition-all"
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl font-semibold text-sm border bg-surface-1 border-line text-muted hover:text-fg transition-all"
             >
               {list.is_public ? <><Lock size={15} /> Privat</> : <><Globe size={15} /> Öffentlich</>}
             </button>
@@ -252,7 +252,7 @@ export default function ListDetailPage() {
               <button
                 onClick={shareList}
                 title="Link kopieren"
-                className="inline-flex items-center justify-center w-11 h-11 rounded-2xl border bg-white/[.06] border-line text-muted hover:text-fg transition-all"
+                className="inline-flex items-center justify-center w-11 h-11 rounded-2xl border bg-surface-1 border-line text-muted hover:text-fg transition-all"
               >
                 <Share2 size={16} />
               </button>
@@ -262,7 +262,7 @@ export default function ListDetailPage() {
               className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm transition-all border ${
                 showSearch
                   ? 'bg-surface-3 border-line-strong text-muted'
-                  : 'bg-primary-600 border-primary-500 text-white hover:bg-primary-500 shadow-lg shadow-primary-500/20'
+                  : 'bg-primary-600 border-primary-500 text-on-obi hover:bg-primary-500 shadow-lg'
               }`}
             >
               {showSearch ? <><X size={16} /> Schließen</> : <><Plus size={16} /> Hinzufügen</>}
@@ -273,7 +273,7 @@ export default function ListDetailPage() {
 
       {/* SEARCH PANEL */}
       {showSearch && isOwner && (
-        <div className="bg-elev/60 border border-line rounded-3xl p-6 space-y-4 backdrop-blur-md">
+        <div className="bg-elev/60 border border-line rounded-3xl p-6 space-y-4">
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" size={20} />
             <input
@@ -314,7 +314,7 @@ export default function ListDetailPage() {
                       />
                       {!alreadyAdded && (
                         <div className="absolute inset-0 bg-primary-600/0 group-hover:bg-primary-600/20 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
-                          <Plus size={32} className="text-white drop-shadow-lg" />
+                          <Plus size={32} className="text-fg drop-shadow-lg" />
                         </div>
                       )}
                       {alreadyAdded && (
@@ -395,7 +395,7 @@ export default function ListDetailPage() {
                 {isOwner && (
                   <button
                     onClick={() => handleRemoveItem(item.id)}
-                    className="absolute top-2 left-2 z-30 p-1.5 bg-black/60 backdrop-blur-sm rounded-lg text-danger hover:bg-danger/20 border border-danger/30 opacity-0 group-hover/item:opacity-100 transition-all"
+                    className="absolute top-2 left-2 z-30 p-1.5 bg-black/60 rounded-lg text-danger hover:bg-danger/20 border border-danger/30 opacity-0 group-hover/item:opacity-100 transition-all"
                     title="Aus Liste entfernen"
                   >
                     <Trash2 size={14} />

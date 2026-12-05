@@ -84,9 +84,9 @@ export default function PWAManager() {
 
   return (
     <div className="fixed bottom-4 inset-x-4 z-[90] mx-auto max-w-md">
-      <div className="bg-elev/95 backdrop-blur-xl border border-line-strong rounded-2xl shadow-pop p-4 flex items-start gap-3">
+      <div className="bg-elev/95 border border-line-strong rounded-2xl shadow-pop p-4 flex items-start gap-3">
         <div className="w-10 h-10 rounded-xl bg-primary-600 flex items-center justify-center shrink-0 shadow-glow">
-          <Download size={18} className="text-white" />
+          <Download size={18} className="text-fg" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-display font-bold text-fg text-sm">HORIZON installieren</p>
@@ -102,7 +102,7 @@ export default function PWAManager() {
           {!showIOS && (
             <button
               onClick={install}
-              className="mt-3 bg-primary-600 hover:bg-primary-500 text-white text-xs font-bold px-4 py-2 rounded-lg transition-colors"
+              className="mt-3 bg-primary-600 hover:bg-primary-500 text-on-obi text-xs font-bold px-4 py-2 rounded-lg transition-colors"
             >
               Installieren
             </button>

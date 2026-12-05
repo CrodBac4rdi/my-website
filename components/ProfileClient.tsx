@@ -57,7 +57,7 @@ function StatTile({
     <div className="glass rounded-xl p-4 flex flex-col gap-1">
       <div className={`flex items-center gap-2 ${accent}`}>{icon}</div>
       <div className="text-2xl font-display font-bold text-fg leading-none">{value}</div>
-      <div className="text-[11px] font-bold text-faint uppercase tracking-wider">{label}</div>
+      <div className="text-[11px] font-bold text-faint">{label}</div>
     </div>
   );
 }
@@ -208,10 +208,10 @@ export default function ProfileClient({
 
           <div className="flex-1 md:pb-3">
             <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="font-display text-4xl font-bold text-fg leading-none">
+              <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">
                 {profile?.username || 'Unbenannt'}
               </h1>
-              <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${isPublic ? 'bg-success/15 border-success/40 text-success' : 'bg-surface-3 border-line-strong text-faint'}`}>
+              <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border ${isPublic ? 'bg-success/15 border-success/40 text-success' : 'bg-surface-3 border-line-strong text-faint'}`}>
                 {isPublic ? <Globe size={12} /> : <Lock size={12} />}
                 {isPublic ? 'Öffentlich' : 'Privat'}
               </span>
@@ -275,8 +275,8 @@ export default function ProfileClient({
             onClick={() => saveVisibility(!isPublic, publicFields)}
             className={`inline-flex items-center gap-2 h-10 px-4 rounded-md text-sm font-semibold transition active:scale-[.98] ${
               isPublic
-                ? 'bg-white/[.06] border border-line text-fg hover:bg-white/[.1]'
-                : 'bg-primary-600 hover:bg-primary-500 text-white shadow-glow'
+                ? 'bg-surface-1 border border-line text-fg hover:bg-surface-3'
+                : 'bg-primary-600 hover:bg-primary-500 text-on-obi shadow-glow'
             }`}
           >
             {isPublic ? <><Lock size={15} /> Privat machen</> : <><Globe size={15} /> Öffentlich machen</>}
@@ -287,14 +287,14 @@ export default function ProfileClient({
           <>
             {/* Optionale Felder */}
             <div className="flex flex-wrap gap-2 pt-1">
-              <span className="text-[11px] font-bold text-faint uppercase tracking-wider w-full">Zusätzlich öffentlich zeigen</span>
+              <span className="text-[11px] font-bold text-faint w-full">Zusätzlich öffentlich zeigen</span>
               {([['stats', 'Statistiken'], ['bio', 'Bio'], ['activity', 'Aktivität']] as const).map(([key, label]) => (
                 <button
                   key={key}
                   onClick={() => toggleField(key)}
                   className={`px-4 py-2 rounded-full text-[13px] font-semibold border transition ${
                     publicFields[key]
-                      ? 'bg-primary-600 border-primary-500 text-white shadow-glow'
+                      ? 'bg-primary-600 border-primary-500 text-on-obi shadow-glow'
                       : 'bg-surface-3 border-line-strong text-muted hover:text-fg hover:border-primary-500/50'
                   }`}
                 >
@@ -344,7 +344,7 @@ export default function ProfileClient({
           <h2 className="font-display text-xl font-bold text-fg">Profil bearbeiten</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2 md:col-span-2">
-              <label className="text-[11px] font-bold text-faint uppercase tracking-wider">
+              <label className="text-[11px] font-bold text-faint">
                 Benutzername <span className="normal-case font-normal">· 3–30 Zeichen, a-z 0-9 _</span>
               </label>
               <input
@@ -357,7 +357,7 @@ export default function ProfileClient({
             </div>
 
             <div className="space-y-3 md:col-span-2">
-              <label className="text-[11px] font-bold text-faint uppercase tracking-wider">Profilbild</label>
+              <label className="text-[11px] font-bold text-faint">Profilbild</label>
               <AvatarPicker
                 value={profile?.avatar_url || null}
                 onSelect={(url) => setProfile({ ...profile, avatar_url: url })}
@@ -372,7 +372,7 @@ export default function ProfileClient({
             </div>
 
             <div className="space-y-3 md:col-span-2">
-              <label className="text-[11px] font-bold text-faint uppercase tracking-wider">Banner</label>
+              <label className="text-[11px] font-bold text-faint">Banner</label>
               <BannerPicker
                 value={profile?.banner_url || null}
                 onSelect={(url) => setProfile({ ...profile, banner_url: url })}
@@ -387,7 +387,7 @@ export default function ProfileClient({
             </div>
 
             <div className="space-y-2 md:col-span-2">
-              <label className="text-[11px] font-bold text-faint uppercase tracking-wider">
+              <label className="text-[11px] font-bold text-faint">
                 Bio · {(profile?.bio || '').length}/500
               </label>
               <textarea
@@ -403,7 +403,7 @@ export default function ProfileClient({
           <button
             onClick={handleSave}
             disabled={saving}
-            className="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-white font-semibold px-6 h-11 rounded-md transition shadow-glow disabled:opacity-50 disabled:cursor-not-allowed active:scale-[.98]"
+            className="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-on-obi font-semibold px-6 h-11 rounded-md transition shadow-glow disabled:opacity-50 disabled:cursor-not-allowed active:scale-[.98]"
           >
             {saving ? <Loader2 className="animate-spin" size={20} /> : <CheckCircle2 size={20} />}
             Speichern

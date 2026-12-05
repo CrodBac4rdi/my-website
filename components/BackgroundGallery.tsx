@@ -11,7 +11,7 @@ export default function BackgroundGallery({ backgrounds }: { backgrounds: any[] 
   return (
     <div className="space-y-8">
       {/* Action Bar */}
-      <div className="flex items-center justify-between bg-elev/50 backdrop-blur-xl border border-white/10 p-4 rounded-3xl">
+      <div className="flex items-center justify-between bg-elev/50 border border-line p-4 rounded-3xl">
         <div className="flex items-center gap-3 text-muted font-medium px-2">
            <ImageIcon size={20} className="text-primary-500" />
            {backgroundUrl ? "Ein Hintergrund ist aktiv." : "Standard-Hintergrund ist aktiv."}
@@ -39,7 +39,7 @@ export default function BackgroundGallery({ backgrounds }: { backgrounds: any[] 
               className={`relative aspect-video rounded-3xl overflow-hidden group border-4 transition-all duration-300 ${
                 isActive 
                   ? 'border-primary-500 shadow-[0_0_30px_rgba(59,130,246,0.5)] scale-105 z-10' 
-                  : 'border-white/5 hover:border-white/30 hover:scale-105'
+                  : 'border-line hover:border-line-strong hover:scale-105'
               }`}
             >
               <Image
@@ -50,14 +50,14 @@ export default function BackgroundGallery({ backgrounds }: { backgrounds: any[] 
                 className="object-cover transition-transform duration-700 group-hover:scale-110"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-4">
-                 <h3 className="text-white font-bold text-sm md:text-base text-left truncate drop-shadow-md">
+                 <h3 className="text-fg font-bold text-sm md:text-base text-left truncate drop-shadow-md">
                    {anime.name || anime.title}
                  </h3>
               </div>
               
               {isActive && (
                 <div className="absolute top-3 right-3 bg-primary-500 rounded-full p-1 shadow-lg animate-in fade-in zoom-in">
-                  <CheckCircle2 size={24} className="text-white" />
+                  <CheckCircle2 size={24} className="text-fg" />
                 </div>
               )}
             </button>

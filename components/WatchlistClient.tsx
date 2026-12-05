@@ -150,13 +150,12 @@ export default function WatchlistClient({ initialItems }: { initialItems: Watchl
     return (
       <div className="flex flex-col items-center justify-center py-40 space-y-10 container mx-auto px-4">
         <div className="relative">
-          <div className="absolute inset-0 bg-primary-500/20 blur-3xl rounded-full" />
-          <div className="relative bg-elev border border-line p-12 rounded-[3rem] shadow-2xl">
+          <div className="relative bg-elev border border-line p-12 rounded-2xl shadow-2xl">
             <Bookmark size={80} className="text-primary-500" />
           </div>
         </div>
         <div className="text-center space-y-4 max-w-lg">
-          <h2 className="font-display text-4xl md:text-5xl font-bold text-white tracking-tight">
+          <h2 className="font-display text-4xl md:text-5xl font-bold text-fg tracking-tight">
             Deine Liste ist leer
           </h2>
           <p className="text-muted font-medium text-lg">
@@ -166,7 +165,7 @@ export default function WatchlistClient({ initialItems }: { initialItems: Watchl
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/discover"
-            className="bg-primary-600 hover:bg-primary-500 text-white font-bold py-4 px-10 rounded-2xl transition-all shadow-xl shadow-primary-500/20 flex items-center gap-3"
+            className="bg-primary-600 hover:bg-primary-500 text-on-obi font-bold py-4 px-10 rounded-2xl transition-all shadow-xl flex items-center gap-3"
           >
             <Plus size={20} /> Entdecken starten
           </Link>
@@ -215,7 +214,7 @@ export default function WatchlistClient({ initialItems }: { initialItems: Watchl
         <div className="p-3 bg-primary-500/10 rounded-2xl border border-primary-500/20 inline-block">
           <Bookmark className="text-primary-400" size={28} />
         </div>
-        <h1 className="font-display text-4xl md:text-5xl font-bold text-white tracking-tight">Deine Watchlist</h1>
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">Deine Watchlist</h1>
         <p className="text-muted font-medium max-w-xl mx-auto">
           {watchlist.length} Titel gespeichert.
         </p>
@@ -264,7 +263,7 @@ export default function WatchlistClient({ initialItems }: { initialItems: Watchl
 
       {/* BULK-ACTION-LEISTE */}
       {selectMode && (
-        <div className="sticky top-24 z-30 max-w-2xl mx-auto w-full bg-elev/95 backdrop-blur-xl border border-line-strong rounded-2xl shadow-pop px-5 py-3 flex flex-wrap items-center gap-3">
+        <div className="sticky top-24 z-30 max-w-2xl mx-auto w-full bg-elev/95 border border-line-strong rounded-2xl shadow-pop px-5 py-3 flex flex-wrap items-center gap-3">
           <span className="text-sm font-bold text-fg">{selected.size} ausgewählt</span>
           <div className="flex-1" />
           <select
@@ -300,7 +299,7 @@ export default function WatchlistClient({ initialItems }: { initialItems: Watchl
               onClick={() => setActiveTab(tab.value)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all border ${
                 activeTab === tab.value
-                  ? 'bg-primary-600 border-primary-500 text-white shadow-lg shadow-primary-500/20'
+                  ? 'bg-primary-600 border-primary-500 text-on-obi shadow-lg'
                   : 'bg-elev border-line text-muted hover:border-line-strong hover:text-fg'
               }`}
             >
@@ -362,7 +361,7 @@ export default function WatchlistClient({ initialItems }: { initialItems: Watchl
                         isSelected ? 'bg-primary-600 border-primary-500' : 'bg-black/60 border-white/70'
                       }`}
                     >
-                      {isSelected && <Check size={14} className="text-white" />}
+                      {isSelected && <Check size={14} className="text-fg" />}
                     </span>
                   </button>
                 )}

@@ -36,10 +36,7 @@ export default function SearchClient({ initialResults, initialQuery }: { initial
       {/* HEADER SECTION */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-line pb-12">
         <div className="space-y-4 max-w-2xl w-full">
-          <div className="flex items-center gap-3 text-primary-400 font-bold uppercase tracking-[0.2em] text-xs">
-            <SearchIcon size={16} /> Datenbank-Recherche
-          </div>
-          <h1 className="text-4xl md:text-6xl font-display font-bold text-fg tracking-tight leading-none">
+          <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">
             {query ? `Ergebnisse für „${query}"` : "Suche"}
           </h1>
 
@@ -51,7 +48,7 @@ export default function SearchClient({ initialResults, initialQuery }: { initial
               placeholder="Anime oder Film suchen..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full bg-elev/60 border border-line rounded-xl py-5 pl-14 pr-6 text-lg text-fg placeholder:text-faint transition hover:border-line-strong focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30 backdrop-blur-sm"
+              className="w-full bg-elev/60 border border-line rounded-xl py-5 pl-14 pr-6 text-lg text-fg placeholder:text-faint transition hover:border-line-strong focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30"
             />
           </form>
         </div>
@@ -68,7 +65,7 @@ export default function SearchClient({ initialResults, initialQuery }: { initial
       {loading ? (
         <div className="flex flex-col items-center justify-center py-40 gap-6">
           <Loader2 className="animate-spin text-primary-500" size={64} />
-          <p className="font-bold text-faint animate-pulse tracking-widest uppercase text-sm">Durchsuche Archiv...</p>
+          <p className="font-bold text-faint animate-pulse text-sm">Durchsuche Archiv...</p>
         </div>
       ) : results.length === 0 && query !== "" ? (
         <div className="flex flex-col items-center justify-center py-40 space-y-8 bg-surface-1 rounded-2xl border border-line border-dashed">

@@ -35,7 +35,7 @@ export default function BannerPicker({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 h-10 px-4 rounded-md text-sm font-semibold bg-white/[.06] hover:bg-white/[.1] border border-line text-fg transition"
+        className="inline-flex items-center gap-2 h-10 px-4 rounded-md text-sm font-semibold bg-surface-1 hover:bg-surface-3 border border-line text-fg transition"
       >
         <ImagePlus size={16} /> {open ? 'Auswahl schließen' : 'Banner wählen'}
       </button>
@@ -70,7 +70,7 @@ export default function BannerPicker({
                     />
                     {active && (
                       <span className="absolute inset-0 flex items-center justify-center bg-primary-600/40">
-                        <Check size={20} className="text-white" />
+                        <Check size={20} className="text-fg" />
                       </span>
                     )}
                   </button>

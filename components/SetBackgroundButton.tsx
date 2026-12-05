@@ -17,16 +17,16 @@ export default function SetBackgroundButton({ backdropUrl }: { backdropUrl: stri
   };
 
   return (
-    <button 
+    <button
+      type="button"
       onClick={handleToggle}
-      className={`w-full flex items-center justify-center gap-2 py-4 px-6 rounded-2xl font-black uppercase tracking-widest transition-all ${
-        isActive 
-          ? 'bg-primary-600/20 text-primary-400 border-2 border-primary-500/50 hover:bg-danger/10 hover:text-danger hover:border-danger/30' 
-          : 'bg-white/5 text-muted border-2 border-white/10 hover:bg-white hover:text-black hover:border-white shadow-[0_0_20px_rgba(255,255,255,0.0)] hover:shadow-[0_0_30px_rgba(255,255,255,0.3)]'
+      aria-pressed={isActive}
+      className={`flex h-12 w-full items-center justify-center gap-2 rounded-full border px-6 text-[15px] font-bold transition-colors ${
+        isActive ? 'border-obi text-fg hover:border-danger hover:text-danger' : 'border-line-strong text-muted hover:border-fg hover:text-fg'
       }`}
     >
-      <ImageIcon size={20} />
-      {isActive ? 'Als Hintergrund entfernen' : 'Hintergrund für Home nutzen'}
+      <ImageIcon size={18} aria-hidden />
+      {isActive ? 'Hintergrund entfernen' : 'Als Hintergrund nutzen'}
     </button>
   );
 }

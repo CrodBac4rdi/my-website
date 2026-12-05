@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { Lock, ArrowLeft, Users } from 'lucide-react';
+import { Lock, ArrowLeft } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getProfileByUsername } from '@/lib/services/profile';
 import { getFollowers, getFollowingProfiles } from '@/lib/services/follows';
@@ -8,8 +8,7 @@ import ProfileCard from '@/components/ProfileCard';
 
 export default async function FollowListView({
   username,
-  mode,
-}: {
+  mode }: {
   username: string;
   mode: 'followers' | 'following';
 }) {
@@ -18,8 +17,7 @@ export default async function FollowListView({
   if (!profile) notFound();
 
   const {
-    data: { user: viewer },
-  } = await supabase.auth.getUser();
+    data: { user: viewer } } = await supabase.auth.getUser();
   const isOwner = viewer?.id === profile.id;
 
   // Privatsphäre wie auf der Profilseite: nicht-öffentlich -> nur der Owner sieht es.
@@ -29,7 +27,7 @@ export default async function FollowListView({
         <div className="p-4 rounded-2xl bg-surface-2 border border-line-strong">
           <Lock size={36} className="text-faint" />
         </div>
-        <h1 className="font-display text-2xl font-bold text-fg">@{username} ist privat</h1>
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">@{username} ist privat</h1>
         <Link href="/" className="text-primary-400 hover:underline font-semibold">Zur Startseite</Link>
       </div>
     );
@@ -44,8 +42,8 @@ export default async function FollowListView({
         <Link href={`/u/${username}`} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg transition-colors">
           <ArrowLeft size={15} /> @{username}
         </Link>
-        <h1 className="font-display text-3xl font-bold text-fg flex items-center gap-3">
-          <Users className="text-primary-500" size={28} /> {title}
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">
+          {title}
         </h1>
       </div>
 

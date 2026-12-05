@@ -43,8 +43,8 @@ export default async function FeedPage() {
   return (
     <div className="max-w-2xl mx-auto pb-20 space-y-8 pt-8">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-4xl font-bold flex items-center gap-4">
-          <Users className="text-primary-500" size={36} /> Feed
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">
+          Feed
         </h1>
         <Link href="/discover" className="text-sm text-primary-400 hover:underline font-semibold flex items-center gap-1">
           <Compass size={15} /> Entdecken
@@ -58,7 +58,7 @@ export default async function FeedPage() {
           <p className="text-muted max-w-sm">
             Folge öffentlichen Profilen, um ihre Aktivitäten hier zu sehen.
           </p>
-          <Link href="/community" className="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-white font-semibold px-5 h-11 rounded-lg transition-colors shadow-glow">
+          <Link href="/community" className="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-on-obi font-semibold px-5 h-11 rounded-lg transition-colors shadow-glow">
             <Users size={16} /> Profile entdecken
           </Link>
         </div>
@@ -97,7 +97,7 @@ export default async function FeedPage() {
                     <span className="font-bold text-fg">@{a.actor_username ?? 'user'}</span> {verb}{' '}
                     <span className="font-semibold text-fg">{title}</span>
                   </p>
-                  <p className="text-[10px] text-faint uppercase tracking-wider mt-0.5 flex items-center gap-1.5">
+                  <p className="text-[10px] text-faint mt-0.5 flex items-center gap-1.5">
                     {iconFor(a.activity_type ?? '')}
                     {a.created_at ? new Date(a.created_at).toLocaleDateString('de-DE') : ''}
                   </p>
@@ -113,7 +113,7 @@ export default async function FeedPage() {
                     {a.actor_avatar ? (
                       <Image src={a.actor_avatar} alt="" width={36} height={36} unoptimized className="w-full h-full object-cover" />
                     ) : (
-                      <span className="text-xs font-black text-faint uppercase">
+                      <span className="text-xs font-black text-faint">
                         {(a.actor_username ?? '?').charAt(0)}
                       </span>
                     )}

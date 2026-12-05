@@ -1,6 +1,6 @@
 'use client';
 
-import { Star, Plus, Play, Trash2, Loader2 } from 'lucide-react';
+import { Star, Plus, Check, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
@@ -12,25 +12,21 @@ import { fetchTrailerKey } from '@/lib/actions';
 import { toast } from '@/lib/toast';
 import { addToWatchlistAction, removeFromWatchlistAction } from '@/lib/actions/watchlist';
 
-const STATUS_LABELS: Record<string, string> = {
-  plan_to_watch: 'Geplant',
-  watching:      'Schaut gerade',
-  completed:     'Abgeschlossen',
-  dropped:       'Abgebrochen',
-  on_hold:       'Pausiert',
+const STATUS_COLORS: Record<string, string> = {
+  plan_to_watch: 'border-line-strong bg-surface-2 text-fg',
+  watching:      'border-obi bg-obi text-on-obi',
+  completed:     'border-success/50 bg-success/15 text-fg',
+  dropped:       'border-danger/50 bg-danger/10 text-fg',
+  on_hold:       'border-warning/50 bg-warning/10 text-fg',
 };
 
-const STATUS_COLORS: Record<string, string> = {
-  plan_to_watch: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-  watching:      'bg-green-500/20 text-green-300 border-green-500/30',
-  completed:     'bg-purple-500/20 text-purple-300 border-purple-500/30',
-  dropped:       'bg-red-500/20 text-red-300 border-red-500/30',
-  on_hold:       'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
-};
+const ratingFormat = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 interface AnimeCardProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   media: any;
-  index: number;
+  /** Position in der Liste (von Aufrufern gesetzt, aktuell ohne Wirkung). */
+  index?: number;
   watchlistStatus?: string;
   watchlistRating?: number;
   onStatusChange?: (status: string) => void;
@@ -41,7 +37,6 @@ interface AnimeCardProps {
 
 export default function AnimeCard({
   media,
-  index,
   watchlistStatus,
   watchlistRating,
   onStatusChange,
@@ -137,52 +132,50 @@ export default function AnimeCard({
 
   const href = `/media/${mediaId}?type=${media.media_type || 'tv'}`;
   const title = media.name || media.title || media.original_name;
+  const year = (media.first_air_date || media.release_date || '').slice(0, 4);
+  const hasRating = media.vote_average > 0;
 
   return (
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      style={{ animationDelay: `${(index % 10) * 50}ms` }}
-      className="animate-card-in group relative rounded-lg overflow-hidden border border-line bg-elev transition duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-primary-400"
+      className="group relative"
     >
-      {/* IMAGE AREA */}
-      <div className="aspect-[2/3] w-full relative overflow-hidden">
+      {/* COVER — ein Band mit schmalem Obi (Jahr + Bewertung) */}
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-sm bg-elev shadow-[0_16px_30px_-16px_rgba(0,0,0,.8)] transition-[translate,box-shadow] duration-300 group-hover:-translate-y-1 group-hover:shadow-pop group-has-[a:focus-visible]:outline group-has-[a:focus-visible]:outline-2 group-has-[a:focus-visible]:outline-offset-2 group-has-[a:focus-visible]:outline-primary-400">
         {getImageUrl(media.poster_path) === '/file.svg' ? (
-          <div className="w-full h-full bg-surface-3 flex items-center justify-center text-faint text-xs font-semibold">
-            Kein Bild
+          <div className="flex h-full w-full items-center justify-center bg-surface-3 px-3 text-center text-xs font-bold text-faint">
+            Kein Cover
           </div>
         ) : (
-          <Image
-            src={getImageUrl(media.poster_path)}
-            alt=""
-            fill
-            sizes={sizes}
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
-          />
+          <Image src={getImageUrl(media.poster_path)} alt="" fill sizes={sizes} className="object-cover" />
         )}
 
-        {/* RATING TAG */}
-        {media.vote_average > 0 && (
-          <div className="absolute top-2 right-2 z-10 pointer-events-none">
-            <div className="bg-black/60 backdrop-blur text-white text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1">
-              <Star size={12} className="text-gold fill-gold" aria-hidden />
-              <span className="sr-only">TMDB-Bewertung</span>
-              {media.vote_average.toFixed(1)}
-            </div>
-          </div>
+        {(year || hasRating) && (
+          <span className="obi pointer-events-none absolute inset-x-0 bottom-[12%] z-10 flex items-center justify-between px-2.5 py-1 text-xs font-bold tabular-nums">
+            <span>{year || 'TBA'}</span>
+            {hasRating && (
+              <span className="flex items-center gap-1">
+                <Star size={11} aria-hidden className="fill-current" />
+                <span className="sr-only">TMDB-Bewertung</span>
+                {ratingFormat.format(media.vote_average)}
+              </span>
+            )}
+          </span>
         )}
 
-        {/* HOVER OVERLAY — Klicks außerhalb der Buttons fallen auf den Karten-Link durch */}
+        {/* HOVER — Trailer/Beschreibung; Klicks außerhalb der Buttons fallen auf den Karten-Link durch */}
         <AnimatePresence>
           {isHovered && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 z-20 overflow-hidden pointer-events-none"
+              transition={{ duration: 0.2 }}
+              className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
             >
               {trailerKey ? (
-                <div className="absolute inset-0 bg-black scale-150">
+                <div className="absolute inset-0 scale-150 bg-black">
                   <iframe
                     width="100%"
                     height="100%"
@@ -192,46 +185,37 @@ export default function AnimeCard({
                     aria-hidden
                     frameBorder="0"
                     allow="autoplay"
-                    className="opacity-70 object-cover w-full h-full"
+                    className="h-full w-full object-cover opacity-70"
                   />
                 </div>
-              ) : (
-                // Kein Trailer: Poster bleibt sichtbar (nur leicht abgedunkelt),
-                // statt es auszugrauen/zu blurren.
-                <div className="absolute inset-0 bg-black/25" />
-              )}
-
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent p-3 flex flex-col justify-end">
-                <div className="space-y-3">
-                  <p className="text-xs text-white/85 line-clamp-3 leading-relaxed">
-                    {media.overview || 'Keine Beschreibung verfügbar.'}
-                  </p>
-                  <div className="flex gap-2 pointer-events-auto">
-                    <Link
-                      href={href}
-                      tabIndex={-1}
-                      className="flex-1 bg-primary-600 hover:bg-primary-500 text-white text-xs font-semibold py-2 rounded-md flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <Play size={14} fill="currentColor" aria-hidden /> Details
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={toggleWatchlist}
-                      disabled={isWlLoading}
-                      aria-label={isOnWatchlist ? `${title} von der Watchlist entfernen` : `${title} zur Watchlist hinzufügen`}
-                      className={`w-9 h-9 flex items-center justify-center rounded-md border transition-all ${
-                        isOnWatchlist
-                          ? 'bg-danger/15 border-line text-danger hover:bg-danger/25'
-                          : 'bg-white/10 border-line text-white hover:bg-white/20'
-                      }`}
-                    >
-                      {isWlLoading
-                        ? <Loader2 size={16} className="animate-spin" aria-hidden />
-                        : isOnWatchlist
-                        ? <Trash2 size={16} aria-hidden />
-                        : <Plus size={16} aria-hidden />}
-                    </button>
-                  </div>
+              ) : null}
+              <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-[#10111d] via-[#10111d]/80 to-transparent p-3 text-[#f3ede1]">
+                <p className="line-clamp-4 text-xs leading-relaxed">{media.overview || 'Keine Beschreibung verfügbar.'}</p>
+                <div className="pointer-events-auto mt-3 flex gap-2">
+                  <Link
+                    href={href}
+                    tabIndex={-1}
+                    className="flex h-9 flex-1 items-center justify-center rounded-full bg-[#f3ede1] text-xs font-bold text-[#10111d]"
+                  >
+                    Details
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={toggleWatchlist}
+                    disabled={isWlLoading}
+                    aria-label={isOnWatchlist ? `${title} von der Watchlist nehmen` : `${title} auf die Watchlist`}
+                    className={`flex size-9 items-center justify-center rounded-full border transition-colors ${
+                      isOnWatchlist ? 'border-obi bg-obi text-on-obi' : 'border-white/30 text-[#f3ede1] hover:border-white'
+                    }`}
+                  >
+                    {isWlLoading ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden />
+                    ) : isOnWatchlist ? (
+                      <Check size={16} aria-hidden />
+                    ) : (
+                      <Plus size={16} aria-hidden />
+                    )}
+                  </button>
                 </div>
               </div>
             </motion.div>
@@ -239,58 +223,56 @@ export default function AnimeCard({
         </AnimatePresence>
       </div>
 
-      {/* INFO AREA */}
-      <div className="p-3">
-        <h3 className="font-semibold text-fg text-sm line-clamp-1 group-hover:text-primary-400 transition-colors">
-          {/* Stretched Link: ::after deckt die ganze Karte ab → Karte ist per Tastatur & Mittelklick nutzbar */}
-          <Link href={href} className="after:absolute after:inset-0 focus-visible:outline-none">
-            {title}
-          </Link>
-        </h3>
-        <p className="mt-0.5 text-xs text-faint">
-          {media.first_air_date?.split('-')[0] || media.release_date?.split('-')[0] || 'TBA'}
-          {' · '}
-          {media.media_type === 'movie' ? 'Film' : 'TV'}
-        </p>
+      {/* TITEL */}
+      <h3 className="mt-3 line-clamp-2 text-[15px] font-bold leading-snug text-fg">
+        {/* Stretched Link: ::after deckt die ganze Karte ab → Tastatur, Mittelklick, Cmd+Klick */}
+        <Link href={href} className="after:absolute after:inset-0 focus-visible:outline-none">
+          {title}
+        </Link>
+      </h3>
+      <p className="mt-0.5 text-[13px] text-faint">{media.media_type === 'movie' ? 'Film' : 'Serie'}</p>
 
-        {/* STATUS & RATING (nur auf Watchlist-Seite) — über dem Karten-Link */}
-        {watchlistStatus && (
-          <div className="relative z-10 mt-3 space-y-2">
-            <select
-              value={watchlistStatus}
-              onChange={e => onStatusChange?.(e.target.value)}
-              aria-label={`Status für ${title}`}
-              className={`w-full text-[10px] font-bold uppercase tracking-wider rounded-md px-2 py-1.5 border focus:outline-none focus:ring-2 focus:ring-primary-500/40 cursor-pointer ${STATUS_COLORS[watchlistStatus] || 'bg-surface-2 border-line text-muted'}`}
-            >
-              <option value="plan_to_watch">Geplant</option>
-              <option value="watching">Schaut gerade</option>
-              <option value="completed">Abgeschlossen</option>
-              <option value="dropped">Abgebrochen</option>
-              <option value="on_hold">Pausiert</option>
-            </select>
+      {/* STATUS & BEWERTUNG (nur Watchlist-Seite) — über dem Karten-Link */}
+      {watchlistStatus && (
+        <div className="relative z-10 mt-3 space-y-2.5">
+          <select
+            value={watchlistStatus}
+            onChange={(e) => onStatusChange?.(e.target.value)}
+            aria-label={`Status für ${title}`}
+            className={`h-8 w-full cursor-pointer rounded-full border px-3 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${STATUS_COLORS[watchlistStatus] || 'border-line bg-surface-2 text-muted'}`}
+          >
+            <option value="plan_to_watch">Geplant</option>
+            <option value="watching">Schaut gerade</option>
+            <option value="completed">Abgeschlossen</option>
+            <option value="dropped">Abgebrochen</option>
+            <option value="on_hold">Pausiert</option>
+          </select>
 
-            {/* Rating-Bar (1-10) */}
-            <div className="flex gap-0.5" role="group" aria-label={`Deine Bewertung für ${title}`}>
-              {Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
+          <div className="flex items-center gap-2">
+            <div className="flex flex-1 gap-0.5" role="group" aria-label={`Deine Bewertung für ${title}`}>
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
                 <button
                   key={n}
                   type="button"
                   onClick={() => onRatingChange?.(n)}
                   aria-label={`${n} von 10`}
                   aria-pressed={!!watchlistRating && watchlistRating === n}
-                  className={`flex-1 h-1.5 rounded-full transition-colors ${
-                    watchlistRating && watchlistRating >= n ? 'bg-primary-500' : 'bg-white/10 hover:bg-white/25'
-                  }`}
                   title={`${n}/10`}
-                />
+                  className="group/r flex h-6 flex-1 items-center"
+                >
+                  <span
+                    aria-hidden
+                    className={`block h-1.5 w-full rounded-full transition-colors ${
+                      watchlistRating && watchlistRating >= n ? 'bg-obi' : 'bg-surface-3 group-hover/r:bg-line-strong'
+                    }`}
+                  />
+                </button>
               ))}
             </div>
-            {watchlistRating && (
-              <p className="text-[9px] text-faint text-center">{watchlistRating}/10</p>
-            )}
+            <span className="w-8 text-right text-xs font-bold tabular-nums text-muted">{watchlistRating ? `${watchlistRating}/10` : '–'}</span>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

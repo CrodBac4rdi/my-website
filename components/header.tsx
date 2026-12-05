@@ -40,11 +40,11 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-50 w-full px-4 md:px-8 pt-6 pb-2 pointer-events-none">
-      <nav className="w-full flex items-center justify-between pointer-events-auto bg-elev/60 backdrop-blur-xl border border-line px-4 py-3 rounded-2xl shadow-card">
+      <nav aria-label="Hauptnavigation" className="w-full flex items-center justify-between pointer-events-auto bg-elev/60 backdrop-blur-xl border border-line px-4 py-3 rounded-2xl shadow-card">
 
         {/* LOGO */}
-        <Link href="/" className="flex items-center gap-3 group px-2">
-          <div className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center group-hover:rotate-12 transition-transform shadow-glow">
+        <Link href="/" aria-label="HORIZON – Startseite" className="flex items-center gap-3 group px-2">
+          <div aria-hidden className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center group-hover:rotate-12 transition-transform shadow-glow">
              <span className="font-black text-white text-xl">H</span>
           </div>
           <span className="text-xl font-black tracking-tighter text-white hidden sm:block drop-shadow-md">HORIZON</span>
@@ -85,9 +85,11 @@ export default function Header() {
             onClick={openCommandPalette}
             className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-2 border border-line-strong text-muted hover:text-fg hover:border-primary-500/50 transition-colors"
             title="Schnellsuche (⌘K)"
+            aria-label="Schnellsuche öffnen"
+            aria-keyshortcuts="Meta+K Control+K"
           >
-            <Search size={15} />
-            <kbd className="text-[10px] font-bold flex items-center gap-0.5"><Command size={10} />K</kbd>
+            <Search size={15} aria-hidden />
+            <kbd aria-hidden className="text-[10px] font-bold flex items-center gap-0.5"><Command size={10} />K</kbd>
           </button>
           <HeaderGenreFilter />
           <div className="flex items-center gap-2 border-l border-white/10 pl-4">
@@ -108,8 +110,9 @@ export default function Header() {
                 onClick={handleLogout}
                 className="p-3 bg-danger/12 border border-line text-danger rounded-xl hover:bg-danger/20 transition-all group"
                 title="Logout"
+                aria-label="Abmelden"
               >
-                <LogOut size={20} className="group-hover:translate-x-0.5 transition-transform" />
+                <LogOut size={20} aria-hidden className="group-hover:translate-x-0.5 transition-transform" />
               </button>
             </div>
           ) : (
@@ -125,11 +128,14 @@ export default function Header() {
 
         {/* MOBILE BURGER */}
         <div className="lg:hidden flex items-center gap-2 px-2">
-          <button 
+          <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            aria-label={isMobileMenuOpen ? 'Menü schließen' : 'Menü öffnen'}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="mobile-menu"
             className="p-2 bg-white/5 border border-white/10 rounded-xl text-white hover:bg-white/10"
           >
-            {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            {isMobileMenuOpen ? <X size={24} aria-hidden /> : <Menu size={24} aria-hidden />}
           </button>
         </div>
 
@@ -137,7 +143,7 @@ export default function Header() {
 
       {/* MOBILE MENU OVERLAY */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden absolute top-[80px] left-0 w-full px-4 pointer-events-auto">
+        <div id="mobile-menu" className="lg:hidden absolute top-[80px] left-0 w-full px-4 pointer-events-auto">
           <div className="bg-elev/95 backdrop-blur-2xl border border-white/10 p-5 rounded-3xl shadow-2xl flex flex-col gap-3">
             <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 transition-colors">{t('nav.home')}</Link>
             <button onClick={() => { setIsMobileMenuOpen(false); openCommandPalette(); }} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors text-left"><Search size={20} />Schnellsuche</button>
@@ -170,8 +176,8 @@ export default function Header() {
                   </div>
                   <span className="text-sm font-bold text-muted truncate max-w-[180px]">{user.email}</span>
                 </div>
-                <button onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl hover:bg-red-500/20">
-                  <LogOut size={20} />
+                <button onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} aria-label="Abmelden" className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl hover:bg-red-500/20">
+                  <LogOut size={20} aria-hidden />
                 </button>
               </div>
             ) : (

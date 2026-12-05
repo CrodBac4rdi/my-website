@@ -82,9 +82,15 @@ export default function RootLayout({
         <ThemeProvider>
         <I18nProvider>
         <BackgroundProvider>
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[400] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-primary-600 focus:text-white focus:font-semibold"
+          >
+            Zum Inhalt springen
+          </a>
           <Header />
 
-          <main className="flex-1 w-full p-4 md:p-8 relative z-10">
+          <main id="main" tabIndex={-1} className="flex-1 w-full p-4 md:p-8 relative z-10 focus:outline-none">
             {children}
           </main>
 

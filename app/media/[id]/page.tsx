@@ -104,9 +104,10 @@ export default async function MediaDetail({
       <div className="flex items-center gap-4 mb-12">
         <Link
           href="/"
+          aria-label="Zurück zur Übersicht"
           className="p-3 bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl hover:bg-white hover:text-black transition-all"
         >
-          <ArrowLeft size={20} />
+          <ArrowLeft size={20} aria-hidden />
         </Link>
       </div>
 
@@ -134,9 +135,9 @@ export default async function MediaDetail({
 
           {providers && (
             <div className="space-y-4 pt-4 border-t border-white/10">
-              <h3 className="text-sm font-bold text-muted uppercase tracking-widest flex items-center gap-2">
+              <h2 className="text-sm font-bold text-muted uppercase tracking-widest flex items-center gap-2">
                 <Globe size={16} className="text-green-400" /> Streaming (DE)
-              </h3>
+              </h2>
               {providers.flatrate ? (
                 <div className="flex flex-wrap gap-3">
                   {providers.flatrate.map((p: any) => (
@@ -240,9 +241,9 @@ export default async function MediaDetail({
 
             {/* STORY */}
             <div className="lg:col-span-2 space-y-4">
-              <h3 className="text-lg font-bold text-muted uppercase tracking-widest flex items-center gap-2">
+              <h2 className="text-lg font-bold text-muted uppercase tracking-widest flex items-center gap-2">
                 <Info size={18} /> Handlung
-              </h3>
+              </h2>
               <p className="text-muted font-medium text-lg leading-relaxed max-w-4xl">
                 {media.overview || 'Keine Beschreibung verfügbar.'}
               </p>
@@ -251,9 +252,9 @@ export default async function MediaDetail({
             {/* TRAILER */}
             {trailer && (
               <div className="space-y-4">
-                <h3 className="text-lg font-bold text-muted uppercase tracking-widest flex items-center gap-2">
+                <h2 className="text-lg font-bold text-muted uppercase tracking-widest flex items-center gap-2">
                   <PlayCircle size={18} /> Trailer
-                </h3>
+                </h2>
                 <div className="rounded-2xl overflow-hidden ring-1 ring-white/10 aspect-video bg-black/50 shadow-2xl">
                   <iframe
                     width="100%"
@@ -271,9 +272,9 @@ export default async function MediaDetail({
             {/* CAST */}
             {cast && cast.length > 0 && (
               <div className="space-y-4">
-                <h3 className="text-lg font-bold text-muted uppercase tracking-widest flex items-center gap-2">
+                <h2 className="text-lg font-bold text-muted uppercase tracking-widest flex items-center gap-2">
                   <Users size={18} /> Besetzung
-                </h3>
+                </h2>
                 <div className="flex flex-col gap-3">
                   {cast.slice(0, 5).map((person: any) => (
                     <div key={person.id} className="flex items-center gap-4 group">

@@ -4,6 +4,7 @@ import { Star, Plus, Play, Trash2, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { getImageUrl } from '@/lib/tmdb';
@@ -131,20 +132,15 @@ export default function AnimeCard({
     }
   };
 
-  const handleCardClick = () => {
-    const type = media.media_type || 'tv';
-    router.push(`/media/${mediaId}?type=${type}`);
-  };
+  const href = `/media/${mediaId}?type=${media.media_type || 'tv'}`;
+  const title = media.name || media.title || media.original_name;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: (index % 10) * 0.05 }}
+    <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      onClick={handleCardClick}
-      className="group relative cursor-pointer rounded-lg overflow-hidden border border-line bg-elev transition duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop"
+      style={{ animationDelay: `${(index % 10) * 50}ms` }}
+      className="animate-card-in group relative rounded-lg overflow-hidden border border-line bg-elev transition duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-primary-400"
     >
       {/* IMAGE AREA */}
       <div className="aspect-[2/3] w-full relative overflow-hidden">
@@ -155,7 +151,7 @@ export default function AnimeCard({
         ) : (
           <Image
             src={getImageUrl(media.poster_path)}
-            alt={media.name || media.title || ''}
+            alt=""
             fill
             sizes="(max-width: 768px) 50vw, (max-width: 1280px) 25vw, 200px"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
@@ -164,30 +160,33 @@ export default function AnimeCard({
 
         {/* RATING TAG */}
         {media.vote_average > 0 && (
-          <div className="absolute top-2 right-2 z-10">
+          <div className="absolute top-2 right-2 z-10 pointer-events-none">
             <div className="bg-black/60 backdrop-blur text-white text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1">
-              <Star size={12} className="text-gold fill-gold" />
+              <Star size={12} className="text-gold fill-gold" aria-hidden />
+              <span className="sr-only">TMDB-Bewertung</span>
               {media.vote_average.toFixed(1)}
             </div>
           </div>
         )}
 
-        {/* HOVER OVERLAY */}
+        {/* HOVER OVERLAY — Klicks außerhalb der Buttons fallen auf den Karten-Link durch */}
         <AnimatePresence>
           {isHovered && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 z-20 overflow-hidden"
+              className="absolute inset-0 z-20 overflow-hidden pointer-events-none"
             >
               {trailerKey ? (
-                <div className="absolute inset-0 bg-black scale-150 pointer-events-none">
+                <div className="absolute inset-0 bg-black scale-150">
                   <iframe
                     width="100%"
                     height="100%"
                     src={`https://www.youtube.com/embed/${trailerKey}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&loop=1&playlist=${trailerKey}`}
-                    title="Trailer"
+                    title={`Trailer: ${title}`}
+                    tabIndex={-1}
+                    aria-hidden
                     frameBorder="0"
                     allow="autoplay"
                     className="opacity-70 object-cover w-full h-full"
@@ -204,16 +203,19 @@ export default function AnimeCard({
                   <p className="text-xs text-white/85 line-clamp-3 leading-relaxed">
                     {media.overview || 'Keine Beschreibung verfügbar.'}
                   </p>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={e => { e.stopPropagation(); handleCardClick(); }}
+                  <div className="flex gap-2 pointer-events-auto">
+                    <Link
+                      href={href}
+                      tabIndex={-1}
                       className="flex-1 bg-primary-600 hover:bg-primary-500 text-white text-xs font-semibold py-2 rounded-md flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Play size={14} fill="currentColor" /> Details
-                    </button>
+                      <Play size={14} fill="currentColor" aria-hidden /> Details
+                    </Link>
                     <button
+                      type="button"
                       onClick={toggleWatchlist}
                       disabled={isWlLoading}
+                      aria-label={isOnWatchlist ? `${title} von der Watchlist entfernen` : `${title} zur Watchlist hinzufügen`}
                       className={`w-9 h-9 flex items-center justify-center rounded-md border transition-all ${
                         isOnWatchlist
                           ? 'bg-danger/15 border-line text-danger hover:bg-danger/25'
@@ -221,10 +223,10 @@ export default function AnimeCard({
                       }`}
                     >
                       {isWlLoading
-                        ? <Loader2 size={16} className="animate-spin" />
+                        ? <Loader2 size={16} className="animate-spin" aria-hidden />
                         : isOnWatchlist
-                        ? <Trash2 size={16} />
-                        : <Plus size={16} />}
+                        ? <Trash2 size={16} aria-hidden />
+                        : <Plus size={16} aria-hidden />}
                     </button>
                   </div>
                 </div>
@@ -237,7 +239,10 @@ export default function AnimeCard({
       {/* INFO AREA */}
       <div className="p-3">
         <h3 className="font-semibold text-fg text-sm line-clamp-1 group-hover:text-primary-400 transition-colors">
-          {media.name || media.title || media.original_name}
+          {/* Stretched Link: ::after deckt die ganze Karte ab → Karte ist per Tastatur & Mittelklick nutzbar */}
+          <Link href={href} className="after:absolute after:inset-0 focus-visible:outline-none">
+            {title}
+          </Link>
         </h3>
         <p className="mt-0.5 text-xs text-faint">
           {media.first_air_date?.split('-')[0] || media.release_date?.split('-')[0] || 'TBA'}
@@ -245,13 +250,13 @@ export default function AnimeCard({
           {media.media_type === 'movie' ? 'Film' : 'TV'}
         </p>
 
-        {/* STATUS & RATING (nur auf Watchlist-Seite) */}
+        {/* STATUS & RATING (nur auf Watchlist-Seite) — über dem Karten-Link */}
         {watchlistStatus && (
-          <div className="mt-3 space-y-2" onClick={e => e.stopPropagation()}>
+          <div className="relative z-10 mt-3 space-y-2">
             <select
               value={watchlistStatus}
               onChange={e => onStatusChange?.(e.target.value)}
-              onClick={e => e.stopPropagation()}
+              aria-label={`Status für ${title}`}
               className={`w-full text-[10px] font-bold uppercase tracking-wider rounded-md px-2 py-1.5 border focus:outline-none focus:ring-2 focus:ring-primary-500/40 cursor-pointer ${STATUS_COLORS[watchlistStatus] || 'bg-surface-2 border-line text-muted'}`}
             >
               <option value="plan_to_watch">Geplant</option>
@@ -262,11 +267,14 @@ export default function AnimeCard({
             </select>
 
             {/* Rating-Bar (1-10) */}
-            <div className="flex gap-0.5" title="Bewertung">
+            <div className="flex gap-0.5" role="group" aria-label={`Deine Bewertung für ${title}`}>
               {Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
                 <button
                   key={n}
-                  onClick={e => { e.stopPropagation(); onRatingChange?.(n); }}
+                  type="button"
+                  onClick={() => onRatingChange?.(n)}
+                  aria-label={`${n} von 10`}
+                  aria-pressed={!!watchlistRating && watchlistRating === n}
                   className={`flex-1 h-1.5 rounded-full transition-colors ${
                     watchlistRating && watchlistRating >= n ? 'bg-primary-500' : 'bg-white/10 hover:bg-white/25'
                   }`}
@@ -280,6 +288,6 @@ export default function AnimeCard({
           </div>
         )}
       </div>
-    </motion.div>
+    </div>
   );
 }

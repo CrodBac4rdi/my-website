@@ -78,8 +78,11 @@ export default function NotificationBell() {
         onClick={() => setOpen((o) => !o)}
         className="relative p-3 bg-white/5 border border-white/10 text-muted rounded-xl hover:bg-white/10 hover:text-white transition-all"
         title="Benachrichtigungen"
+        aria-label={unread > 0 ? `Benachrichtigungen (${unread} ungelesen)` : 'Benachrichtigungen'}
+        aria-expanded={open}
+        aria-haspopup="true"
       >
-        <Bell size={20} />
+        <Bell size={20} aria-hidden />
         {unread > 0 && (
           <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-primary-500 text-white text-[10px] font-black rounded-full flex items-center justify-center">
             {unread > 9 ? '9+' : unread}

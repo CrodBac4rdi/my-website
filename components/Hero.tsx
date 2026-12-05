@@ -1,9 +1,9 @@
 'use client';
 
 import { Play, Info, Sparkles, Calendar, Bookmark, ChevronLeft, ChevronRight } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Image from "next/image";
 import { getImageUrl } from "@/lib/tmdb";
 import { supabase } from "@/lib/supabase";
@@ -11,7 +11,8 @@ import { supabase } from "@/lib/supabase";
 export default function Hero({ highlights = [] }: { highlights?: any[] }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [watchlistImage, setWatchlistImage] = useState<string | null>(null);
-  const router = useRouter();
+  const [paused, setPaused] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     async function fetchWatchlistCover() {
@@ -45,12 +46,12 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
     setCurrentIndex((prev) => (prev - 1 + highlights.length) % highlights.length);
   }, [highlights.length]);
 
-  // Auto-slide every 8 seconds
+  // Auto-Slide alle 8 s — pausiert bei Hover/Fokus und entfällt bei prefers-reduced-motion.
   useEffect(() => {
-    if (highlights.length === 0) return;
+    if (highlights.length < 2 || paused || reduceMotion) return;
     const interval = setInterval(nextSlide, 8000);
     return () => clearInterval(interval);
-  }, [highlights.length, nextSlide]);
+  }, [highlights.length, nextSlide, paused, reduceMotion]);
 
   if (!highlights || highlights.length === 0) {
     return (
@@ -65,16 +66,29 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
 
   const featured = highlights[currentIndex];
 
+  const detailHref = `/media/${featured.id}?type=tv`;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 lg:grid-rows-2 gap-6 h-auto lg:h-[600px]">
-      
+
       {/* MAIN FEATURE (CAROUSEL) */}
-      <div className="lg:col-span-3 lg:row-span-2 relative rounded-[2.5rem] overflow-hidden border border-line shadow-2xl group min-h-[400px] lg:min-h-full">
-        
+      <section
+        aria-roledescription="Karussell"
+        aria-label="Top-Highlights"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false); }}
+        className="lg:col-span-3 lg:row-span-2 relative rounded-[2.5rem] overflow-hidden border border-line shadow-2xl group min-h-[400px] lg:min-h-full"
+      >
+
         {/* initial={false}: erste Folie wird sichtbar server-gerendert (sonst opacity:0 bis zur Hydration → spätes LCP) */}
         <AnimatePresence mode="wait" initial={false}>
-          <motion.section
+          <motion.div
             key={featured.id}
+            role="group"
+            aria-roledescription="Folie"
+            aria-label={`${currentIndex + 1} von ${highlights.length}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -95,16 +109,16 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
             </div>
 
             <div className="relative z-20 space-y-6">
-              <motion.div 
+              <motion.div
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.2 }}
                 className="inline-flex items-center gap-2 bg-primary-500/10 border border-primary-500/20 text-primary-400 px-4 py-2 rounded-2xl font-bold uppercase text-xs tracking-widest backdrop-blur-md"
               >
-                <Sparkles size={16} />
+                <Sparkles size={16} aria-hidden />
                 <span>Top Highlight</span>
               </motion.div>
-              <motion.h1 
+              <motion.h1
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.3 }}
@@ -112,7 +126,7 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
               >
                 {featured.name || featured.original_name}
               </motion.h1>
-              <motion.p 
+              <motion.p
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.4 }}
@@ -120,63 +134,72 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
               >
                 {featured.overview || "Keine Beschreibung verfügbar."}
               </motion.p>
-              <motion.div 
+              <motion.div
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.5 }}
                 className="flex flex-wrap gap-4 pt-4"
               >
-                <button 
-                  onClick={() => router.push(`/media/${featured.id}`)}
+                <Link
+                  href={detailHref}
                   className="bg-primary-600 hover:bg-primary-500 text-white flex items-center gap-3 px-8 py-4 rounded-2xl font-bold text-lg transition-all shadow-xl shadow-primary-500/20"
                 >
-                  <Play size={24} fill="currentColor" /> Jetzt ansehen
-                </button>
-                <button 
-                  onClick={() => router.push(`/media/${featured.id}`)}
+                  <Play size={24} fill="currentColor" aria-hidden /> Jetzt ansehen
+                </Link>
+                <Link
+                  href={detailHref}
                   className="bg-white/10 hover:bg-white/20 text-white border border-white/20 flex items-center gap-3 px-8 py-4 rounded-2xl font-bold text-lg backdrop-blur-md transition-all"
                 >
-                  <Info size={24} /> Details
-                </button>
+                  <Info size={24} aria-hidden /> Details
+                </Link>
               </motion.div>
             </div>
-          </motion.section>
+          </motion.div>
         </AnimatePresence>
 
         {/* NAVIGATION CONTROLS */}
         <div className="absolute bottom-8 right-8 z-30 flex items-center gap-3">
-          <button 
-            onClick={(e) => { e.stopPropagation(); prevSlide(); }}
+          <button
+            type="button"
+            onClick={prevSlide}
+            aria-label="Vorheriges Highlight"
             className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl backdrop-blur-md text-white transition-all"
           >
-            <ChevronLeft size={24} />
+            <ChevronLeft size={24} aria-hidden />
           </button>
-          <div className="flex gap-2 px-2">
-            {highlights.map((_, i) => (
-              <div 
-                key={i} 
-                className={`h-1.5 rounded-full transition-all duration-300 ${i === currentIndex ? 'w-8 bg-primary-500' : 'w-2 bg-white/20'}`}
-              />
+          <div className="flex gap-1 px-1">
+            {highlights.map((h, i) => (
+              <button
+                key={h.id ?? i}
+                type="button"
+                onClick={() => setCurrentIndex(i)}
+                aria-label={`Highlight ${i + 1}: ${h.name || h.original_name}`}
+                aria-current={i === currentIndex ? 'true' : undefined}
+                className="py-2 px-0.5"
+              >
+                <span
+                  aria-hidden
+                  className={`block h-1.5 rounded-full transition-all duration-300 ${i === currentIndex ? 'w-8 bg-primary-500' : 'w-2 bg-white/30'}`}
+                />
+              </button>
             ))}
           </div>
-          <button 
-            onClick={(e) => { e.stopPropagation(); nextSlide(); }}
+          <button
+            type="button"
+            onClick={nextSlide}
+            aria-label="Nächstes Highlight"
             className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl backdrop-blur-md text-white transition-all"
           >
-            <ChevronRight size={24} />
+            <ChevronRight size={24} aria-hidden />
           </button>
         </div>
-      </div>
+      </section>
 
       {/* CALENDAR BLOCK */}
-      <motion.div 
-        initial={{ opacity: 0, x: 20 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ delay: 0.1 }}
-        onClick={() => router.push('/calendar')}
-        className="relative overflow-hidden bg-elev border border-white/10 p-8 flex flex-col justify-between cursor-pointer group rounded-[2rem] hover:border-white/20 transition-all min-h-[200px] lg:min-h-full"
+      <Link
+        href="/calendar"
+        className="relative overflow-hidden bg-elev border border-white/10 p-8 flex flex-col justify-between group rounded-[2rem] hover:border-white/20 transition-all min-h-[200px] lg:min-h-full"
       >
-        {/* Background Image from Highlights[1] */}
         {highlights[1]?.backdrop_path && (
           <>
             <Image
@@ -186,29 +209,24 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
               sizes="(min-width: 1024px) 25vw, 100vw"
               className="object-cover opacity-50 group-hover:opacity-70 group-hover:scale-110 transition-all duration-700 ease-in-out"
             />
-            {/* Gradient Overlay for Text Readability */}
             <div className="absolute inset-0 bg-gradient-to-t from-bg via-elev/80 to-transparent"></div>
           </>
         )}
 
         <div className="relative z-10 p-4 bg-primary-600/20 border border-primary-500/30 text-primary-400 rounded-2xl w-fit group-hover:scale-110 transition-transform shadow-lg shadow-primary-500/10">
-          <Calendar size={32} />
+          <Calendar size={32} aria-hidden />
         </div>
         <div className="relative z-10">
-          <h3 className="text-2xl font-extrabold text-white tracking-tight leading-none">Release <br/> Planer</h3>
+          <h2 className="text-2xl font-extrabold text-white tracking-tight leading-none">Release <br/> Planer</h2>
           <p className="text-primary-400 font-bold mt-2 uppercase text-[10px] tracking-widest drop-shadow-md">Wann kommen neue Folgen?</p>
         </div>
-      </motion.div>
+      </Link>
 
       {/* WATCHLIST BLOCK */}
-      <motion.div 
-        initial={{ opacity: 0, x: 20 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ delay: 0.2 }}
-        onClick={() => router.push('/watchlist')}
-        className="relative overflow-hidden bg-elev border border-white/10 p-8 flex flex-col justify-between cursor-pointer group rounded-[2rem] hover:border-white/20 transition-all min-h-[200px] lg:min-h-full"
+      <Link
+        href="/watchlist"
+        className="relative overflow-hidden bg-elev border border-white/10 p-8 flex flex-col justify-between group rounded-[2rem] hover:border-white/20 transition-all min-h-[200px] lg:min-h-full"
       >
-        {/* Background Image from Watchlist or Highlights[2] */}
         {(watchlistImage || highlights[2]?.backdrop_path) && (
           <>
             <Image
@@ -223,13 +241,13 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
         )}
 
         <div className="relative z-10 p-4 bg-purple-600/20 border border-purple-500/30 text-purple-400 rounded-2xl w-fit group-hover:scale-110 transition-transform shadow-lg shadow-purple-500/10">
-          <Bookmark size={32} />
+          <Bookmark size={32} aria-hidden />
         </div>
         <div className="relative z-10">
-          <h3 className="text-2xl font-extrabold text-white tracking-tight leading-none">Deine <br/> Auswahl</h3>
+          <h2 className="text-2xl font-extrabold text-white tracking-tight leading-none">Deine <br/> Auswahl</h2>
           <p className="text-purple-300 font-bold mt-2 uppercase text-[10px] tracking-widest drop-shadow-md">Deine markierten Favoriten</p>
         </div>
-      </motion.div>
+      </Link>
 
     </div>
   );

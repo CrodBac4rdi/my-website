@@ -42,6 +42,8 @@ function FilterContent() {
     <div className="relative group">
       <button
         onClick={() => setIsOpen(!isOpen)}
+        aria-expanded={isOpen}
+        aria-haspopup="true"
         className="flex items-center gap-2 px-4 py-2 bg-surface-3 hover:bg-surface-3 border border-line-strong rounded-xl transition-all text-sm font-bold text-muted hover:text-white hover:border-primary-500/50"
       >
         {activeGenre ? `Genre: ${activeGenre}` : "Genres"} <ChevronDown size={14} className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />

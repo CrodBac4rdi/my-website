@@ -21,7 +21,8 @@
   /* text */
   --text-1: #f3f5fb;
   --text-2: #aab1c4;
-  --text-3: #6c7385;
+  /* ≥ 4.5:1 auf --bg-elev (vorher #6c7385 = 3.9:1, Lighthouse-Kontrastfehler) */
+  --text-3: #828a9d;
 
   /* primary + akzente */
   --primary-400: #6e94ff;
@@ -60,7 +61,7 @@
   --border-strong: rgba(15, 23, 42, 0.24);
   --text-1: #0e1320;
   --text-2: #4c546a;
-  --text-3: #8a91a6;
+  --text-3: #636a7e; /* ≥ 4.5:1 auf Weiß und --bg */
   --primary-400: #3d6bf5;
   --primary-500: #2a57d8;
   --primary-600: #2348b8;
@@ -119,6 +120,32 @@
   --shadow-card: var(--elev-1);
   --shadow-pop: var(--elev-3);
   --shadow-glow: var(--glow);
+
+  /* CSS statt framer-motion: Karten sind ohne JS sichtbar (kein opacity:0 im SSR-HTML) */
+  --animate-card-in: card-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+.light {
+  color-scheme: light;
+}
+
+/* Sichtbarer Tastatur-Fokus überall, wo Komponenten keinen eigenen Ring setzen. */
+:where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary-400);
+  outline-offset: 2px;
 }
 
 body {

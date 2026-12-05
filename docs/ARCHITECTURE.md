@@ -116,11 +116,15 @@ Vollständige Spalten/Constraints siehe `SQL/02_tables.sql` + `lib/database.type
   try { /* ... */ } finally { busy.current = false; }
   ```
 - **Toast:** `import { toast } from '@/lib/toast'` → `toast.success/error/info`. Container in `app/layout.tsx`.
-- **Bilder:** `getImageUrl(path)` versteht volle URLs (DB `cover_url`) **und** TMDB-Pfade (`/abc.jpg`).
+- **Bilder:** `getImageUrl(path, size)` aus `@/lib/tmdb-image` versteht volle URLs (DB `cover_url`, werden auf `size` umgeschrieben) **und** TMDB-Pfade (`/abc.jpg`). TMDB-Content über `next/image` mit `sizes`; Thumbnails < 64 px sowie Nutzer-Avatare (DiceBear = SVG) mit `unoptimized`. `lib/tmdb.ts` (API-Key!) nie in Client Components importieren.
+- **SEO:** jede Seite exportiert `pageMetadata({ title, path, noindex })` aus `@/lib/seo` – sonst erbt sie Canonical/OG der Startseite.
 - **Listen-Keys:** TMDB liefert teils doppelte IDs → vor dem Rendern deduplizieren (`filter findIndex`), nicht `key={id-index}` als Workaround.
 - **Supabase-Fehlercode `23505`** (Unique-Verletzung) wird überall mit klarer Meldung abgefangen.
 - **Supabase-Client:** nie `createClient` aus `@supabase/supabase-js` in Komponenten (verursacht "Multiple GoTrueClient instances"). Stattdessen die SSR-Factories (`@/lib/supabase/client` bzw. `/server`) oder den Singleton `@/lib/supabase`.
 - **media_id ist `number`:** Route-Params sind Strings → vor DB-Queries mit `Number(id)` konvertieren (der typisierte Client erzwingt das jetzt).
+
+### Design-System
+„Obi“ (Tinte, Papier, gelbe Banderole) – Tokens, Schriften, Bausteine und Verbote in `docs/DESIGN_SYSTEM.md`.
 
 ---
 

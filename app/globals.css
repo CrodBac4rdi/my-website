@@ -1,89 +1,94 @@
 @import "tailwindcss";
 
-/* Dark-Variant bleibt während der Migration aktiv (Komponenten nutzen teils noch dark:) */
+/* Dark-Variant bleibt aktiv (einige Komponenten nutzen noch dark:) */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================
-   HORIZON — Cinematic Dark Glass · Design Tokens v1.0
-   Dark = Default (:root). Light über .light (next-themes class-Strategie).
-   Fonts kommen über next/font Variablen (--font-grotesk/-inter/-jbmono).
+   HORIZON — „Obi" · Design Tokens v2
+   Anime wie Bände im Regal: Tinte als Grund, Papier als Schrift,
+   die gelbe Obi-Banderole als einzige Signalfarbe.
+   Dark (:root) = Tinte, Light (.light) = Papier.
    ============================================================ */
 :root {
-  /* base + surfaces (Dark) — bewusst kräftiger, damit Panels/Chips Substanz haben */
-  --bg: #060711;
-  --bg-elev: #11141f;
-  --surface-1: rgba(255, 255, 255, 0.05);
-  --surface-2: rgba(255, 255, 255, 0.085);
-  --surface-3: rgba(255, 255, 255, 0.14);
-  --border: rgba(255, 255, 255, 0.14);
-  --border-strong: rgba(255, 255, 255, 0.26);
+  /* Grund + Flächen (Tinte) */
+  --bg: #10111d;
+  --bg-elev: #181a2a;
+  --surface-1: rgba(243, 237, 225, 0.04);
+  --surface-2: rgba(243, 237, 225, 0.07);
+  --surface-3: rgba(243, 237, 225, 0.12);
+  --border: rgba(243, 237, 225, 0.12);
+  --border-strong: rgba(243, 237, 225, 0.24);
 
-  /* text */
-  --text-1: #f3f5fb;
-  --text-2: #aab1c4;
-  --text-3: #6c7385;
+  /* Schrift (Papier); --text-3 ≥ 5:1 auf --bg-elev */
+  --text-1: #f3ede1;
+  --text-2: #b9b4c4;
+  --text-3: #8f8aa0;
 
-  /* primary + akzente */
-  --primary-400: #6e94ff;
-  --primary-500: #4f7bff;
-  --primary-600: #2f5fe6;
-  --primary-700: #244bc0;
-  --gold: #f5b33b;
-  --success: #34d399;
-  --warning: #fbbf24;
-  --danger: #f2565b;
+  /* Obi: Signalfarbe für Flächen; Text darauf ist immer Tinte */
+  --obi: #ffd23f;
+  --on-obi: #10111d;
+  --primary-400: #ffd23f; /* Akzent als Text/Icon */
+  --primary-500: #ffd23f;
+  --primary-600: #f5c518; /* Akzent als Fläche */
+  --primary-700: #d9a90a;
+  --gold: #ffd23f;
+  --success: #5ccf8f;
+  --warning: #ffb02e;
+  --danger: #f0583a; /* Shu-Rot, wie ein Stempel */
 
-  /* radius / elevation */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
-  --r-xl: 22px;
-  --r-2xl: 30px;
-  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --elev-2: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
-  --elev-3: 0 28px 70px -20px rgba(0, 0, 0, 0.75);
-  --glow: 0 0 0 1px rgba(79, 123, 255, 0.35), 0 10px 34px -8px rgba(47, 95, 230, 0.5);
+  /* Buchrücken */
+  --spine-1: #1d1f36;
+  --spine-2: #2a2236;
+  --spine-3: #1b2b33;
+  --spine-4: #33261f;
+  --spine-5: #232a22;
 
-  /* Legacy-Akzente (werden während der Migration noch referenziert) */
-  --accent-blue: #2563eb;
-  --accent-green: #22c55e;
-  --accent-pink: #db2777;
+  /* Tiefe: immer mit Versatz und weicher Unschärfe, kein farbiger Halo */
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --elev-2: 0 16px 30px -16px rgba(0, 0, 0, 0.75);
+  --elev-3: 0 30px 60px -24px rgba(0, 0, 0, 0.8);
+
+  /* Legacy-Akzente (noch vereinzelt referenziert) */
+  --accent-blue: #6f8fd8;
+  --accent-green: #5ccf8f;
+  --accent-pink: #e86fa8;
 }
 
 .light {
-  --bg: #edf0f7;
-  --bg-elev: #ffffff;
-  --surface-1: rgba(15, 23, 42, 0.05);
-  --surface-2: rgba(15, 23, 42, 0.085);
-  --surface-3: rgba(15, 23, 42, 0.13);
-  --border: rgba(15, 23, 42, 0.14);
-  --border-strong: rgba(15, 23, 42, 0.24);
-  --text-1: #0e1320;
-  --text-2: #4c546a;
-  --text-3: #8a91a6;
-  --primary-400: #3d6bf5;
-  --primary-500: #2a57d8;
-  --primary-600: #2348b8;
-  --primary-700: #1b3a98;
-  --gold: #9a6612;
-  --success: #0e9e6e;
-  --warning: #b7791f;
-  --danger: #d83a40;
-  --elev-1: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --elev-2: 0 12px 28px -12px rgba(16, 24, 40, 0.18);
-  --elev-3: 0 24px 60px -18px rgba(16, 24, 40, 0.25);
+  --bg: #efe9dc;
+  --bg-elev: #fbf8f1;
+  --surface-1: rgba(16, 17, 29, 0.04);
+  --surface-2: rgba(16, 17, 29, 0.07);
+  --surface-3: rgba(16, 17, 29, 0.12);
+  --border: rgba(16, 17, 29, 0.14);
+  --border-strong: rgba(16, 17, 29, 0.26);
+  --text-1: #10111d;
+  --text-2: #46435a;
+  --text-3: #5f5b72;
+  --primary-400: #7d5800; /* Gelb ist auf Papier als Text unlesbar → Ocker */
+  --primary-500: #ffd23f;
+  --primary-600: #f5c518;
+  --primary-700: #d9a90a;
+  --gold: #8a6100;
+  --success: #0e8a5f;
+  --warning: #a8660b;
+  --danger: #c43c22;
+  --spine-1: #2c2f52;
+  --spine-2: #3d3150;
+  --spine-3: #26404b;
+  --spine-4: #4a372c;
+  --spine-5: #344032;
+  --elev-1: 0 1px 2px rgba(16, 17, 29, 0.08);
+  --elev-2: 0 14px 28px -14px rgba(16, 17, 29, 0.28);
+  --elev-3: 0 26px 50px -22px rgba(16, 17, 29, 0.35);
 }
 
-/* ------------------------------------------------------------
-   Tailwind v4 @theme — macht aus den Tokens Utilities:
-   bg-bg · bg-elev · border-line · text-fg/muted/faint ·
-   bg-primary-600 · text-gold · rounded-lg · shadow-glow ·
-   font-display · font-mono
-   ------------------------------------------------------------ */
 @theme inline {
-  --font-display: var(--font-grotesk);
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-jbmono);
+  --font-display: var(--font-dela), "Hiragino Kaku Gothic StdN", "Yu Gothic", sans-serif;
+  --font-sans: var(--font-zenkaku), "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  /* Senkrechte japanische Titel: System-Mincho, kein Download */
+  --font-mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-bg: var(--bg);
   --color-elev: var(--bg-elev);
@@ -96,6 +101,8 @@
   --color-muted: var(--text-2);
   --color-faint: var(--text-3);
 
+  --color-obi: var(--obi);
+  --color-on-obi: var(--on-obi);
   --color-primary-400: var(--primary-400);
   --color-primary-500: var(--primary-500);
   --color-primary-600: var(--primary-600);
@@ -104,38 +111,107 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-spine-1: var(--spine-1);
+  --color-spine-2: var(--spine-2);
+  --color-spine-3: var(--spine-3);
+  --color-spine-4: var(--spine-4);
+  --color-spine-5: var(--spine-5);
 
-  /* Legacy */
   --color-accent-blue: var(--accent-blue);
   --color-accent-green: var(--accent-green);
   --color-accent-pink: var(--accent-pink);
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 22px;
-  --radius-2xl: 30px;
+  /* Gedruckte Dinge haben kleine Radien; Pillen nur für kleine Bedienelemente */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 14px;
+  --radius-4xl: 16px;
 
   --shadow-card: var(--elev-1);
   --shadow-pop: var(--elev-3);
-  --shadow-glow: var(--glow);
+  /* früher farbiger Glow; jetzt normale Tiefe, damit bestehende shadow-glow-Stellen ruhig werden */
+  --shadow-glow: var(--elev-2);
+
+  /* Der eine inszenierte Moment: der Obi schiebt sich beim Bandwechsel über das Cover */
+  --animate-obi-in: obi-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  @keyframes obi-in {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+.light {
+  color-scheme: light;
+}
+
+html {
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 body {
   background: var(--bg);
   color: var(--text-1);
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-sans);
   overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--obi);
+  color: var(--on-obi);
+}
+
+input,
+textarea {
+  caret-color: var(--primary-400);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* Dela Gothic One hat nur einen Schnitt: kein künstliches Fett */
+.font-display {
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+}
+
+/* Sichtbarer Tastatur-Fokus überall, wo Komponenten keinen eigenen Ring setzen. */
+:where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary-400);
+  outline-offset: 2px;
 }
 
 @layer components {
-  /* Glas-Rezept als Utility-Kombi (siehe Design-System §07).
-     Kräftiger als zuvor — Panels sollen klar lesbar sein, nicht durchscheinen. */
+  /* War Glas mit Blur; im Obi-System eine ruhige, feste Fläche. */
   .glass {
-    @apply bg-elev/85 backdrop-blur-xl border border-line shadow-card;
+    @apply bg-elev border border-line;
   }
-  .light .glass {
-    @apply bg-white/85;
+
+  /* Die Banderole: Signalgelb, Tinte darauf — in beiden Themes gleich */
+  .obi {
+    background: var(--obi);
+    color: var(--on-obi);
+  }
+
+  /* Tategaki: senkrechte japanische Titel wie auf einem Buchrücken */
+  .tategaki {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-family: var(--font-mincho);
   }
 }
 

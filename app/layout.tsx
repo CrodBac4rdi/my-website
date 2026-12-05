@@ -1,34 +1,41 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import Header from "../components/header";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ThemeProvider } from "../components/ThemeProvider";
 import { I18nProvider } from "../lib/i18n";
+import { SITE_URL, SITE_NAME, DEFAULT_TITLE, SITE_DESCRIPTION } from "../lib/seo";
 
-// Cinematic Dark Glass: Space Grotesk (Display), Inter (UI), JetBrains Mono (Code/Tokens)
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const grotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-grotesk",
+// Obi: Dela Gothic One (Titel, wie Obi-Werbezeilen) + Zen Kaku Gothic New (Text/UI), SIL OFL.
+// Bewusst nur der lateinische Zeichenblock (je ~10 KB): next/font/google lieferte bei diesen
+// japanischen Schriften rund 120 Blöcke pro Schnitt aus, jede japanische Zeile auf der Seite
+// zog Dutzende davon nach (gemessen 240 Requests / 2,8 MB). Japanisch nutzt die System-Gothic.
+const dela = localFont({
+  src: "./fonts/dela-gothic-one-400-latin.woff2",
+  weight: "400",
+  variable: "--font-dela",
   display: "swap",
-  weight: ["500", "600", "700"],
 });
-const jbmono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jbmono", display: "swap" });
-
-const SITE_URL = "https://imaginaryops.com";
-const SITE_DESCRIPTION =
-  "HORIZON ist dein Anime-Tracker: entdecke Serien & Filme, führe deine Watchlist mit Status und Rating, erstelle Listen und teile Reviews mit der Community.";
+const zenKaku = localFont({
+  src: [
+    { path: "./fonts/zen-kaku-gothic-new-400-latin.woff2", weight: "400" },
+    { path: "./fonts/zen-kaku-gothic-new-500-latin.woff2", weight: "500" },
+    { path: "./fonts/zen-kaku-gothic-new-700-latin.woff2", weight: "700" },
+  ],
+  variable: "--font-zenkaku",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "HORIZON — Anime Tracker",
-    template: "%s · HORIZON",
+    default: DEFAULT_TITLE,
+    template: `%s · ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
-  applicationName: "HORIZON",
+  applicationName: SITE_NAME,
   keywords: [
     "Anime", "Anime Tracker", "Watchlist", "Anime Liste", "Simulcast",
     "Anime Kalender", "Reviews", "TMDB", "Serien tracken", "HORIZON",
@@ -36,23 +43,23 @@ export const metadata: Metadata = {
   authors: [{ name: "CrodBac4rdi" }],
   creator: "CrodBac4rdi",
   manifest: "/manifest.webmanifest",
-  alternates: { canonical: "/" },
+  // Kein alternates.canonical / openGraph.url hier: würde an alle Unterseiten vererbt
+  // (Canonical = Startseite). Seiten setzen beides über pageMetadata().
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "HORIZON",
+    title: SITE_NAME,
   },
   openGraph: {
     type: "website",
-    siteName: "HORIZON",
+    siteName: SITE_NAME,
     locale: "de_DE",
-    url: SITE_URL,
-    title: "HORIZON — Anime Tracker",
+    title: DEFAULT_TITLE,
     description: SITE_DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "HORIZON — Anime Tracker",
+    title: DEFAULT_TITLE,
     description: SITE_DESCRIPTION,
   },
   robots: {
@@ -63,7 +70,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060711",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#10111d" },
+    { media: "(prefers-color-scheme: light)", color: "#efe9dc" },
+  ],
 };
 
 import { BackgroundProvider } from "../components/BackgroundProvider";
@@ -78,13 +88,19 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="de" suppressHydrationWarning>
-      <body className={`${inter.variable} ${grotesk.variable} ${jbmono.variable} bg-bg text-fg min-h-screen flex flex-col antialiased selection:bg-primary-600 selection:text-white transition-colors duration-300`}>
+      <body className={`${dela.variable} ${zenKaku.variable} bg-bg text-fg min-h-screen flex flex-col antialiased`}>
         <ThemeProvider>
         <I18nProvider>
         <BackgroundProvider>
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[400] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-obi focus:text-on-obi focus:font-bold"
+          >
+            Zum Inhalt springen
+          </a>
           <Header />
 
-          <main className="flex-1 w-full p-4 md:p-8 relative z-10">
+          <main id="main" tabIndex={-1} className="flex-1 w-full p-4 md:p-8 relative z-10 focus:outline-none">
             {children}
           </main>
 

@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { Check, ImagePlus, Loader2 } from 'lucide-react';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 
 // Banner-Auswahl aus denselben Anime-Backdrops wie die App-Hintergründe.
 export default function BannerPicker({
@@ -34,7 +35,7 @@ export default function BannerPicker({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 h-10 px-4 rounded-md text-sm font-semibold bg-white/[.06] hover:bg-white/[.1] border border-line text-fg transition"
+        className="inline-flex items-center gap-2 h-10 px-4 rounded-md text-sm font-semibold bg-surface-1 hover:bg-surface-3 border border-line text-fg transition"
       >
         <ImagePlus size={16} /> {open ? 'Auswahl schließen' : 'Banner wählen'}
       </button>
@@ -60,14 +61,16 @@ export default function BannerPicker({
                     }`}
                     title={m.name || m.title}
                   >
-                    <img
-                      src={getImageUrl(m.backdrop_path, 'w500')}
+                    <Image
+                      src={getImageUrl(m.backdrop_path, 'w780')}
                       alt={m.name || m.title || 'Banner-Option'}
-                      className="w-full h-full object-cover"
+                      fill
+                      sizes="(min-width: 640px) 220px, 50vw"
+                      className="object-cover"
                     />
                     {active && (
                       <span className="absolute inset-0 flex items-center justify-center bg-primary-600/40">
-                        <Check size={20} className="text-white" />
+                        <Check size={20} className="text-fg" />
                       </span>
                     )}
                   </button>

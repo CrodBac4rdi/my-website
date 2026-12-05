@@ -76,21 +76,24 @@ export default function NotificationBell() {
     <div ref={containerRef} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="relative p-3 bg-white/5 border border-white/10 text-muted rounded-xl hover:bg-white/10 hover:text-white transition-all"
+        className="relative flex size-9 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-line-strong hover:text-fg"
         title="Benachrichtigungen"
+        aria-label={unread > 0 ? `Benachrichtigungen (${unread} ungelesen)` : 'Benachrichtigungen'}
+        aria-expanded={open}
+        aria-haspopup="true"
       >
-        <Bell size={20} />
+        <Bell size={16} aria-hidden />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-primary-500 text-white text-[10px] font-black rounded-full flex items-center justify-center">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-primary-500 text-on-obi text-[10px] font-black rounded-full flex items-center justify-center">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-h-[28rem] overflow-y-auto bg-elev/95 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl z-50">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 sticky top-0 bg-elev/95">
-            <span className="font-bold text-white text-sm">Benachrichtigungen</span>
+        <div className="absolute right-0 mt-2 w-80 max-h-[28rem] overflow-y-auto bg-elev/95 border border-line rounded-2xl shadow-2xl z-50">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-line sticky top-0 bg-elev/95">
+            <span className="font-bold text-fg text-sm">Benachrichtigungen</span>
             {unread > 0 && (
               <button
                 onClick={handleMarkAll}
@@ -113,7 +116,7 @@ export default function NotificationBell() {
                 <li key={n.id}>
                   <button
                     onClick={() => handleItemClick(n)}
-                    className={`w-full text-left px-4 py-3 hover:bg-white/5 transition-colors ${
+                    className={`w-full text-left px-4 py-3 hover:bg-surface-1 transition-colors ${
                       n.is_read ? 'opacity-60' : ''
                     }`}
                   >
@@ -124,7 +127,7 @@ export default function NotificationBell() {
                       <div className={n.is_read ? 'pl-4' : ''}>
                         <p className="text-sm font-bold text-fg leading-tight">{n.title}</p>
                         <p className="text-xs text-muted mt-0.5">{n.message}</p>
-                        <p className="text-[10px] text-faint mt-1 uppercase tracking-wider">
+                        <p className="text-[10px] text-faint mt-1">
                           {new Date(n.created_at).toLocaleDateString('de-DE')}
                         </p>
                       </div>

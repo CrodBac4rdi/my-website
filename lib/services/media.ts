@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 import type { MediaMeta } from '@/lib/validation/media';
 
 type Client = SupabaseClient<Database>;

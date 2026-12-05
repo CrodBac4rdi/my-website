@@ -1,9 +1,12 @@
-import { TrendingUp } from "lucide-react";
+import Link from "next/link";
 import Hero from "@/components/Hero";
 import AnimeCard from "@/components/AnimeCard";
 import DiscoverFilters from "@/components/DiscoverFilters";
 import RecommendationsCarousel from "@/components/RecommendationsCarousel";
 import { getAllProviders, getDiscoverMedia, getTrendingAnime, getTrendingWeek } from "@/lib/tmdb";
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata = pageMetadata({ path: '/' });
 
 export default async function LandingPage({ searchParams }: { searchParams: Promise<{ genre?: string }> }) {
   const resolvedParams = await searchParams;
@@ -27,46 +30,44 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
 
   const initialDiscover = discoverData?.results || [];
 
-  return (
-    <div className="space-y-16 md:space-y-24 pb-24 md:pb-32 pt-4 md:pt-8 text-fg min-h-screen max-w-[1800px] mx-auto">
+  // Der Wochen-Trend liefert nach dem Anime-Filter oft nur wenige Titel → mit der Beliebtheitsliste auffüllen.
+  const heroIds = new Set(heroHighlights.map((h: { id: number }) => h.id));
+  const seen = new Set<number>();
+  const weekRow = [...trendingWeek, ...(trendingData?.results ?? [])]
+    .filter((m: { id: number; poster_path?: string | null }) => m.poster_path && !heroIds.has(m.id) && !seen.has(m.id) && seen.add(m.id))
+    .slice(0, 18);
 
+  return (
+    <div className="mx-auto max-w-[1376px] space-y-20 pb-16 pt-2 text-fg md:space-y-28 md:pt-6">
       <Hero highlights={heroHighlights} />
 
-      {/* PERSONALISIERT (nur eingeloggt mit Watchlist) — Endless-Carousel */}
+      {/* PERSONALISIERT (nur eingeloggt mit Watchlist) */}
       <RecommendationsCarousel />
 
-      {/* TRENDING DIESE WOCHE */}
-      {trendingWeek.length > 0 && (
-        <section className="w-full px-4 md:px-8 space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary-500/10 rounded-xl border border-primary-500/20">
-              <TrendingUp className="text-primary-400" size={22} />
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-primary-400 uppercase tracking-[0.2em]">Diese Woche</p>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-fg tracking-tight leading-none">
-                Trending
-              </h2>
-            </div>
+      {weekRow.length > 0 && (
+        <section aria-labelledby="week-heading">
+          <div className="flex items-end justify-between gap-6">
+            <h2 id="week-heading" className="font-display text-[28px] leading-none md:text-[34px]">
+              Diese Woche im Trend
+            </h2>
+            <Link href="/calendar" className="text-sm font-bold text-muted underline-offset-4 hover:text-fg hover:underline">
+              Zum Release-Kalender
+            </Link>
           </div>
-          <div className="flex gap-5 overflow-x-auto pb-4 scrollbar-hide">
-            {trendingWeek.slice(0, 18).map((m: any, i: number) => (
-              <div key={m.id} className="w-[150px] md:w-[168px] shrink-0">
-                <AnimeCard media={m} index={i} />
-              </div>
+          <ul className="-mx-4 mt-8 flex gap-5 overflow-x-auto px-4 pb-4 scrollbar-hide md:-mx-8 md:px-8">
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+            {weekRow.map((m: any, i: number) => (
+              <li key={m.id} className="w-[150px] shrink-0 md:w-[170px]">
+                <AnimeCard media={m} index={i} sizes="170px" />
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
 
-      {/* DISCOVER SECTION */}
-      <section className="w-full px-4 md:px-8">
-         <DiscoverFilters
-           initialDiscover={initialDiscover}
-           initialGenre={genreId}
-         />
+      <section aria-label="Entdecken">
+        <DiscoverFilters initialDiscover={initialDiscover} initialGenre={genreId} />
       </section>
-
     </div>
   );
 }

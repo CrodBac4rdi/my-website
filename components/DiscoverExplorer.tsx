@@ -30,7 +30,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       onClick={onClick}
       className={`px-4 py-2 rounded-full text-[13px] font-semibold border transition ${
         active
-          ? 'bg-primary-600 border-primary-500 text-white shadow-glow'
+          ? 'bg-primary-600 border-primary-500 text-on-obi shadow-glow'
           : 'bg-surface-3 border-line-strong text-muted hover:text-fg hover:border-primary-500/50'
       }`}
     >
@@ -115,19 +115,19 @@ export default function DiscoverExplorer() {
       {/* FILTERS */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold text-faint uppercase tracking-wider w-16">Genre</span>
+          <span className="w-24 shrink-0 text-sm font-bold text-muted">Genre</span>
           {GENRES.map((g) => (
             <Chip key={g.id} active={genre === g.id} onClick={() => setGenre(g.id)}>{g.name}</Chip>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold text-faint uppercase tracking-wider w-16">Jahr</span>
+          <span className="w-24 shrink-0 text-sm font-bold text-muted">Jahr</span>
           {YEARS.map((y) => (
             <Chip key={y || 'all'} active={year === y} onClick={() => setYear(y)}>{y || 'Alle'}</Chip>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold text-faint uppercase tracking-wider w-16">Sortierung</span>
+          <span className="w-24 shrink-0 text-sm font-bold text-muted">Sortierung</span>
           {SORTS.map((s) => (
             <Chip key={s.id} active={sort === s.id} onClick={() => setSort(s.id)}>{s.name}</Chip>
           ))}
@@ -150,7 +150,7 @@ export default function DiscoverExplorer() {
       <div ref={observerTarget} className="flex justify-center pt-4 pb-16 h-16">
         {loading && items.length > 0 && <Loader2 className="animate-spin text-primary-500" size={32} />}
         {!loading && !hasMore && items.length > 0 && (
-          <p className="text-faint font-bold uppercase tracking-widest text-sm">Keine weiteren Ergebnisse</p>
+          <p className="text-faint font-bold text-sm">Keine weiteren Ergebnisse</p>
         )}
       </div>
     </div>

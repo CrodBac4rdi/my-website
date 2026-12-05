@@ -73,7 +73,7 @@ export default function RecommendationsCarousel() {
             <Sparkles className="text-primary-400" size={22} />
           </div>
           <div>
-            <p className="text-[11px] font-bold text-primary-400 uppercase tracking-[0.2em]">Für dich</p>
+            <p className="text-[11px] font-bold text-primary-400">Für dich</p>
             <h2 className="font-display text-2xl md:text-3xl font-bold text-fg tracking-tight leading-none">
               Wegen deiner Watchlist
             </h2>
@@ -121,7 +121,7 @@ export default function RecommendationsCarousel() {
         <div ref={scroller} className="flex gap-5 overflow-x-auto scrollbar-hide px-4 md:px-8 pb-4">
           {loop.map((m: any, i: number) => (
             <div key={`${i}-${m.id}`} className="w-[150px] md:w-[170px] shrink-0">
-              <AnimeCard media={m} index={i % items.length} />
+              <AnimeCard media={m} index={i % items.length} sizes="170px" />
             </div>
           ))}
         </div>

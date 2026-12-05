@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Activity, Bookmark, CheckCircle2, Star, ListPlus, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 
 type ActivityRow = {
   id: string;
@@ -79,17 +80,20 @@ export default function ActivityFeed() {
               {iconFor(a.activity_type)}
             </div>
             {a.media_cover && (
-              <img
-                src={getImageUrl(a.media_cover)}
+              <Image
+                src={getImageUrl(a.media_cover, 'w92')}
                 alt=""
+                width={32}
+                height={48}
+                unoptimized
                 className="w-8 h-12 object-cover rounded-md shrink-0"
               />
             )}
             <div className="min-w-0 flex-1">
               <p className="text-sm text-muted leading-tight">
-                <span className="font-bold text-white">{title}</span> {label}
+                <span className="font-bold text-fg">{title}</span> {label}
               </p>
-              <p className="text-[10px] text-faint uppercase tracking-wider mt-0.5">
+              <p className="text-[10px] text-faint mt-0.5">
                 {new Date(a.created_at).toLocaleDateString('de-DE')}
               </p>
             </div>

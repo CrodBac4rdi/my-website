@@ -1,20 +1,19 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
-import { Users, List as ListIcon, Compass, Sparkles } from 'lucide-react';
+import { Users, List as ListIcon, Sparkles } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getPopularProfiles, getPublicLists, getSimilarProfiles } from '@/lib/services/community';
 import ProfileCard from '@/components/ProfileCard';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: 'Community',
   description: 'Entdecke öffentliche Profile und Listen anderer HORIZON-Nutzer.',
-};
+  path: '/community' });
 
 export default async function CommunityPage() {
   const supabase = await createClient();
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { user } } = await supabase.auth.getUser();
 
   const [profiles, lists, similar] = await Promise.all([
     getPopularProfiles(supabase, 24),
@@ -25,10 +24,7 @@ export default async function CommunityPage() {
   return (
     <div className="max-w-5xl mx-auto pb-24 pt-8 space-y-12">
       <header className="space-y-3">
-        <div className="flex items-center gap-2 text-primary-400 font-bold uppercase tracking-[0.2em] text-xs">
-          <Compass size={16} /> Community
-        </div>
-        <h1 className="font-display text-4xl md:text-5xl font-bold text-fg tracking-tight">Entdecke andere</h1>
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">Entdecke andere</h1>
         <p className="text-muted max-w-xl">Öffentliche Profile und geteilte Listen aus der HORIZON-Community.</p>
       </header>
 

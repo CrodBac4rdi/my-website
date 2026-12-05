@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
-
-const SITE_URL = "https://imaginaryops.com";
+import { SITE_URL } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -8,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Nutzer-/Auth-Seiten nicht indexieren (leiten ohnehin auf /login um).
-      disallow: ["/profile", "/watchlist", "/lists", "/import", "/api/"],
+      disallow: ["/profile", "/watchlist", "/lists", "/import", "/feed", "/recommendations", "/api/"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

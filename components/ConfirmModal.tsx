@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 
 interface ConfirmModalProps {
@@ -30,6 +30,18 @@ export default function ConfirmModal({
   onCancel,
 }: ConfirmModalProps) {
   const [typed, setTyped] = useState('');
+  const titleId = useId();
+  const messageId = useId();
+  const inputId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) onCancel();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, loading, onCancel]);
 
   if (!open) return null;
 
@@ -37,11 +49,15 @@ export default function ConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-md glass rounded-2xl p-8 space-y-5"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={messageId}
+        className="w-full max-w-md glass rounded-2xl p-8 space-y-5 overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
@@ -52,22 +68,25 @@ export default function ConfirmModal({
                 : 'bg-primary-500/10 border-primary-500/20 text-primary-400'
             }`}
           >
-            <AlertTriangle size={22} />
+            <AlertTriangle size={22} aria-hidden />
           </div>
-          <h2 className="font-display text-xl font-bold text-fg">{title}</h2>
+          <h2 id={titleId} className="font-display text-xl font-bold text-fg">{title}</h2>
         </div>
 
-        <p className="text-muted leading-relaxed text-sm">{message}</p>
+        <p id={messageId} className="text-muted leading-relaxed text-sm">{message}</p>
 
         {requireText && (
           <div className="space-y-2">
-            <label className="text-[11px] font-bold text-faint uppercase tracking-wider">
+            <label htmlFor={inputId} className="text-[11px] font-bold text-faint">
               Tippe <span className="text-fg">{requireText}</span> zum Bestätigen
             </label>
             <input
+              id={inputId}
               value={typed}
+              autoComplete="off"
+              spellCheck={false}
               onChange={(e) => setTyped(e.target.value)}
-              className="w-full bg-white/[.04] border border-line rounded-md px-3.5 py-2.5 text-sm text-fg focus:outline-none focus:border-danger focus:ring-2 focus:ring-danger/30"
+              className="w-full bg-surface-1 border border-line rounded-md px-3.5 py-2.5 text-sm text-fg focus:outline-none focus:border-danger focus:ring-2 focus:ring-danger/30"
               placeholder={requireText}
               autoFocus
             />
@@ -76,22 +95,25 @@ export default function ConfirmModal({
 
         <div className="flex gap-3 justify-end pt-2">
           <button
+            type="button"
             onClick={onCancel}
             disabled={loading}
-            className="px-5 h-11 rounded-md text-sm font-medium text-muted hover:bg-white/[.05] transition disabled:opacity-50"
+            autoFocus={!requireText}
+            className="px-5 h-11 rounded-md text-sm font-medium text-muted hover:bg-surface-1 transition disabled:opacity-50"
           >
             {cancelLabel}
           </button>
           <button
+            type="button"
             onClick={onConfirm}
             disabled={confirmDisabled}
             className={`inline-flex items-center gap-2 px-5 h-11 rounded-md text-sm font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none ${
               danger
                 ? 'bg-danger/15 text-danger border border-danger/40 hover:bg-danger/25'
-                : 'bg-primary-600 hover:bg-primary-500 text-white shadow-glow'
+                : 'bg-primary-600 hover:bg-primary-500 text-on-obi shadow-glow'
             }`}
           >
-            {loading && <Loader2 size={16} className="animate-spin" />}
+            {loading && <Loader2 size={16} className="animate-spin" aria-hidden />}
             {confirmLabel}
           </button>
         </div>

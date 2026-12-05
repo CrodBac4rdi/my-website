@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { Check, ImagePlus, RefreshCw, Loader2 } from 'lucide-react';
 
 // Avatar-Quellen: SFW-Anime-Bilder von nekos.best (nach Kategorie) + generierte
@@ -75,7 +76,7 @@ export default function AvatarPicker({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 h-10 px-4 rounded-md text-sm font-semibold bg-white/[.06] hover:bg-white/[.1] border border-line text-fg transition"
+        className="inline-flex items-center gap-2 h-10 px-4 rounded-md text-sm font-semibold bg-surface-1 hover:bg-surface-3 border border-line text-fg transition"
       >
         <ImagePlus size={16} /> {open ? 'Auswahl schließen' : 'Profilbild wählen'}
       </button>
@@ -92,7 +93,7 @@ export default function AvatarPicker({
                 className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition ${
                   active.key === cat.key
                     ? 'bg-primary-500/15 border-primary-500 text-primary-400'
-                    : 'bg-white/[.06] border-line text-muted hover:text-fg'
+                    : 'bg-surface-1 border-line text-muted hover:text-fg'
                 }`}
               >
                 {cat.label}
@@ -130,10 +131,10 @@ export default function AvatarPicker({
                     }`}
                     title="Diesen Avatar wählen"
                   >
-                    <img src={url} alt="Avatar-Option" className="w-full h-full object-cover bg-surface-2" loading="lazy" />
+                    <Image src={url} alt="Avatar-Option" width={96} height={96} unoptimized className="w-full h-full object-cover bg-surface-2" />
                     {activeSel && (
                       <span className="absolute inset-0 flex items-center justify-center bg-primary-600/40">
-                        <Check size={18} className="text-white" />
+                        <Check size={18} className="text-fg" />
                       </span>
                     )}
                   </button>

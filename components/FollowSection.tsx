@@ -20,7 +20,7 @@ function Stat({ value, label, href }: { value: number; label: string; href: stri
   return (
     <Link href={href} className="text-center group">
       <div className="text-xl font-display font-bold text-fg leading-none group-hover:text-primary-400 transition-colors">{value}</div>
-      <div className="text-[10px] font-bold text-faint uppercase tracking-wider mt-1 group-hover:text-muted transition-colors">{label}</div>
+      <div className="text-[10px] font-bold text-faint mt-1 group-hover:text-muted transition-colors">{label}</div>
     </Link>
   );
 }
@@ -72,7 +72,7 @@ export default function FollowSection({ targetId, username, isOwn, isAuthed, ini
             className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors disabled:opacity-60 ${
               isFollowing
                 ? 'bg-surface-2 border border-line text-muted hover:border-danger/40 hover:text-danger'
-                : 'bg-primary-600 hover:bg-primary-500 text-white shadow-glow'
+                : 'bg-primary-600 hover:bg-primary-500 text-on-obi shadow-glow'
             }`}
           >
             {loading ? (
@@ -87,7 +87,7 @@ export default function FollowSection({ targetId, username, isOwn, isAuthed, ini
         ) : (
           <Link
             href="/login"
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm bg-primary-600 hover:bg-primary-500 text-white shadow-glow transition-colors"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm bg-primary-600 hover:bg-primary-500 text-on-obi shadow-glow transition-colors"
           >
             <UserPlus size={16} /> Folgen
           </Link>

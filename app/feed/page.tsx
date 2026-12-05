@@ -1,15 +1,18 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import type { Metadata } from 'next';
+import Image from 'next/image';
+import { pageMetadata } from '@/lib/seo';
 import { Activity, Bookmark, CheckCircle2, Star, ListPlus, Users, Compass } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getSocialFeed } from '@/lib/services/follows';
-import { getImageUrl } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: 'Feed',
   description: 'Aktivitäten der Menschen, denen du folgst.',
-};
+  path: '/feed',
+  noindex: true,
+});
 
 const VERBS: Record<string, string> = {
   added_to_watchlist: 'hat zur Watchlist hinzugefügt',
@@ -40,8 +43,8 @@ export default async function FeedPage() {
   return (
     <div className="max-w-2xl mx-auto pb-20 space-y-8 pt-8">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-4xl font-bold flex items-center gap-4">
-          <Users className="text-primary-500" size={36} /> Feed
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">
+          Feed
         </h1>
         <Link href="/discover" className="text-sm text-primary-400 hover:underline font-semibold flex items-center gap-1">
           <Compass size={15} /> Entdecken
@@ -55,7 +58,7 @@ export default async function FeedPage() {
           <p className="text-muted max-w-sm">
             Folge öffentlichen Profilen, um ihre Aktivitäten hier zu sehen.
           </p>
-          <Link href="/community" className="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-white font-semibold px-5 h-11 rounded-lg transition-colors shadow-glow">
+          <Link href="/community" className="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-on-obi font-semibold px-5 h-11 rounded-lg transition-colors shadow-glow">
             <Users size={16} /> Profile entdecken
           </Link>
         </div>
@@ -80,14 +83,21 @@ export default async function FeedPage() {
             const body = (
               <>
                 {a.media_cover && (
-                  <img src={getImageUrl(a.media_cover)} alt="" className="w-8 h-12 object-cover rounded-md shrink-0" />
+                  <Image
+                    src={getImageUrl(a.media_cover, 'w92')}
+                    alt=""
+                    width={32}
+                    height={48}
+                    unoptimized
+                    className="w-8 h-12 object-cover rounded-md shrink-0"
+                  />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-muted leading-snug">
                     <span className="font-bold text-fg">@{a.actor_username ?? 'user'}</span> {verb}{' '}
                     <span className="font-semibold text-fg">{title}</span>
                   </p>
-                  <p className="text-[10px] text-faint uppercase tracking-wider mt-0.5 flex items-center gap-1.5">
+                  <p className="text-[10px] text-faint mt-0.5 flex items-center gap-1.5">
                     {iconFor(a.activity_type ?? '')}
                     {a.created_at ? new Date(a.created_at).toLocaleDateString('de-DE') : ''}
                   </p>
@@ -101,9 +111,9 @@ export default async function FeedPage() {
                 <Link href={`/u/${a.actor_username ?? ''}`} className="shrink-0">
                   <div className="w-9 h-9 rounded-full bg-surface-3 overflow-hidden flex items-center justify-center">
                     {a.actor_avatar ? (
-                      <img src={a.actor_avatar} alt="" className="w-full h-full object-cover" />
+                      <Image src={a.actor_avatar} alt="" width={36} height={36} unoptimized className="w-full h-full object-cover" />
                     ) : (
-                      <span className="text-xs font-black text-faint uppercase">
+                      <span className="text-xs font-black text-faint">
                         {(a.actor_username ?? '?').charAt(0)}
                       </span>
                     )}

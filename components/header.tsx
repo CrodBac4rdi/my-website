@@ -1,10 +1,11 @@
-'use client';
+"use client";
 
-import { LogIn, LogOut, Bookmark, User, Search, Image as ImageIcon, Shield, Menu, X, Compass, Command, Users, HelpCircle, Sparkles } from "lucide-react";
+import { LogIn, LogOut, Search, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import ThemeToggle from "./ThemeToggle";
 import LanguageToggle from "./LanguageToggle";
 import { useI18n } from "@/lib/i18n";
@@ -13,170 +14,170 @@ import NotificationBell from "./NotificationBell";
 import CommandPalette from "./CommandPalette";
 
 function openCommandPalette() {
-  window.dispatchEvent(new Event('open-command-palette'));
+  window.dispatchEvent(new Event("open-command-palette"));
 }
 
+type NavItem = { href: string; label: string; auth?: boolean };
+
 export default function Header() {
-  const [user, setUser] = useState<any>(null);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  // Menü gehört zu der Route, auf der es geöffnet wurde → schließt sich beim Seitenwechsel von selbst.
+  const pathname = usePathname();
+  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
+  const isMobileMenuOpen = menuOpenOn === pathname;
   const router = useRouter();
   const { t } = useI18n();
 
   useEffect(() => {
     if (!supabase) return;
-    
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
     });
-
     return () => subscription.unsubscribe();
   }, []);
 
   const handleLogout = async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
-    router.push('/');
+    router.push("/");
   };
 
-  return (
-    <header className="sticky top-0 z-50 w-full px-4 md:px-8 pt-6 pb-2 pointer-events-none">
-      <nav className="w-full flex items-center justify-between pointer-events-auto bg-elev/60 backdrop-blur-xl border border-line px-4 py-3 rounded-2xl shadow-card">
+  const items: NavItem[] = [
+    { href: "/", label: t("nav.home") },
+    { href: "/discover", label: "Entdecken" },
+    { href: "/calendar", label: "Kalender" },
+    { href: "/watchlist", label: t("nav.watchlist"), auth: true },
+    { href: "/feed", label: "Feed", auth: true },
+    { href: "/recommendations", label: "Für dich", auth: true },
+  ].filter((i) => !i.auth || user);
 
-        {/* LOGO */}
-        <Link href="/" className="flex items-center gap-3 group px-2">
-          <div className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center group-hover:rotate-12 transition-transform shadow-glow">
-             <span className="font-black text-white text-xl">H</span>
-          </div>
-          <span className="text-xl font-black tracking-tighter text-white hidden sm:block drop-shadow-md">HORIZON</span>
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname?.startsWith(href));
+  const initial = (user?.email ?? "?").charAt(0).toUpperCase();
+
+  return (
+    <header className="sticky top-0 z-50 w-full border-b border-line bg-bg/95">
+      <nav aria-label="Hauptnavigation" className="mx-auto flex h-16 max-w-[1440px] items-center gap-6 px-4 md:px-8">
+        <Link href="/" aria-label="HORIZON – Startseite" className="font-display text-[21px] leading-none text-fg">
+          HORIZON
         </Link>
 
-        {/* DESKTOP NAV LINKS */}
-        <div className="hidden lg:flex items-center gap-1 bg-white/5 p-1 rounded-2xl border border-white/5">
-          <Link href="/" className="px-5 py-2.5 rounded-xl text-sm font-semibold text-muted hover:text-fg hover:bg-white/[.06] transition-all">
-            {t('nav.home')}
-          </Link>
-          <Link href="/discover" className="px-5 py-2.5 rounded-xl text-sm font-semibold text-muted hover:text-fg hover:bg-white/[.06] transition-all flex items-center gap-2">
-            <Compass size={16} />
-            <span className="hidden md:block">Entdecken</span>
-          </Link>
-          {user && (
-            <Link href="/watchlist" className="px-5 py-2.5 rounded-xl text-sm font-semibold text-muted hover:text-fg hover:bg-white/[.06] transition-all flex items-center gap-2">
-              <Bookmark size={16} />
-              <span className="hidden md:block">{t('nav.watchlist')}</span>
-            </Link>
-          )}
-          {user && (
-            <Link href="/feed" className="px-5 py-2.5 rounded-xl text-sm font-semibold text-muted hover:text-fg hover:bg-white/[.06] transition-all flex items-center gap-2">
-              <Users size={16} />
-              <span className="hidden md:block">Feed</span>
-            </Link>
-          )}
-          {user && (
-            <Link href="/recommendations" className="px-5 py-2.5 rounded-xl text-sm font-semibold text-muted hover:text-fg hover:bg-white/[.06] transition-all flex items-center gap-2">
-              <Sparkles size={16} />
-              <span className="hidden md:block">Für dich</span>
-            </Link>
-          )}
-        </div>
+        <ul className="hidden items-center gap-6 lg:flex">
+          {items.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={`text-[15px] font-medium underline-offset-[10px] decoration-2 decoration-obi transition-colors ${
+                  isActive(item.href) ? "text-fg underline" : "text-muted hover:text-fg hover:underline hover:decoration-line-strong"
+                }`}
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
 
-        {/* DESKTOP ACTIONS & AUTH */}
-        <div className="hidden lg:flex px-2 items-center gap-4">
+        <div className="ml-auto flex items-center gap-2">
           <button
+            type="button"
             onClick={openCommandPalette}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-2 border border-line-strong text-muted hover:text-fg hover:border-primary-500/50 transition-colors"
-            title="Schnellsuche (⌘K)"
+            aria-label="Suche öffnen"
+            aria-keyshortcuts="Meta+K Control+K"
+            className="flex h-9 items-center gap-2 rounded-full border border-line px-3 text-sm text-muted transition-colors hover:border-line-strong hover:text-fg lg:w-56"
           >
-            <Search size={15} />
-            <kbd className="text-[10px] font-bold flex items-center gap-0.5"><Command size={10} />K</kbd>
+            <Search size={16} aria-hidden />
+            <span className="hidden lg:inline">Anime suchen …</span>
+            <kbd aria-hidden className="ml-auto hidden text-xs lg:inline">⌘ K</kbd>
           </button>
-          <HeaderGenreFilter />
-          <div className="flex items-center gap-2 border-l border-white/10 pl-4">
+
+          <div className="hidden items-center gap-2 lg:flex">
+            <HeaderGenreFilter />
             <LanguageToggle />
             <ThemeToggle />
           </div>
 
           {user ? (
-            <div className="flex items-center gap-3 pl-2">
+            <div className="hidden items-center gap-2 lg:flex">
               <NotificationBell />
-              <Link href="/profile" className="hidden sm:flex items-center gap-3 px-4 py-2 bg-white/[.06] border border-line rounded-xl hover:bg-white/[.1] transition-colors group">
-                 <div className="w-6 h-6 bg-surface-3 group-hover:bg-primary-500 rounded-full flex items-center justify-center transition-colors">
-                    <User size={14} className="text-muted group-hover:text-white" />
-                 </div>
-                 <span className="text-xs font-semibold text-muted truncate max-w-[100px]">{user.email}</span>
+              <Link
+                href="/profile"
+                aria-label="Mein Profil"
+                title={user.email ?? undefined}
+                className="flex size-9 items-center justify-center rounded-full bg-surface-3 text-sm font-bold text-fg transition-colors hover:bg-obi hover:text-on-obi"
+              >
+                {initial}
               </Link>
               <button
+                type="button"
                 onClick={handleLogout}
-                className="p-3 bg-danger/12 border border-line text-danger rounded-xl hover:bg-danger/20 transition-all group"
-                title="Logout"
+                aria-label="Abmelden"
+                className="flex size-9 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-danger hover:text-danger"
               >
-                <LogOut size={20} className="group-hover:translate-x-0.5 transition-transform" />
+                <LogOut size={16} aria-hidden />
               </button>
             </div>
           ) : (
             <Link
               href="/login"
-              className="flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-glow ml-2 group"
+              className="hidden h-9 items-center gap-2 rounded-full bg-fg px-4 text-sm font-bold text-bg transition-opacity hover:opacity-90 lg:flex"
             >
-              <LogIn size={18} className="group-hover:-translate-x-0.5 transition-transform" />
-              <span className="hidden sm:block">{t('nav.login')}</span>
+              <LogIn size={16} aria-hidden />
+              {t("nav.login")}
             </Link>
           )}
-        </div>
 
-        {/* MOBILE BURGER */}
-        <div className="lg:hidden flex items-center gap-2 px-2">
-          <button 
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="p-2 bg-white/5 border border-white/10 rounded-xl text-white hover:bg-white/10"
+          <button
+            type="button"
+            onClick={() => setMenuOpenOn(isMobileMenuOpen ? null : pathname)}
+            aria-label={isMobileMenuOpen ? "Menü schließen" : "Menü öffnen"}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="mobile-menu"
+            className="flex size-9 items-center justify-center rounded-full border border-line text-fg lg:hidden"
           >
-            {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            {isMobileMenuOpen ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
           </button>
         </div>
-
       </nav>
 
-      {/* MOBILE MENU OVERLAY */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden absolute top-[80px] left-0 w-full px-4 pointer-events-auto">
-          <div className="bg-elev/95 backdrop-blur-2xl border border-white/10 p-5 rounded-3xl shadow-2xl flex flex-col gap-3">
-            <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 transition-colors">{t('nav.home')}</Link>
-            <button onClick={() => { setIsMobileMenuOpen(false); openCommandPalette(); }} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors text-left"><Search size={20} />Schnellsuche</button>
-            <Link href="/discover" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors"><Compass size={20} />Entdecken</Link>
-            {user && <Link href="/watchlist" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors"><Bookmark size={20} />{t('nav.watchlist')}</Link>}
-            {user && <Link href="/feed" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors"><Users size={20} />Feed</Link>}
-            {user && <Link href="/recommendations" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors"><Sparkles size={20} />Für dich</Link>}
-            <Link href="/search" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors"><Search size={20} />{t('nav.search')}</Link>
-            <Link href="/backgrounds" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors"><ImageIcon size={20} />Hintergründe</Link>
-            <Link href="/faq" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors"><HelpCircle size={20} />FAQ</Link>
-            <Link href="/legal" onClick={() => setIsMobileMenuOpen(false)} className="px-4 py-3 rounded-xl text-lg font-bold text-white hover:bg-white/10 flex items-center gap-3 transition-colors"><Shield size={20} />Legal & Privacy</Link>
-            
-            <hr className="border-white/10 my-2" />
-            
-            <div className="flex items-center justify-between px-2">
-              <HeaderGenreFilter />
-              <div className="flex items-center gap-2">
-                <LanguageToggle />
-                <ThemeToggle />
-              </div>
-            </div>
-
-            <hr className="border-white/10 my-2" />
-
+        <div id="mobile-menu" className="border-t border-line bg-elev lg:hidden">
+          <ul className="mx-auto max-w-[1440px] px-4 py-3">
+            {[...items, { href: "/search", label: t("nav.search") }, { href: "/community", label: "Community" }, { href: "/backgrounds", label: "Hintergründe" }, { href: "/faq", label: "FAQ" }, { href: "/legal", label: "Rechtliches" }].map((item) => (
+              <li key={item.href} className="border-b border-line last:border-b-0">
+                <Link
+                  href={item.href}
+                  aria-current={isActive(item.href) ? "page" : undefined}
+                  className={`flex items-center justify-between py-3.5 text-lg ${isActive(item.href) ? "font-bold text-fg" : "text-muted"}`}
+                >
+                  {item.label}
+                  {isActive(item.href) && <span aria-hidden className="h-2 w-6 rounded-full bg-obi" />}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2 border-t border-line px-4 py-4">
+            <HeaderGenreFilter />
+            <LanguageToggle />
+            <ThemeToggle />
             {user ? (
-              <div className="flex items-center justify-between px-2">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-primary-500 rounded-full flex items-center justify-center">
-                    <User size={16} className="text-white" />
-                  </div>
-                  <span className="text-sm font-bold text-muted truncate max-w-[180px]">{user.email}</span>
-                </div>
-                <button onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl hover:bg-red-500/20">
-                  <LogOut size={20} />
+              <>
+                <NotificationBell />
+                <Link href="/profile" className="ml-auto flex h-9 items-center rounded-full bg-surface-3 px-4 text-sm font-bold">
+                  Mein Profil
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Abmelden"
+                  className="flex size-9 items-center justify-center rounded-full border border-line text-danger"
+                >
+                  <LogOut size={16} aria-hidden />
                 </button>
-              </div>
+              </>
             ) : (
-              <Link href="/login" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center justify-center gap-2 bg-primary-600 text-white hover:bg-primary-500 py-3 rounded-2xl font-black uppercase tracking-widest text-sm transition-all shadow-glow">
-                <LogIn size={18} /> {t('nav.login')}
+              <Link href="/login" className="ml-auto flex h-9 items-center gap-2 rounded-full bg-fg px-4 text-sm font-bold text-bg">
+                <LogIn size={16} aria-hidden />
+                {t("nav.login")}
               </Link>
             )}
           </div>

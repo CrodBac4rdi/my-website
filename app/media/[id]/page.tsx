@@ -1,12 +1,31 @@
-import { Star, Calendar, MonitorPlay, Info, PlayCircle, Clock, Globe, ArrowLeft, Users } from 'lucide-react';
+import { Star, ArrowLeft, Users } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 import WatchlistButton from '@/components/WatchListButton';
 import SetBackgroundButton from '@/components/SetBackgroundButton';
 import Recommendations from '@/components/Recommendations';
 import ReviewSection from '@/components/ReviewSection';
 import RecordRecentView from '@/components/RecordRecentView';
-import { getMediaDetailWithFallback, getImageUrl } from '@/lib/tmdb';
+import { getMediaDetailWithFallback } from '@/lib/tmdb';
+import { getImageUrl } from '@/lib/tmdb-image';
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
+
+const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
+const ratingFormat = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const episodeDate = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+// TMDB liefert den Status nur englisch.
+const STATUS_DE: Record<string, string> = {
+  'Returning Series': 'Laufend',
+  Ended: 'Abgeschlossen',
+  Canceled: 'Abgesetzt',
+  'In Production': 'In Produktion',
+  Planned: 'Angekündigt',
+  Pilot: 'Pilot',
+  Released: 'Erschienen',
+  'Post Production': 'In Postproduktion',
+  Rumored: 'Gerücht',
+};
 
 // Dynamische Share-Previews pro Anime (Title, Description, Backdrop als OG-Image).
 // fetch wird innerhalb desselben Requests von Next dedupliziert → kein Doppel-Call.
@@ -20,24 +39,22 @@ export async function generateMetadata({
   const [{ id }, { type }] = await Promise.all([params, searchParams]);
   const media = await getMediaDetailWithFallback(id, type === 'movie' ? 'movie' : 'tv');
 
-  if (!media) return { title: 'Inhalt nicht gefunden' };
+  if (!media) return { title: 'Inhalt nicht gefunden', robots: { index: false } };
 
   const title: string = media.name || media.title || 'Anime';
   const description: string = (media.overview || `${title} auf HORIZON entdecken und tracken.`)
     .slice(0, 180);
-  const backdrop = getImageUrl(media.backdrop_path, 'original');
-  const images = backdrop.startsWith('http') ? [backdrop] : undefined;
+  const images = media.backdrop_path ? [getImageUrl(media.backdrop_path, 'w1280')] : undefined;
 
+  // TMDB-IDs sind nur pro Typ eindeutig → Filme behalten ?type=movie im Canonical.
+  const path = `/media/${id}${media._fetchedType === 'movie' ? '?type=movie' : ''}`;
+  const meta = pageMetadata({ title, description, path, images });
   return {
-    title,
-    description,
+    ...meta,
     openGraph: {
-      title: `${title} · HORIZON`,
-      description,
-      type: 'video.tv_show',
-      images,
+      ...meta.openGraph,
+      type: media._fetchedType === 'movie' ? 'video.movie' : 'video.tv_show',
     },
-    twitter: { card: 'summary_large_image', title, description, images },
   };
 }
 
@@ -55,10 +72,11 @@ export default async function MediaDetail({
 
   if (!media) {
     return (
-      <div className="flex flex-col items-center justify-center py-40 gap-4">
-        <h2 className="text-3xl font-bold">Inhalt nicht gefunden</h2>
-        <Link href="/" className="text-primary-400 hover:underline">
-          Zurück zur Übersicht
+      <div className="flex flex-col items-center justify-center gap-4 py-40 text-center">
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">Diesen Titel gibt es bei TMDB nicht</h1>
+        <p className="text-muted">Vielleicht ist der Link veraltet. Such den Anime einfach neu.</p>
+        <Link href="/search" className="mt-2 rounded-full bg-fg px-6 py-3 text-sm font-bold text-bg">
+          Zur Suche
         </Link>
       </div>
     );
@@ -66,237 +84,239 @@ export default async function MediaDetail({
 
   const backdrop = getImageUrl(media.backdrop_path, 'original');
   const providers = media['watch/providers']?.results?.DE;
-  const trailer = media.videos?.results?.find(
-    (v: any) => v.type === 'Trailer' && v.site === 'YouTube'
-  );
-  const cast = media.credits?.cast?.slice(0, 8);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const trailer = media.videos?.results?.find((v: any) => v.type === 'Trailer' && v.site === 'YouTube');
+  const cast = media.credits?.cast?.slice(0, 6);
   const nextEpisode = media.next_episode_to_air;
+  const title: string = media.name || media.title || 'Unbekannt';
+  const original: string | undefined = media.original_name || media.original_title;
+  const jpTitle = original && original !== title && JAPANESE.test(original) ? original : null;
+  const year = (media.first_air_date || media.release_date || '').slice(0, 4);
+  const status = STATUS_DE[media.status as string] ?? media.status;
+  const genres = (media.genres ?? []).map((g: { name: string }) => g.name).join(', ');
 
   return (
-    <div className="space-y-16 pb-32 text-fg relative min-h-screen">
-
+    <div className="relative mx-auto max-w-[1376px] pb-8 text-fg">
       <RecordRecentView
         item={{
           id: Number(resolvedParams.id),
-          title: media.name || media.title || 'Unbekannt',
+          title,
           media_type: media._fetchedType === 'movie' ? 'movie' : 'tv',
           poster_path: media.poster_path ?? null,
-          year: (media.first_air_date || media.release_date || '').split('-')[0] || '',
+          year,
         }}
       />
 
-      {/* IMMERSIVE FULLSCREEN BACKGROUND */}
-      <div className="fixed inset-0 z-[-1] pointer-events-none">
-        <img
-          src={backdrop}
-          className="w-full h-full object-cover opacity-30 md:opacity-40"
-          alt="backdrop"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#060711]/10 via-[#060711]/80 to-[#060711]" />
+      {/* Szenenbild als gedämpfte Atmosphäre hinter dem Band */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-8 -z-10 h-[496px] overflow-hidden">
+        {media.backdrop_path && (
+          <Image
+            src={getImageUrl(media.backdrop_path, 'w1280')}
+            alt=""
+            fill
+            sizes="100vw"
+            loading="eager"
+            className="object-cover opacity-30"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-b from-bg/60 via-bg/30 via-55% to-bg to-90%" />
+        <div className="absolute inset-0 bg-gradient-to-r from-bg via-transparent to-bg" />
       </div>
 
-      {/* BACK NAVIGATION */}
-      <div className="flex items-center gap-4 mb-12">
-        <Link
-          href="/"
-          className="p-3 bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl hover:bg-white hover:text-black transition-all"
-        >
-          <ArrowLeft size={20} />
-        </Link>
+      <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-muted underline-offset-4 hover:text-fg hover:underline">
+        <ArrowLeft size={16} aria-hidden /> Zur Übersicht
+      </Link>
+
+      {/* BAND: Cover + Obi */}
+      <section className="relative mt-6 lg:h-[500px]">
+        <div className="relative mx-auto w-[60%] max-w-[280px] lg:absolute lg:left-0 lg:top-0 lg:mx-0 lg:w-[280px] lg:max-w-none">
+          <div className="relative aspect-[2/3] overflow-hidden rounded-sm bg-elev shadow-pop">
+            {media.poster_path && (
+              <Image
+                src={getImageUrl(media.poster_path, 'w780')}
+                alt={`Cover: ${title}`}
+                fill
+                sizes="(min-width: 1024px) 280px, 60vw"
+                loading="eager"
+                fetchPriority="high"
+                className="object-cover"
+              />
+            )}
+          </div>
+        </div>
+
+        {jpTitle && jpTitle.length <= 14 && (
+          <p
+            aria-hidden
+            lang="ja"
+            className="tategaki pointer-events-none absolute right-0 top-0 hidden leading-none text-fg/90 lg:block"
+            style={{ fontSize: `min(4.5rem, calc(230px / ${jpTitle.length}))` }}
+          >
+            {jpTitle}
+          </p>
+        )}
+
+        {/* Obi: 150 px hoch, schließt bündig mit der Cover-Unterkante (420 px) ab */}
+        <div className="relative -mx-4 -mt-16 md:-mx-8 lg:absolute lg:inset-x-0 lg:top-[270px] lg:mx-0 lg:mt-0 lg:-ml-8">
+          <div className="obi px-4 py-5 md:px-8 lg:flex lg:h-[150px] lg:flex-col lg:justify-center lg:overflow-hidden lg:py-0 lg:pl-[344px] lg:pr-8">
+            <h1
+              className={`font-display leading-[0.95] ${
+                title.length > 18 ? 'text-[clamp(1.75rem,3.2vw,2.75rem)]' : 'text-[clamp(2.25rem,5vw,3.5rem)]'
+              }`}
+            >
+              {title}
+            </h1>
+            {jpTitle && (
+              <p lang="ja" className="mt-1 text-base font-bold lg:hidden">
+                {jpTitle}
+              </p>
+            )}
+            {media.tagline && <p className="mt-2 max-w-[60ch] text-base font-bold leading-snug lg:line-clamp-1">{media.tagline}</p>}
+          </div>
+        </div>
+
+        <div className="mt-6 space-y-5 lg:absolute lg:left-[312px] lg:right-0 lg:top-[444px] lg:mt-0">
+          <dl className="flex flex-wrap gap-x-7 gap-y-2 text-[15px] tabular-nums">
+            {media.vote_average > 0 && (
+              <div className="flex items-center gap-1.5">
+                <dt className="sr-only">TMDB-Bewertung</dt>
+                <Star size={15} aria-hidden className="fill-gold text-gold" />
+                <dd className="font-bold">{ratingFormat.format(media.vote_average)}</dd>
+              </div>
+            )}
+            {year && (
+              <div>
+                <dt className="sr-only">Jahr</dt>
+                <dd className="text-muted">{year}</dd>
+              </div>
+            )}
+            {status && (
+              <div>
+                <dt className="sr-only">Status</dt>
+                <dd className="text-muted">{status}</dd>
+              </div>
+            )}
+            {media.number_of_episodes > 0 && (
+              <div>
+                <dt className="sr-only">Folgen</dt>
+                <dd className="text-muted">{media.number_of_episodes} Folgen</dd>
+              </div>
+            )}
+            {media.runtime > 0 && (
+              <div>
+                <dt className="sr-only">Laufzeit</dt>
+                <dd className="text-muted">{media.runtime} Min.</dd>
+              </div>
+            )}
+            {genres && (
+              <div>
+                <dt className="sr-only">Genres</dt>
+                <dd className="text-muted">{genres}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      </section>
+
+      {/* AKTIONEN + NÄCHSTE FOLGE */}
+      <div className="mt-8 grid gap-6 lg:mt-6 lg:grid-cols-[280px_1fr] lg:gap-8">
+        <div className="space-y-3">
+          <WatchlistButton anime={{ ...media, media_type: media._fetchedType }} />
+          <SetBackgroundButton backdropUrl={backdrop} />
+        </div>
+        {nextEpisode?.air_date && (
+          <p className="flex items-center gap-4 self-start rounded-md border border-line px-4 py-3 text-[15px]">
+            {/* 新 = „neu“, so markieren japanische TV-Zeitschriften neue Folgen */}
+            <span aria-hidden lang="ja" className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-danger font-mincho text-lg font-bold text-white">
+              新
+            </span>
+            <span>
+              <span className="font-bold">Folge {nextEpisode.episode_number}</span> erscheint am{' '}
+              {episodeDate.format(new Date(nextEpisode.air_date))}
+            </span>
+          </p>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-12 lg:gap-16 items-start">
+      {/* INHALT */}
+      <div className="mt-16 grid gap-14 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16">
+        <div className="space-y-14">
+          <section aria-labelledby="story">
+            <h2 id="story" className="font-display text-2xl">Handlung</h2>
+            <p className="mt-4 max-w-[68ch] text-[17px] leading-relaxed text-muted">
+              {media.overview || 'Für diesen Titel gibt es noch keine deutsche Beschreibung.'}
+            </p>
+          </section>
 
-        {/* LEFT COLUMN */}
-        <div className="xl:col-span-3 space-y-10">
-          <div className="aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl shadow-black/80 ring-1 ring-white/10 relative group">
-            <img
-              src={getImageUrl(media.poster_path, 'w500')}
-              alt={media.name || media.title}
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-            />
-          </div>
-
-          <div className="space-y-4">
-            <WatchlistButton anime={{ ...media, media_type: media._fetchedType }} />
-            <SetBackgroundButton backdropUrl={backdrop} />
-          </div>
-
-          {providers && (
-            <div className="space-y-4 pt-4 border-t border-white/10">
-              <h3 className="text-sm font-bold text-muted uppercase tracking-widest flex items-center gap-2">
-                <Globe size={16} className="text-green-400" /> Streaming (DE)
-              </h3>
-              {providers.flatrate ? (
-                <div className="flex flex-wrap gap-3">
-                  {providers.flatrate.map((p: any) => (
-                    <div
-                      key={p.provider_id}
-                      title={p.provider_name}
-                      className="w-12 h-12 rounded-xl overflow-hidden shadow-lg border border-white/10 hover:scale-110 transition-transform"
-                    >
-                      <img
-                        src={getImageUrl(p.logo_path, 'w500')}
-                        alt={p.provider_name}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm font-medium text-faint">
-                  Kein Flatrate-Streaming in DE verfügbar.
-                </p>
-              )}
-            </div>
+          {trailer && (
+            <section aria-labelledby="trailer">
+              <h2 id="trailer" className="font-display text-2xl">Trailer</h2>
+              <div className="mt-4 aspect-video overflow-hidden rounded-md bg-black shadow-pop">
+                <iframe
+                  width="100%"
+                  height="100%"
+                  src={`https://www.youtube-nocookie.com/embed/${trailer.key}?rel=0`}
+                  title={`Trailer: ${title}`}
+                  loading="lazy"
+                  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="h-full w-full"
+                />
+              </div>
+            </section>
           )}
         </div>
 
-        {/* RIGHT COLUMN */}
-        <div className="xl:col-span-9 space-y-16 mt-4 xl:mt-0">
-
-          {/* GENRES */}
-          <div className="space-y-6">
-            <div className="flex flex-wrap gap-2 mb-2">
-              {media.genres?.map((genre: any) => (
-                <span
-                  key={genre.id}
-                  className="text-muted font-bold text-xs uppercase tracking-widest bg-white/5 px-3 py-1 rounded-full border border-white/10 backdrop-blur-sm"
-                >
-                  {genre.name}
-                </span>
-              ))}
-            </div>
-
-            <h1 className="font-display text-5xl md:text-7xl lg:text-8xl font-bold uppercase tracking-tight text-white leading-none drop-shadow-2xl">
-              {media.name || media.title}
-            </h1>
-
-            {nextEpisode && (
-              <div className="inline-flex items-center gap-3 bg-green-500/10 border border-green-500/20 px-5 py-2.5 rounded-2xl text-green-400 font-bold backdrop-blur-md shadow-lg shadow-green-500/5">
-                <Calendar size={18} className="animate-pulse" />
-                <span>
-                  Nächste Episode ({nextEpisode.episode_number}) am{' '}
-                  {new Date(nextEpisode.air_date).toLocaleDateString('de-DE')}
-                </span>
-              </div>
-            )}
-
-            {media.tagline && (
-              <p className="text-primary-400/80 font-medium text-xl md:text-2xl italic max-w-3xl leading-relaxed">
-                &ldquo;{media.tagline}&rdquo;
-              </p>
-            )}
-
-            {/* STATS */}
-            <div className="flex flex-wrap gap-8 pt-4">
-              <div className="flex items-center gap-2">
-                <Star size={20} className="text-yellow-400 fill-yellow-400" />
-                <span className="font-bold text-white text-lg">
-                  {media.vote_average?.toFixed(1) || 'N/A'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-muted">
-                <MonitorPlay size={20} className="text-muted" />
-                <span className="font-medium text-lg">{media.status}</span>
-              </div>
-              <div className="flex items-center gap-2 text-muted">
-                <Calendar size={20} className="text-muted" />
-                <span className="font-medium text-lg">
-                  {media.first_air_date?.split('-')[0] ||
-                    media.release_date?.split('-')[0] ||
-                    'TBA'}
-                </span>
-              </div>
-              {media.number_of_episodes && (
-                <div className="flex items-center gap-2 text-muted">
-                  <Clock size={20} className="text-muted" />
-                  <span className="font-medium text-lg">{media.number_of_episodes} Eps.</span>
-                </div>
-              )}
-              {media.runtime && (
-                <div className="flex items-center gap-2 text-muted">
-                  <Clock size={20} className="text-muted" />
-                  <span className="font-medium text-lg">{media.runtime} Min.</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16">
-
-            {/* STORY */}
-            <div className="lg:col-span-2 space-y-4">
-              <h3 className="text-lg font-bold text-muted uppercase tracking-widest flex items-center gap-2">
-                <Info size={18} /> Handlung
-              </h3>
-              <p className="text-muted font-medium text-lg leading-relaxed max-w-4xl">
-                {media.overview || 'Keine Beschreibung verfügbar.'}
-              </p>
-            </div>
-
-            {/* TRAILER */}
-            {trailer && (
-              <div className="space-y-4">
-                <h3 className="text-lg font-bold text-muted uppercase tracking-widest flex items-center gap-2">
-                  <PlayCircle size={18} /> Trailer
-                </h3>
-                <div className="rounded-2xl overflow-hidden ring-1 ring-white/10 aspect-video bg-black/50 shadow-2xl">
-                  <iframe
-                    width="100%"
-                    height="100%"
-                    src={`https://www.youtube.com/embed/${trailer.key}?autoplay=0&rel=0`}
-                    title="Trailer"
-                    frameBorder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* CAST */}
-            {cast && cast.length > 0 && (
-              <div className="space-y-4">
-                <h3 className="text-lg font-bold text-muted uppercase tracking-widest flex items-center gap-2">
-                  <Users size={18} /> Besetzung
-                </h3>
-                <div className="flex flex-col gap-3">
-                  {cast.slice(0, 5).map((person: any) => (
-                    <div key={person.id} className="flex items-center gap-4 group">
-                      <div className="w-12 h-12 rounded-full overflow-hidden bg-surface-3 shrink-0 ring-1 ring-white/10">
-                        {person.profile_path ? (
-                          <img
-                            src={getImageUrl(person.profile_path, 'w500')}
-                            alt={person.name}
-                            className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
-                          />
-                        ) : (
-                          <Users size={20} className="text-faint m-auto h-full" />
-                        )}
-                      </div>
-                      <div>
-                        <p className="font-bold text-white text-base leading-tight group-hover:text-primary-400 transition-colors">
-                          {person.name}
-                        </p>
-                        <p className="text-xs font-medium text-faint uppercase tracking-wider">
-                          {person.character}
-                        </p>
-                      </div>
-                    </div>
+        <aside className="space-y-12">
+          {providers && (
+            <section aria-labelledby="streaming">
+              <h2 id="streaming" className="font-display text-xl">In Deutschland streamen</h2>
+              {providers.flatrate ? (
+                <ul className="mt-4 flex flex-wrap gap-3">
+                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                  {providers.flatrate.map((p: any) => (
+                    <li key={p.provider_id} title={p.provider_name} className="size-12 overflow-hidden rounded-md border border-line">
+                      <Image src={getImageUrl(p.logo_path, 'w92')} alt={p.provider_name} width={48} height={48} unoptimized className="h-full w-full object-cover" />
+                    </li>
                   ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-muted">Gerade bei keinem Flatrate-Dienst in Deutschland.</p>
+              )}
+            </section>
+          )}
+
+          {cast && cast.length > 0 && (
+            <section aria-labelledby="cast">
+              <h2 id="cast" className="font-display text-xl">Besetzung</h2>
+              <ul className="mt-4 space-y-3">
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                {cast.map((person: any) => (
+                  <li key={person.id} className="flex items-center gap-3">
+                    <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-3">
+                      {person.profile_path ? (
+                        <Image src={getImageUrl(person.profile_path, 'w185')} alt="" width={44} height={44} unoptimized className="h-full w-full object-cover" />
+                      ) : (
+                        <Users size={18} className="text-faint" aria-hidden />
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[15px] font-bold">{person.name}</span>
+                      {person.character && <span className="block truncate text-[13px] text-faint">{person.character}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
       </div>
 
-      <div className="space-y-16 pt-16 mt-16 border-t border-white/5">
-        <Recommendations animeId={resolvedParams.id} />
+      <div className="mt-24 space-y-24">
+        <Recommendations items={media.recommendations?.results ?? []} />
         <ReviewSection
           animeId={resolvedParams.id}
-          mediaTitle={media.name || media.title || 'Unbekannt'}
+          mediaTitle={title}
           mediaType={media._fetchedType}
           posterPath={media.poster_path ?? null}
         />

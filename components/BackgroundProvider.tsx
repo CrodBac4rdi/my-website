@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import Image from 'next/image';
+import { getImageUrl, isTmdbImage } from '@/lib/tmdb-image';
 
 type BackgroundContextType = {
   backgroundUrl: string | null;
@@ -43,22 +45,20 @@ export function BackgroundProvider({ children }: { children: React.ReactNode }) 
   return (
     <BackgroundContext.Provider value={{ backgroundUrl, setBackgroundUrl }}>
       {/* GLOBAL DYNAMIC BACKGROUND */}
-      <div className="fixed inset-0 z-[-2] pointer-events-none bg-[#060711] overflow-hidden transition-all duration-1000">
+      <div className="fixed inset-0 z-[-2] pointer-events-none bg-bg overflow-hidden">
         {shouldRenderBackground && backgroundUrl ? (
           <>
-            <img 
-              src={backgroundUrl} 
-              className="w-full h-full object-cover opacity-60 md:opacity-80 transition-opacity duration-1000" 
-              alt="Global Backdrop" 
+            {/* Gespeichert wird die original-URL; gerendert reicht w1280 (statt mehrerer MB auf jeder Seite). */}
+            <Image
+              src={getImageUrl(backgroundUrl, 'w1280')}
+              alt=""
+              fill
+              sizes="100vw"
+              unoptimized={!isTmdbImage(backgroundUrl)}
+              className="object-cover opacity-25 transition-opacity duration-1000"
             />
             {/* Soft gradient to blend with content */}
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#060711]/60 to-[#060711]/95"></div>
-          </>
-        ) : shouldRenderBackground ? (
-          /* FALLBACK DEFAULT BACKGROUND */
-          <>
-            <div className="absolute left-0 right-0 top-[-10%] m-auto h-[500px] w-full max-w-[1500px] rounded-full bg-primary-600/20 opacity-50 blur-[120px]"></div>
-            <div className="absolute -left-40 bottom-[-10%] h-[600px] w-[800px] rounded-full bg-purple-600/20 opacity-50 blur-[150px]"></div>
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-bg/60 to-bg/95"></div>
           </>
         ) : null}
       </div>

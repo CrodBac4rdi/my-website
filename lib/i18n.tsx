@@ -12,16 +12,16 @@ interface I18nContextType {
 
 const translations: Record<Language, Record<string, string>> = {
   de: {
-    'nav.home': 'Home',
+    'nav.home': 'Start',
     'nav.watchlist': 'Watchlist',
     'nav.search': 'Suche',
-    'nav.login': 'Login',
+    'nav.login': 'Anmelden',
   },
   en: {
     'nav.home': 'Home',
     'nav.watchlist': 'Watchlist',
     'nav.search': 'Search',
-    'nav.login': 'Login',
+    'nav.login': 'Log in',
   }
 };
 

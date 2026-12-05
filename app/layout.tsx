@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Dela_Gothic_One, Zen_Kaku_Gothic_New } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import Header from "../components/header";
 import { Analytics } from "@vercel/analytics/next";
@@ -8,12 +8,22 @@ import { ThemeProvider } from "../components/ThemeProvider";
 import { I18nProvider } from "../lib/i18n";
 import { SITE_URL, SITE_NAME, DEFAULT_TITLE, SITE_DESCRIPTION } from "../lib/seo";
 
-// Obi: Dela Gothic One (Titel, wie Obi-Werbezeilen) + Zen Kaku Gothic New (Text/UI).
-// Beide stammen aus japanischer Drucktypografie; japanische Glyphen fallen auf System-Gothic zurück.
-const dela = Dela_Gothic_One({ weight: "400", subsets: ["latin"], variable: "--font-dela", display: "swap" });
-const zenKaku = Zen_Kaku_Gothic_New({
-  weight: ["400", "500", "700"],
-  subsets: ["latin"],
+// Obi: Dela Gothic One (Titel, wie Obi-Werbezeilen) + Zen Kaku Gothic New (Text/UI), SIL OFL.
+// Bewusst nur der lateinische Zeichenblock (je ~10 KB): next/font/google lieferte bei diesen
+// japanischen Schriften rund 120 Blöcke pro Schnitt aus, jede japanische Zeile auf der Seite
+// zog Dutzende davon nach (gemessen 240 Requests / 2,8 MB). Japanisch nutzt die System-Gothic.
+const dela = localFont({
+  src: "./fonts/dela-gothic-one-400-latin.woff2",
+  weight: "400",
+  variable: "--font-dela",
+  display: "swap",
+});
+const zenKaku = localFont({
+  src: [
+    { path: "./fonts/zen-kaku-gothic-new-400-latin.woff2", weight: "400" },
+    { path: "./fonts/zen-kaku-gothic-new-500-latin.woff2", weight: "500" },
+    { path: "./fonts/zen-kaku-gothic-new-700-latin.woff2", weight: "700" },
+  ],
   variable: "--font-zenkaku",
   display: "swap",
 });

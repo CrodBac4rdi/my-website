@@ -137,7 +137,8 @@ export default async function MediaDetail({
                 alt={`Cover: ${title}`}
                 fill
                 sizes="(min-width: 1024px) 280px, 60vw"
-                preload
+                loading="eager"
+                fetchPriority="high"
                 className="object-cover"
               />
             )}

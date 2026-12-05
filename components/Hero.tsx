@@ -82,8 +82,8 @@ export default function Hero({ highlights = [] }: { highlights?: Highlight[] }) 
               alt={`Cover: ${title}`}
               fill
               sizes="(min-width: 1024px) 300px, 60vw"
-              preload={active === 0}
-              loading={active === 0 ? undefined : "eager"}
+              loading="eager"
+              fetchPriority={active === 0 ? "high" : undefined}
               className="object-cover"
             />
           </div>
@@ -130,7 +130,6 @@ export default function Hero({ highlights = [] }: { highlights?: Highlight[] }) 
                   type="button"
                   onClick={() => select(i)}
                   aria-pressed={isActive}
-                  aria-label={`${i + 1}. ${h.name || h.original_name}`}
                   className={`relative flex h-[230px] w-[52px] flex-col items-center overflow-hidden rounded-sm py-3 text-[#f3ede1] shadow-[inset_-6px_0_10px_-6px_rgba(0,0,0,.6),0_12px_24px_-12px_rgba(0,0,0,.7)] transition-transform duration-300 lg:h-[440px] lg:w-[60px] ${SPINES[i % SPINES.length]} ${
                     isActive ? "-translate-y-3" : "hover:-translate-y-1.5"
                   }`}
@@ -138,10 +137,11 @@ export default function Hero({ highlights = [] }: { highlights?: Highlight[] }) 
                   <span className="text-xs font-bold tabular-nums opacity-70">{i + 1}</span>
                   <span
                     lang={jp ? "ja" : undefined}
-                    className={`mt-3 flex-1 overflow-hidden whitespace-nowrap text-[15px] leading-none lg:text-[19px] ${jp ? "tategaki" : "font-bold [writing-mode:vertical-rl]"}`}
+                    className={`mt-3 flex-1 overflow-hidden whitespace-nowrap text-[15px] leading-none lg:max-h-[196px] lg:flex-none lg:text-[17px] ${jp ? "tategaki" : "font-bold [writing-mode:vertical-rl]"}`}
                   >
                     {jp ?? h.name}
                   </span>
+                  {jp && <span className="sr-only">{h.name}</span>}
                   {/* der Obi des aktiven Bands läuft auf seinem Rücken weiter */}
                   <span
                     aria-hidden
@@ -149,7 +149,7 @@ export default function Hero({ highlights = [] }: { highlights?: Highlight[] }) 
                     style={{ top: 262, height: 150 }}
                   />
                   {!!h.vote_average && (
-                    <span className={`relative mt-2 text-[11px] tabular-nums lg:mt-0 ${isActive ? "lg:text-on-obi" : "opacity-70"}`}>
+                    <span className={`relative mt-2 text-[11px] tabular-nums lg:mt-auto ${isActive ? "lg:text-on-obi" : "opacity-70"}`}>
                       {ratingFormat.format(h.vote_average)}
                     </span>
                   )}

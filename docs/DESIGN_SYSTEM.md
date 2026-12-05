@@ -33,6 +33,7 @@ Unschärfe (`shadow-card/pop`); `shadow-glow` ist absichtlich nur noch ein norma
   `text-[clamp(2.25rem,5vw,3.5rem)] leading-none`, Abschnitte `text-[28px]`.
 - `font-sans` (Default): **Zen Kaku Gothic New** 400/500/700.
 - `.tategaki`: senkrechte japanische Originaltitel in System-Mincho (kein Download).
+- **Nur lateinische Font-Dateien** (`app/fonts/*-latin.woff2` über `next/font/local`, zusammen ~43 KB). Nicht auf `next/font/google` zurückwechseln: Bei diesen japanischen Schriften lieferte das ~120 Zeichenblöcke pro Schnitt aus, japanische Titel zogen 240 Requests / 2,8 MB nach. Japanische Zeichen nutzen die System-Gothic bzw. -Mincho.
 - Zahlen mit `tabular-nums`, Bewertungen im deutschen Format (`Intl.NumberFormat('de-DE')` → „8,7").
 
 ## Bausteine

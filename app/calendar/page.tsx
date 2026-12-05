@@ -2,6 +2,13 @@ import { Calendar as CalendarIcon, Clock, ArrowRight, Sparkles, AlertCircle, Cal
 import AnimeCard from "@/components/AnimeCard";
 import Link from "next/link";
 import { getAiringAnime } from "@/lib/tmdb";
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata = pageMetadata({
+  title: 'Release-Kalender',
+  description: 'Welche Anime laufen gerade? Neue Folgen und kommende Episoden im Überblick.',
+  path: '/calendar',
+});
 
 export default async function CalendarPage() {
   // Use TMDB's "On the Air" endpoint for actual currently airing shows

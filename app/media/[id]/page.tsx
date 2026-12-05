@@ -8,6 +8,7 @@ import ReviewSection from '@/components/ReviewSection';
 import RecordRecentView from '@/components/RecordRecentView';
 import { getMediaDetailWithFallback, getImageUrl } from '@/lib/tmdb';
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 
 // Dynamische Share-Previews pro Anime (Title, Description, Backdrop als OG-Image).
 // fetch wird innerhalb desselben Requests von Next dedupliziert → kein Doppel-Call.
@@ -21,23 +22,22 @@ export async function generateMetadata({
   const [{ id }, { type }] = await Promise.all([params, searchParams]);
   const media = await getMediaDetailWithFallback(id, type === 'movie' ? 'movie' : 'tv');
 
-  if (!media) return { title: 'Inhalt nicht gefunden' };
+  if (!media) return { title: 'Inhalt nicht gefunden', robots: { index: false } };
 
   const title: string = media.name || media.title || 'Anime';
   const description: string = (media.overview || `${title} auf HORIZON entdecken und tracken.`)
     .slice(0, 180);
   const images = media.backdrop_path ? [getImageUrl(media.backdrop_path, 'w1280')] : undefined;
 
+  // TMDB-IDs sind nur pro Typ eindeutig → Filme behalten ?type=movie im Canonical.
+  const path = `/media/${id}${media._fetchedType === 'movie' ? '?type=movie' : ''}`;
+  const meta = pageMetadata({ title, description, path, images });
   return {
-    title,
-    description,
+    ...meta,
     openGraph: {
-      title: `${title} · HORIZON`,
-      description,
-      type: 'video.tv_show',
-      images,
+      ...meta.openGraph,
+      type: media._fetchedType === 'movie' ? 'video.movie' : 'video.tv_show',
     },
-    twitter: { card: 'summary_large_image', title, description, images },
   };
 }
 

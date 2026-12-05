@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import { Bookmark, Star, CheckCircle2, Play, Clock, ListChecks, Lock, List as ListIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getProfileByUsername, getWatchlistStats } from '@/lib/services/profile';
@@ -18,10 +19,11 @@ export async function generateMetadata({
   params: Promise<{ username: string }>;
 }): Promise<Metadata> {
   const { username } = await params;
-  return {
+  return pageMetadata({
     title: username,
-    description: `Öffentliches Profil von ${username} auf HORIZON.`,
-  };
+    description: `Profil von ${username} auf HORIZON: Watchlist, Listen und Reviews.`,
+    path: `/u/${encodeURIComponent(username)}`,
+  });
 }
 
 function StatTile({ icon, value, label, accent }: { icon: React.ReactNode; value: string | number; label: string; accent: string }) {

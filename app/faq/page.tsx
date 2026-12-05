@@ -1,12 +1,13 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { HelpCircle, ChevronDown, Sparkles, Smartphone } from 'lucide-react';
 import InstallButton from '@/components/InstallButton';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: 'FAQ',
   description: 'Häufige Fragen zu HORIZON – Watchlist, Profile, Daten und App-Installation.',
-};
+  path: '/faq',
+});
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {

@@ -1,5 +1,12 @@
 import { getTrendingAnime } from "@/lib/tmdb";
 import BackgroundGallery from "@/components/BackgroundGallery";
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata = pageMetadata({
+  title: 'Hintergründe',
+  description: 'Wähle einen Anime-Backdrop als Hintergrund für dein HORIZON.',
+  path: '/backgrounds',
+});
 
 export default async function BackgroundsPage() {
   const trending = await getTrendingAnime(1);

@@ -1,14 +1,15 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { Users, List as ListIcon, Compass, Sparkles } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getPopularProfiles, getPublicLists, getSimilarProfiles } from '@/lib/services/community';
 import ProfileCard from '@/components/ProfileCard';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: 'Community',
   description: 'Entdecke öffentliche Profile und Listen anderer HORIZON-Nutzer.',
-};
+  path: '/community',
+});
 
 export default async function CommunityPage() {
   const supabase = await createClient();

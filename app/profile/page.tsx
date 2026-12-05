@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getProfile, getRecentWatchlist, getWatchlistStats } from '@/lib/services/profile';
 import ProfileClient, { type WatchlistStats } from '@/components/ProfileClient';
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata = pageMetadata({ title: 'Mein Profil', path: '/profile', noindex: true });
 
 export default async function ProfilePage() {
   const supabase = await createClient();

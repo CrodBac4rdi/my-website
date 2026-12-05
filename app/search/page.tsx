@@ -1,5 +1,12 @@
 import SearchClient from "@/components/SearchClient";
 import { searchMedia } from "@/lib/tmdb";
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata = pageMetadata({
+  title: 'Suche',
+  description: 'Durchsuche Anime-Serien und -Filme auf HORIZON.',
+  path: '/search',
+});
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const resolvedParams = await searchParams;

@@ -1,10 +1,12 @@
 import { Compass } from "lucide-react";
 import DiscoverExplorer from "@/components/DiscoverExplorer";
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata = {
-  title: "Entdecken",
-  description: "Filtere Anime nach Genre, Jahr und Bewertung.",
-};
+export const metadata = pageMetadata({
+  title: 'Entdecken',
+  description: 'Filtere Anime nach Genre, Jahr und Bewertung.',
+  path: '/discover',
+});
 
 export default function DiscoverPage() {
   return (

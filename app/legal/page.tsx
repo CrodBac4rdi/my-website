@@ -2,11 +2,13 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Shield, FileText, Code2, AlertTriangle, Database, Sparkles } from "lucide-react";
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata = {
-  title: "Legal & Privacy",
-  description: "Rechtliche Informationen, TMDB Credits und Datenschutzrichtlinien.",
-};
+export const metadata = pageMetadata({
+  title: 'Legal & Privacy',
+  description: 'Rechtliche Informationen, TMDB Credits und Datenschutzrichtlinien.',
+  path: '/legal',
+});
 
 export default function LegalPage() {
   return (

@@ -4,6 +4,9 @@ import AnimeCard from "@/components/AnimeCard";
 import DiscoverFilters from "@/components/DiscoverFilters";
 import RecommendationsCarousel from "@/components/RecommendationsCarousel";
 import { getAllProviders, getDiscoverMedia, getTrendingAnime, getTrendingWeek } from "@/lib/tmdb";
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata = pageMetadata({ path: '/' });
 
 export default async function LandingPage({ searchParams }: { searchParams: Promise<{ genre?: string }> }) {
   const resolvedParams = await searchParams;

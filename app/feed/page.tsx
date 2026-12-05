@@ -1,16 +1,18 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import { Activity, Bookmark, CheckCircle2, Star, ListPlus, Users, Compass } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getSocialFeed } from '@/lib/services/follows';
 import { getImageUrl } from '@/lib/tmdb';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: 'Feed',
   description: 'Aktivitäten der Menschen, denen du folgst.',
-};
+  path: '/feed',
+  noindex: true,
+});
 
 const VERBS: Record<string, string> = {
   added_to_watchlist: 'hat zur Watchlist hinzugefügt',

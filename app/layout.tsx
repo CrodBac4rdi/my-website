@@ -6,6 +6,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ThemeProvider } from "../components/ThemeProvider";
 import { I18nProvider } from "../lib/i18n";
+import { SITE_URL, SITE_NAME, DEFAULT_TITLE, SITE_DESCRIPTION } from "../lib/seo";
 
 // Cinematic Dark Glass: Space Grotesk (Display), Inter (UI), JetBrains Mono (Code/Tokens)
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -17,18 +18,14 @@ const grotesk = Space_Grotesk({
 });
 const jbmono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jbmono", display: "swap" });
 
-const SITE_URL = "https://imaginaryops.com";
-const SITE_DESCRIPTION =
-  "HORIZON ist dein Anime-Tracker: entdecke Serien & Filme, führe deine Watchlist mit Status und Rating, erstelle Listen und teile Reviews mit der Community.";
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "HORIZON — Anime Tracker",
-    template: "%s · HORIZON",
+    default: DEFAULT_TITLE,
+    template: `%s · ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
-  applicationName: "HORIZON",
+  applicationName: SITE_NAME,
   keywords: [
     "Anime", "Anime Tracker", "Watchlist", "Anime Liste", "Simulcast",
     "Anime Kalender", "Reviews", "TMDB", "Serien tracken", "HORIZON",
@@ -36,23 +33,23 @@ export const metadata: Metadata = {
   authors: [{ name: "CrodBac4rdi" }],
   creator: "CrodBac4rdi",
   manifest: "/manifest.webmanifest",
-  alternates: { canonical: "/" },
+  // Kein alternates.canonical / openGraph.url hier: würde an alle Unterseiten vererbt
+  // (Canonical = Startseite). Seiten setzen beides über pageMetadata().
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "HORIZON",
+    title: SITE_NAME,
   },
   openGraph: {
     type: "website",
-    siteName: "HORIZON",
+    siteName: SITE_NAME,
     locale: "de_DE",
-    url: SITE_URL,
-    title: "HORIZON — Anime Tracker",
+    title: DEFAULT_TITLE,
     description: SITE_DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "HORIZON — Anime Tracker",
+    title: DEFAULT_TITLE,
     description: SITE_DESCRIPTION,
   },
   robots: {

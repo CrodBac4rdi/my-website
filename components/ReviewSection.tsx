@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { MessageSquare, Star, Send, Loader2, User, Trash2, ThumbsUp } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
@@ -267,7 +268,7 @@ export default function ReviewSection({
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 bg-surface-3 rounded-2xl flex items-center justify-center border border-line-strong overflow-hidden">
                         {review.profiles?.avatar_url ? (
-                          <img src={review.profiles.avatar_url} alt="User" className="w-full h-full object-cover" />
+                          <Image src={review.profiles.avatar_url} alt="" width={48} height={48} unoptimized className="w-full h-full object-cover" />
                         ) : (
                           <User size={24} className="text-faint" />
                         )}

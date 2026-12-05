@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Shield, FileText, Code2, AlertTriangle, Database, Sparkles } from "lucide-react";
 
 export const metadata = {
@@ -55,9 +56,12 @@ export default function LegalPage() {
             </h2>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 p-6 bg-primary-600/10 border border-primary-700/30 rounded-xl">
               <div className="w-20 h-20 flex-shrink-0">
-                <img
+                <Image
                   src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cb3fd056e3f7162571d2862136e586114848f2d2249d43cc94edb2a.svg"
                   alt="TMDB Logo"
+                  width={80}
+                  height={80}
+                  unoptimized
                   className="w-full h-full object-contain"
                 />
               </div>

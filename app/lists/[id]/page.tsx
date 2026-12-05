@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowLeft, Loader2, Trash2, Search, Plus,
   Globe, Lock, List, X, Share2,
@@ -304,10 +305,12 @@ export default function ListDetailPage() {
                     }`}
                   >
                     <div className="aspect-[2/3] relative">
-                      <img
-                        src={getImageUrl(result.poster_path ?? null)}
-                        alt={result.name || result.title}
-                        className="w-full h-full object-cover"
+                      <Image
+                        src={getImageUrl(result.poster_path ?? null, 'w342')}
+                        alt={result.name || result.title || ''}
+                        fill
+                        sizes="(min-width: 768px) 220px, (min-width: 640px) 33vw, 50vw"
+                        className="object-cover"
                       />
                       {!alreadyAdded && (
                         <div className="absolute inset-0 bg-primary-600/0 group-hover:bg-primary-600/20 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">

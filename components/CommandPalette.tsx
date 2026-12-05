@@ -7,6 +7,7 @@ import {
   Search, Home, Compass, Bookmark, Image as ImageIcon, Shield,
   Calendar, List as ListIcon, User, Download, CornerDownLeft, Loader2, Users, HelpCircle, Sparkles,
 } from 'lucide-react';
+import Image from 'next/image';
 import { getImageUrl } from '@/lib/tmdb';
 import { getRecentMedia, type RecentItem } from '@/lib/recentHistory';
 
@@ -273,9 +274,12 @@ export default function CommandPalette({ authed }: { authed: boolean }) {
                       active === idx ? 'bg-primary-600/20 text-fg' : 'text-muted hover:bg-white/[.04]'
                     }`}
                   >
-                    <img
-                      src={getImageUrl(m.poster_path)}
+                    <Image
+                      src={getImageUrl(m.poster_path, 'w92')}
                       alt=""
+                      width={32}
+                      height={48}
+                      unoptimized
                       className="w-8 h-12 object-cover rounded shrink-0 border border-line"
                     />
                     <span className="flex-1 min-w-0">
@@ -330,9 +334,12 @@ export default function CommandPalette({ authed }: { authed: boolean }) {
                       active === idx ? 'bg-primary-600/20 text-fg' : 'text-muted hover:bg-white/[.04]'
                     }`}
                   >
-                    <img
-                      src={getImageUrl(m.poster_path)}
+                    <Image
+                      src={getImageUrl(m.poster_path, 'w92')}
                       alt=""
+                      width={32}
+                      height={48}
+                      unoptimized
                       className="w-8 h-12 object-cover rounded shrink-0 border border-line"
                     />
                     <span className="flex-1 min-w-0">

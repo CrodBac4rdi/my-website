@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import type { Metadata } from 'next';
 import { Activity, Bookmark, CheckCircle2, Star, ListPlus, Users, Compass } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
@@ -80,7 +81,14 @@ export default async function FeedPage() {
             const body = (
               <>
                 {a.media_cover && (
-                  <img src={getImageUrl(a.media_cover)} alt="" className="w-8 h-12 object-cover rounded-md shrink-0" />
+                  <Image
+                    src={getImageUrl(a.media_cover, 'w92')}
+                    alt=""
+                    width={32}
+                    height={48}
+                    unoptimized
+                    className="w-8 h-12 object-cover rounded-md shrink-0"
+                  />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-muted leading-snug">
@@ -101,7 +109,7 @@ export default async function FeedPage() {
                 <Link href={`/u/${a.actor_username ?? ''}`} className="shrink-0">
                   <div className="w-9 h-9 rounded-full bg-surface-3 overflow-hidden flex items-center justify-center">
                     {a.actor_avatar ? (
-                      <img src={a.actor_avatar} alt="" className="w-full h-full object-cover" />
+                      <Image src={a.actor_avatar} alt="" width={36} height={36} unoptimized className="w-full h-full object-cover" />
                     ) : (
                       <span className="text-xs font-black text-faint uppercase">
                         {(a.actor_username ?? '?').charAt(0)}

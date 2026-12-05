@@ -4,7 +4,8 @@ import { Play, Info, Sparkles, Calendar, Bookmark, ChevronLeft, ChevronRight } f
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { getTrendingAnime, getImageUrl } from "@/lib/tmdb";
+import Image from "next/image";
+import { getImageUrl } from "@/lib/tmdb";
 import { supabase } from "@/lib/supabase";
 
 export default function Hero({ highlights = [] }: { highlights?: any[] }) {
@@ -28,7 +29,7 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
 
       if (data) {
         const mediaObj = Array.isArray(data.media) ? data.media[0] : data.media;
-        if (mediaObj?.cover_url) {
+        if (mediaObj?.cover_url?.startsWith('http')) {
           setWatchlistImage(mediaObj.cover_url);
         }
       }
@@ -70,8 +71,9 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
       {/* MAIN FEATURE (CAROUSEL) */}
       <div className="lg:col-span-3 lg:row-span-2 relative rounded-[2.5rem] overflow-hidden border border-line shadow-2xl group min-h-[400px] lg:min-h-full">
         
-        <AnimatePresence mode="wait">
-          <motion.section 
+        {/* initial={false}: erste Folie wird sichtbar server-gerendert (sonst opacity:0 bis zur Hydration → spätes LCP) */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.section
             key={featured.id}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -81,10 +83,14 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
           >
             <div className="absolute inset-0 z-0">
               <div className="absolute inset-0 bg-gradient-to-t from-[#020617]/80 via-[#020617]/20 to-transparent z-10"></div>
-              <img 
-                src={getImageUrl(featured.backdrop_path, 'original')} 
-                alt={featured.name} 
-                className="w-full h-full object-cover"
+              <Image
+                src={getImageUrl(featured.backdrop_path, 'w1280')}
+                alt=""
+                fill
+                sizes="(min-width: 1024px) 75vw, 100vw"
+                loading="eager"
+                fetchPriority="high"
+                className="object-cover"
               />
             </div>
 
@@ -173,10 +179,12 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
         {/* Background Image from Highlights[1] */}
         {highlights[1]?.backdrop_path && (
           <>
-            <img 
-              src={`https://image.tmdb.org/t/p/w780${highlights[1].backdrop_path}`}
-              alt="Release Planer Background"
-              className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:opacity-70 group-hover:scale-110 transition-all duration-700 ease-in-out"
+            <Image
+              src={getImageUrl(highlights[1].backdrop_path, 'w780')}
+              alt=""
+              fill
+              sizes="(min-width: 1024px) 25vw, 100vw"
+              className="object-cover opacity-50 group-hover:opacity-70 group-hover:scale-110 transition-all duration-700 ease-in-out"
             />
             {/* Gradient Overlay for Text Readability */}
             <div className="absolute inset-0 bg-gradient-to-t from-bg via-elev/80 to-transparent"></div>
@@ -203,10 +211,12 @@ export default function Hero({ highlights = [] }: { highlights?: any[] }) {
         {/* Background Image from Watchlist or Highlights[2] */}
         {(watchlistImage || highlights[2]?.backdrop_path) && (
           <>
-            <img 
-              src={watchlistImage ? getImageUrl(watchlistImage) : `https://image.tmdb.org/t/p/w780${highlights[2].backdrop_path}`}
-              alt="Watchlist Background"
-              className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:opacity-70 group-hover:scale-110 transition-all duration-700 ease-in-out"
+            <Image
+              src={getImageUrl(watchlistImage || highlights[2].backdrop_path, 'w780')}
+              alt=""
+              fill
+              sizes="(min-width: 1024px) 25vw, 100vw"
+              className="object-cover opacity-50 group-hover:opacity-70 group-hover:scale-110 transition-all duration-700 ease-in-out"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-bg via-elev/80 to-transparent"></div>
           </>

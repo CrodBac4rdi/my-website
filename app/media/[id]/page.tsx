@@ -1,5 +1,6 @@
 import { Star, Calendar, MonitorPlay, Info, PlayCircle, Clock, Globe, ArrowLeft, Users } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 import WatchlistButton from '@/components/WatchListButton';
 import SetBackgroundButton from '@/components/SetBackgroundButton';
 import Recommendations from '@/components/Recommendations';
@@ -25,8 +26,7 @@ export async function generateMetadata({
   const title: string = media.name || media.title || 'Anime';
   const description: string = (media.overview || `${title} auf HORIZON entdecken und tracken.`)
     .slice(0, 180);
-  const backdrop = getImageUrl(media.backdrop_path, 'original');
-  const images = backdrop.startsWith('http') ? [backdrop] : undefined;
+  const images = media.backdrop_path ? [getImageUrl(media.backdrop_path, 'w1280')] : undefined;
 
   return {
     title,
@@ -87,11 +87,16 @@ export default async function MediaDetail({
 
       {/* IMMERSIVE FULLSCREEN BACKGROUND */}
       <div className="fixed inset-0 z-[-1] pointer-events-none">
-        <img
-          src={backdrop}
-          className="w-full h-full object-cover opacity-30 md:opacity-40"
-          alt="backdrop"
-        />
+        {media.backdrop_path && (
+          <Image
+            src={getImageUrl(media.backdrop_path, 'w1280')}
+            alt=""
+            fill
+            sizes="100vw"
+            loading="eager"
+            className="object-cover opacity-30 md:opacity-40"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-b from-[#060711]/10 via-[#060711]/80 to-[#060711]" />
       </div>
 
@@ -109,12 +114,17 @@ export default async function MediaDetail({
 
         {/* LEFT COLUMN */}
         <div className="xl:col-span-3 space-y-10">
-          <div className="aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl shadow-black/80 ring-1 ring-white/10 relative group">
-            <img
-              src={getImageUrl(media.poster_path, 'w500')}
-              alt={media.name || media.title}
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-            />
+          <div className="aspect-[2/3] w-full max-w-[300px] mx-auto xl:max-w-none rounded-2xl overflow-hidden shadow-2xl shadow-black/80 ring-1 ring-white/10 relative group">
+            {media.poster_path && (
+              <Image
+                src={getImageUrl(media.poster_path, 'w780')}
+                alt={`Poster: ${media.name || media.title}`}
+                fill
+                sizes="(min-width: 1280px) 22vw, 300px"
+                preload
+                className="object-cover transition-transform duration-700 group-hover:scale-105"
+              />
+            )}
           </div>
 
           <div className="space-y-4">
@@ -135,9 +145,12 @@ export default async function MediaDetail({
                       title={p.provider_name}
                       className="w-12 h-12 rounded-xl overflow-hidden shadow-lg border border-white/10 hover:scale-110 transition-transform"
                     >
-                      <img
-                        src={getImageUrl(p.logo_path, 'w500')}
+                      <Image
+                        src={getImageUrl(p.logo_path, 'w92')}
                         alt={p.provider_name}
+                        width={48}
+                        height={48}
+                        unoptimized
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -266,9 +279,12 @@ export default async function MediaDetail({
                     <div key={person.id} className="flex items-center gap-4 group">
                       <div className="w-12 h-12 rounded-full overflow-hidden bg-surface-3 shrink-0 ring-1 ring-white/10">
                         {person.profile_path ? (
-                          <img
-                            src={getImageUrl(person.profile_path, 'w500')}
-                            alt={person.name}
+                          <Image
+                            src={getImageUrl(person.profile_path, 'w185')}
+                            alt=""
+                            width={48}
+                            height={48}
+                            unoptimized
                             className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
                           />
                         ) : (

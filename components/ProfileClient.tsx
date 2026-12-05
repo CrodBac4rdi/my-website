@@ -7,7 +7,9 @@ import {
   Pencil, Star, Bookmark, Play, Clock, ListChecks, Globe, Lock, Copy, Bell, Download,
 } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { getImageUrl, isTmdbImage } from '@/lib/tmdb';
 import AnimeCard from '@/components/AnimeCard';
 import ActivityFeed from '@/components/ActivityFeed';
 import AvatarPicker from '@/components/AvatarPicker';
@@ -178,7 +180,15 @@ export default function ProfileClient({
       <div>
         <div className="relative aspect-[16/5] max-h-[320px] w-full rounded-3xl overflow-hidden border border-line-strong bg-elev shadow-card">
           {profile?.banner_url ? (
-            <img src={profile.banner_url} alt="Banner" className="w-full h-full object-cover object-center" />
+            <Image
+              src={getImageUrl(profile.banner_url, 'w1280')}
+              alt=""
+              fill
+              sizes="(min-width: 1024px) 1024px, 100vw"
+              loading="eager"
+              unoptimized={!isTmdbImage(profile.banner_url)}
+              className="object-cover object-center"
+            />
           ) : (
             <div className="w-full h-full bg-gradient-to-tr from-primary-700/50 via-primary-600/20 to-primary-500/10" />
           )}
@@ -188,7 +198,7 @@ export default function ProfileClient({
         <div className="px-4 md:px-10 -mt-20 relative z-10 flex flex-col md:flex-row md:items-end gap-6">
           <div className="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-bg bg-surface-3 overflow-hidden shrink-0 shadow-pop">
             {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+              <Image src={profile.avatar_url} alt="Dein Avatar" width={160} height={160} unoptimized className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-faint text-5xl font-black uppercase">
                 {profile?.username?.charAt(0) || '?'}

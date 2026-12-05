@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Activity, Bookmark, CheckCircle2, Star, ListPlus, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getImageUrl } from '@/lib/tmdb';
@@ -79,9 +80,12 @@ export default function ActivityFeed() {
               {iconFor(a.activity_type)}
             </div>
             {a.media_cover && (
-              <img
-                src={getImageUrl(a.media_cover)}
+              <Image
+                src={getImageUrl(a.media_cover, 'w92')}
                 alt=""
+                width={32}
+                height={48}
+                unoptimized
                 className="w-8 h-12 object-cover rounded-md shrink-0"
               />
             )}

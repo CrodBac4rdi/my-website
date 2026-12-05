@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { Check, ImagePlus, RefreshCw, Loader2 } from 'lucide-react';
 
 // Avatar-Quellen: SFW-Anime-Bilder von nekos.best (nach Kategorie) + generierte
@@ -130,7 +131,7 @@ export default function AvatarPicker({
                     }`}
                     title="Diesen Avatar wählen"
                   >
-                    <img src={url} alt="Avatar-Option" className="w-full h-full object-cover bg-surface-2" loading="lazy" />
+                    <Image src={url} alt="Avatar-Option" width={96} height={96} unoptimized className="w-full h-full object-cover bg-surface-2" />
                     {activeSel && (
                       <span className="absolute inset-0 flex items-center justify-center bg-primary-600/40">
                         <Check size={18} className="text-white" />

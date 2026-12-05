@@ -1,5 +1,6 @@
 'use client';
 
+import Image from "next/image";
 import { useBackground } from "./BackgroundProvider";
 import { getImageUrl } from "@/lib/tmdb";
 import { CheckCircle2, Image as ImageIcon, XCircle } from "lucide-react";
@@ -41,10 +42,12 @@ export default function BackgroundGallery({ backgrounds }: { backgrounds: any[] 
                   : 'border-white/5 hover:border-white/30 hover:scale-105'
               }`}
             >
-              <img 
-                src={getImageUrl(anime.backdrop_path, 'w500')} 
-                alt={anime.name} 
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+              <Image
+                src={getImageUrl(anime.backdrop_path, 'w780')}
+                alt=""
+                fill
+                sizes="(min-width: 1536px) 20vw, (min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
+                className="object-cover transition-transform duration-700 group-hover:scale-110"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-4">
                  <h3 className="text-white font-bold text-sm md:text-base text-left truncate drop-shadow-md">

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { Globe, Lock, Users } from 'lucide-react';
 
 type ProfileLite = {
@@ -19,8 +20,7 @@ export default function ProfileCard({ profile, metaLabel }: { profile: ProfileLi
     >
       <div className="w-14 h-14 rounded-full bg-surface-3 overflow-hidden shrink-0 border border-line-strong">
         {profile.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
+          <Image src={profile.avatar_url} alt="" width={56} height={56} unoptimized className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-faint text-xl font-black uppercase">
             {name.charAt(0)}

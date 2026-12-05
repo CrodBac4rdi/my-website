@@ -19,6 +19,12 @@ type Highlight = {
 };
 
 const SPINES = ["bg-spine-1", "bg-spine-2", "bg-spine-3", "bg-spine-4", "bg-spine-5"];
+// Cover, Buchrücken, Banderole und Obi-Abschnitt auf dem Rücken enden alle auf derselben Unterkante.
+const COVER_HEIGHT = 450; // 300 px breit, 2:3
+const OBI_HEIGHT = 150;
+const OBI_TOP = COVER_HEIGHT - OBI_HEIGHT;
+const SPINE_WIDTH = 60;
+const SPINE_GAP = 8;
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 const ratingFormat = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -47,6 +53,8 @@ export default function Hero({ highlights = [] }: { highlights?: Highlight[] }) 
   const f = items[active];
   const title = f.name || f.original_name || "";
   const year = (f.first_air_date ?? "").slice(0, 4);
+  const longTitle = title.length > 18;
+  const shelfWidth = items.length * SPINE_WIDTH + (items.length - 1) * SPINE_GAP;
 
   const select = (i: number) => {
     if (i === active) return;
@@ -56,8 +64,9 @@ export default function Hero({ highlights = [] }: { highlights?: Highlight[] }) 
 
   return (
     <section aria-label="Gerade beliebt" className="relative isolate pt-2 lg:h-[540px] lg:pt-0">
-      {/* Szenenbild des aktuellen Bands, gedämpft hinter dem Regal */}
-      <div aria-hidden className="absolute inset-x-0 -top-8 -z-10 hidden h-[520px] overflow-hidden lg:block">
+      {/* Szenenbild des aktuellen Bands, gedämpft hinter dem Regal; läuft an der Unterkante
+          von Cover und Obi vollständig aus, darunter bleibt reine Tinte */}
+      <div aria-hidden className="absolute inset-x-0 -top-8 -z-10 hidden h-[482px] overflow-hidden lg:block">
         {f.backdrop_path && (
           <Image
             key={f.backdrop_path}
@@ -68,7 +77,7 @@ export default function Hero({ highlights = [] }: { highlights?: Highlight[] }) 
             className="object-cover opacity-30"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-bg/70 via-bg/20 to-bg" />
+        <div className="absolute inset-0 bg-gradient-to-b from-bg/70 via-bg/30 via-55% to-bg to-90%" />
         <div className="absolute inset-0 bg-gradient-to-r from-bg via-transparent to-bg" />
       </div>
 
@@ -89,19 +98,34 @@ export default function Hero({ highlights = [] }: { highlights?: Highlight[] }) 
           </div>
         </div>
 
-        {/* Obi: läuft quer über das Cover und trägt Titel + Werbezeile */}
-        <div className="relative -mx-4 -mt-20 md:-mx-8 lg:absolute lg:left-0 lg:right-[360px] lg:top-[262px] lg:mx-0 lg:mt-0 lg:-ml-8">
+        {/* Obi: läuft quer über das Cover bis ans Regal; feste Höhe, damit er bündig
+            in den Obi-Abschnitt auf dem aktiven Buchrücken übergeht */}
+        <div
+          className="relative -mx-4 -mt-20 md:-mx-8 lg:absolute lg:left-0 lg:right-[var(--shelf)] lg:top-[var(--obi-top)] lg:mx-0 lg:mt-0 lg:-ml-8"
+          style={{ "--shelf": `${shelfWidth}px`, "--obi-top": `${OBI_TOP}px` } as React.CSSProperties}
+        >
           <div
             key={switched ? f.id : "initial"}
-            className={`obi px-4 py-5 md:px-8 lg:min-h-[150px] lg:py-6 lg:pl-[364px] lg:pr-8 ${switched ? "animate-obi-in" : ""}`}
+            className={`obi px-4 py-5 md:px-8 lg:flex lg:h-[var(--obi-h)] lg:flex-col lg:justify-center lg:overflow-hidden lg:py-0 lg:pl-[364px] lg:pr-8 ${switched ? "animate-obi-in" : ""}`}
+            style={{ "--obi-h": `${OBI_HEIGHT}px` } as React.CSSProperties}
           >
-            <h1 className="font-display text-[clamp(2rem,4.2vw,3.5rem)] leading-[0.95]">{title}</h1>
-            {f.overview && <p className="mt-2 max-w-[60ch] text-[15px] font-bold leading-snug md:text-base">{catchLine(f)}</p>}
+            <h1
+              className={`font-display leading-[0.95] ${
+                longTitle ? "text-[clamp(1.75rem,3vw,2.5rem)]" : "text-[clamp(2rem,4.2vw,3.5rem)]"
+              }`}
+            >
+              {title}
+            </h1>
+            {f.overview && (
+              <p className={`mt-2 max-w-[60ch] text-[15px] font-bold leading-snug md:text-base ${longTitle ? "lg:line-clamp-1" : "lg:line-clamp-2"}`}>
+                {catchLine(f)}
+              </p>
+            )}
           </div>
         </div>
 
         {/* Unter dem Obi: Daten + Aktionen */}
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4 lg:absolute lg:left-[332px] lg:top-[464px] lg:mt-0">
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4 lg:absolute lg:left-[332px] lg:top-[478px] lg:mt-0">
           {!!f.vote_average && f.vote_average > 0 && (
             <span className="flex items-center gap-1.5 text-[15px] tabular-nums">
               <Star size={15} aria-hidden className="fill-gold text-gold" />
@@ -130,26 +154,27 @@ export default function Hero({ highlights = [] }: { highlights?: Highlight[] }) 
                   type="button"
                   onClick={() => select(i)}
                   aria-pressed={isActive}
-                  className={`relative flex h-[230px] w-[52px] flex-col items-center overflow-hidden rounded-sm py-3 text-[#f3ede1] shadow-[inset_-6px_0_10px_-6px_rgba(0,0,0,.6),0_12px_24px_-12px_rgba(0,0,0,.7)] transition-transform duration-300 lg:h-[440px] lg:w-[60px] ${SPINES[i % SPINES.length]} ${
-                    isActive ? "-translate-y-3" : "hover:-translate-y-1.5"
+                  className={`relative flex h-[230px] w-[52px] flex-col items-center overflow-hidden rounded-sm py-3 text-[#f3ede1] shadow-[inset_-6px_0_10px_-6px_rgba(0,0,0,.6),0_12px_24px_-12px_rgba(0,0,0,.7)] transition-[filter] duration-200 lg:h-[450px] lg:w-[60px] ${SPINES[i % SPINES.length]} ${
+                    isActive ? "" : "hover:brightness-125"
                   }`}
                 >
                   <span className="text-xs font-bold tabular-nums opacity-70">{i + 1}</span>
                   <span
                     lang={jp ? "ja" : undefined}
-                    className={`mt-3 flex-1 overflow-hidden whitespace-nowrap text-[15px] leading-none lg:max-h-[196px] lg:flex-none lg:text-[17px] ${jp ? "tategaki" : "font-bold [writing-mode:vertical-rl]"}`}
+                    className={`mt-3 flex-1 overflow-hidden whitespace-nowrap text-[15px] leading-none lg:max-h-[250px] lg:flex-none lg:text-[17px] ${jp ? "tategaki" : "font-bold [writing-mode:vertical-rl]"}`}
                   >
                     {jp ?? h.name}
                   </span>
                   {jp && <span className="sr-only">{h.name}</span>}
                   {/* der Obi des aktiven Bands läuft auf seinem Rücken weiter */}
+                  {/* der Obi des aktiven Bands läuft auf seinem Rücken weiter, bündig mit der Banderole */}
                   <span
                     aria-hidden
                     className={`absolute inset-x-0 hidden lg:block ${isActive ? "obi" : "bg-white/5"}`}
-                    style={{ top: 262, height: 150 }}
+                    style={{ top: OBI_TOP, height: OBI_HEIGHT }}
                   />
                   {!!h.vote_average && (
-                    <span className={`relative mt-2 text-[11px] tabular-nums lg:mt-auto ${isActive ? "lg:text-on-obi" : "opacity-70"}`}>
+                    <span className={`relative mt-2 text-[11px] font-bold tabular-nums lg:mt-auto ${isActive ? "lg:text-on-obi" : "opacity-70"}`}>
                       {ratingFormat.format(h.vote_average)}
                     </span>
                   )}

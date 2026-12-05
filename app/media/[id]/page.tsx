@@ -108,7 +108,7 @@ export default async function MediaDetail({
       />
 
       {/* Szenenbild als gedämpfte Atmosphäre hinter dem Band */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-8 -z-10 h-[560px] overflow-hidden md:-top-8">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-8 -z-10 h-[496px] overflow-hidden">
         {media.backdrop_path && (
           <Image
             src={getImageUrl(media.backdrop_path, 'w1280')}
@@ -119,7 +119,7 @@ export default async function MediaDetail({
             className="object-cover opacity-30"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-bg/60 via-bg/30 to-bg" />
+        <div className="absolute inset-0 bg-gradient-to-b from-bg/60 via-bg/30 via-55% to-bg to-90%" />
         <div className="absolute inset-0 bg-gradient-to-r from-bg via-transparent to-bg" />
       </div>
 
@@ -156,19 +156,26 @@ export default async function MediaDetail({
           </p>
         )}
 
-        <div className="relative -mx-4 -mt-16 md:-mx-8 lg:absolute lg:inset-x-0 lg:top-[244px] lg:mx-0 lg:mt-0 lg:-ml-8">
-          <div className="obi px-4 py-5 md:px-8 lg:min-h-[150px] lg:py-6 lg:pl-[344px] lg:pr-8">
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-none">{title}</h1>
+        {/* Obi: 150 px hoch, schließt bündig mit der Cover-Unterkante (420 px) ab */}
+        <div className="relative -mx-4 -mt-16 md:-mx-8 lg:absolute lg:inset-x-0 lg:top-[270px] lg:mx-0 lg:mt-0 lg:-ml-8">
+          <div className="obi px-4 py-5 md:px-8 lg:flex lg:h-[150px] lg:flex-col lg:justify-center lg:overflow-hidden lg:py-0 lg:pl-[344px] lg:pr-8">
+            <h1
+              className={`font-display leading-[0.95] ${
+                title.length > 18 ? 'text-[clamp(1.75rem,3.2vw,2.75rem)]' : 'text-[clamp(2.25rem,5vw,3.5rem)]'
+              }`}
+            >
+              {title}
+            </h1>
             {jpTitle && (
               <p lang="ja" className="mt-1 text-base font-bold lg:hidden">
                 {jpTitle}
               </p>
             )}
-            {media.tagline && <p className="mt-2 max-w-[60ch] text-base font-bold leading-snug">{media.tagline}</p>}
+            {media.tagline && <p className="mt-2 max-w-[60ch] text-base font-bold leading-snug lg:line-clamp-1">{media.tagline}</p>}
           </div>
         </div>
 
-        <div className="mt-6 space-y-5 lg:absolute lg:left-[312px] lg:right-0 lg:top-[420px] lg:mt-0">
+        <div className="mt-6 space-y-5 lg:absolute lg:left-[312px] lg:right-0 lg:top-[444px] lg:mt-0">
           <dl className="flex flex-wrap gap-x-7 gap-y-2 text-[15px] tabular-nums">
             {media.vote_average > 0 && (
               <div className="flex items-center gap-1.5">

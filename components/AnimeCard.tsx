@@ -151,8 +151,9 @@ export default function AnimeCard({
           <Image src={getImageUrl(media.poster_path)} alt="" fill sizes={sizes} className="object-cover" />
         )}
 
+        {/* Mini-Obi schließt bündig mit der Cover-Unterkante ab */}
         {(year || hasRating) && (
-          <span className="obi pointer-events-none absolute inset-x-0 bottom-[12%] z-10 flex items-center justify-between px-2.5 py-1 text-xs font-bold tabular-nums">
+          <span className="obi pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-between px-2.5 py-1 text-xs font-bold tabular-nums">
             <span>{year || 'TBA'}</span>
             {hasRating && (
               <span className="flex items-center gap-1">

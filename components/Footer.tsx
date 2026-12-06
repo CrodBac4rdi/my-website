@@ -8,6 +8,7 @@ const LINKS: { href: string; label: string }[] = [
   { href: '/backgrounds', label: 'Hintergründe' },
   { href: '/faq', label: 'FAQ' },
   { href: '/legal', label: 'Rechtliches & Datenschutz' },
+  { href: '/welcome', label: 'Intro ansehen' },
 ];
 
 export default function Footer() {

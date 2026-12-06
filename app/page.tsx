@@ -5,12 +5,17 @@ import DiscoverFilters from "@/components/DiscoverFilters";
 import RecommendationsCarousel from "@/components/RecommendationsCarousel";
 import { getAllProviders, getDiscoverMedia, getTrendingAnime, getTrendingWeek } from "@/lib/tmdb";
 import { pageMetadata } from '@/lib/seo';
+import { cookies, headers } from "next/headers";
+import WelcomeExperience from "@/components/welcome/WelcomeExperience";
+import { WELCOME_COOKIE, shouldShowWelcome } from "@/components/welcome/welcomeCookie";
 
 export const metadata = pageMetadata({ path: '/' });
 
 export default async function LandingPage({ searchParams }: { searchParams: Promise<{ genre?: string }> }) {
-  const resolvedParams = await searchParams;
+  const [resolvedParams, cookieStore, headerList] = await Promise.all([searchParams, cookies(), headers()]);
   const genreId = resolvedParams.genre || undefined;
+  // Welcome-Screen nur beim ersten Besuch (Cookie) und nie für Crawler/Messwerkzeuge
+  const showWelcome = shouldShowWelcome(cookieStore.has(WELCOME_COOKIE), headerList.get('user-agent'));
 
   // Fetch everything on the server
   const [trendingData, , discoverData, trendingWeek] = await Promise.all([
@@ -38,6 +43,8 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
     .slice(0, 18);
 
   return (
+    <>
+    {showWelcome && <WelcomeExperience mode="overlay" />}
     <div className="mx-auto max-w-[1376px] space-y-20 pb-16 pt-2 text-fg md:space-y-28 md:pt-6">
       <Hero highlights={heroHighlights} />
 
@@ -69,5 +76,6 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <DiscoverFilters initialDiscover={initialDiscover} initialGenre={genreId} />
       </section>
     </div>
+    </>
   );
 }

@@ -97,6 +97,8 @@ npm ci
 npm run dev                 # http://localhost:3000/staubkorn
 ```
 
+In der Cloud-Umgebung „my-website“ installiert ein Setup-Skript die Pakete schon beim Start. Fehlt danach `three`, stammen sie noch von `main`: auf diesem Branch einmal `npm ci` ausführen.
+
 | Zusatz in der Adresse | Wirkung |
 | --- | --- |
 | `?q=low`, `mid`, `high`, `ultra` | Qualitätsstufe erzwingen |

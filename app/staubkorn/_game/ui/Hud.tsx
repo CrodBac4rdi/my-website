@@ -72,7 +72,7 @@ function Hints({ s }: { s: HudState }) {
 
 const span = (s: number) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  return h ? `${h} Std. ${m} Min.` : `${m} Min.`;
+  return [h && `${h} Std.`, m && `${m} Min.`].filter(Boolean).join(' ');
 };
 
 export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) {
@@ -143,7 +143,8 @@ export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) 
         <div className={css.card}>
           <div>
             <p className={css.big}>Blitzsauber</p>
-            <p>{mg(s.earned)} mg in {Math.floor(s.seconds / 60)}:{String(s.seconds % 60).padStart(2, '0')} Minuten. Der PC bringt weiter {mg(s.rate)} mg pro Minute, auch wenn das Spiel zu ist.</p>
+            <p>{mg(s.earned)} mg in {Math.floor(s.seconds / 60)}:{String(s.seconds % 60).padStart(2, '0')} Minuten</p>
+            <p>Der PC läuft weiter: {mg(s.rate)} mg pro Minute, bei geschlossenem Spiel {mg(s.idle)}&nbsp;mg</p>
           </div>
           <div className={css.row}>
             <Button act={() => game.closeSummary()} className={cx(css.btn, css.dark)}>Weiterspielen</Button>

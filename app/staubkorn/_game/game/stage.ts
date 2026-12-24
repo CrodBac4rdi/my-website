@@ -265,6 +265,7 @@ export class Stage {
     const before = shared.uWipe.value > -900;
     this.felt.update(camera.position, before);
     this.strands.update(camera.position, time, before);
+    this.bunnies.cull(camera, shared.uPx.value);
     this.paneFade.value = smoothstep(0.15, 0.75, wide);
     for (const p of this.panes) p.visible = this.paneFade.value > 0.004;
     // Schwebstaub: im Spiel um den Roboter, in der Totale im ganzen Gehäuse

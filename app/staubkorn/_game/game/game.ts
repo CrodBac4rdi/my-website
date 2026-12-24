@@ -3,7 +3,7 @@ import { buildGlassTower } from '../cases/glassTower';
 import type { Spot } from '../cases/caseTypes';
 import { BALANCE, UPGRADES, type UpgradeId } from '../config/balance';
 import { FRAME, isTouchDevice, pickQuality, type Quality } from '../config/quality';
-import { clamp, clamp01, damp, smoothstep } from '../core/math';
+import { clamp, clamp01, damp, lerp, smoothstep } from '../core/math';
 import { buildMinis, type MiniGeometry } from '../robot/minis';
 import { buildRobot, type RobotGeometry } from '../robot/model';
 import type { Robot, RobotInput } from '../robot/robot';
@@ -471,11 +471,12 @@ export class Game {
     const { stage, robot, col, play } = this;
     const wake = this.intro > 1.7 ? (this.intro < 2.3 && Math.sin(this.intro * 60) > 0.2 ? 0.2 : 1) : 0;
     robot.power(wake, play.eco.full);
-    const n = robot.nozzle, L = robot.lift, f = robot.forward(), dark = play.machines.dark ? 2.2 : 1;
+    const n = robot.nozzle, L = robot.lift, dark = play.machines.dark ? 2.2 : 1;
     col.setRGB(1, 0.86, 0.62);
     stage.glow(n.x, n.y + 0.1 + L.y, n.z + L.z, 1.25, col, wake * (0.035 + 0.2 * robot.suction) * dark);
+    // Arbeitslicht am Arm: In der Sonne fällt es nicht auf, unter der Grafikkarte sieht man damit etwas
     col.setRGB(1, 0.9, 0.74);
-    stage.glow(robot.pos.x + f.x * 0.95, robot.pos.y + 0.3 + L.y, robot.pos.z + f.z * 0.95 + L.z, 2.1 * Math.sqrt(dark), col, wake * 0.16 * dark);
+    stage.glow(lerp(robot.pos.x, n.x, 0.7), robot.pos.y + 2.2 + L.y, lerp(robot.pos.z, n.z, 0.7) + L.z, 10, col, wake * 2.2);
   }
 
   /** Leuchtende Bauteile werfen Licht auf ihre Umgebung, die nächsten zuerst */
@@ -503,7 +504,7 @@ export class Game {
     const offer = eco.offer, hop = play.station();
     const tenth = (v: number) => Math.round(v * 200) / 200;
     hud.set({
-      tank: Math.round(eco.tank), capacity: eco.capacity, bank: Math.floor(eco.bank), rate: Math.round(play.rate * 60), earned: Math.round(eco.earned),
+      tank: Math.round(eco.tank), capacity: eco.capacity, bank: Math.floor(eco.bank), rate: Math.round(play.rate * 60), idle: Math.round(play.offlineRate * 60), earned: Math.round(eco.earned),
       cleaned: c > 0.998 ? 1 : Math.floor(c * 1000) / 1000,
       zones: content.zones.map((z) => ({ id: z.id, name: z.name, clean: tenth(stage.dust.zoneCleaned(z.id)), done: play.zones.has(z.id) })),
       parts: [play.machines.on.size, play.machines.list.length],
@@ -521,7 +522,8 @@ export class Game {
     const { play } = this, { robot, content, troubles: { now: t }, goal, dog } = play, out: Marker[] = [];
     if (this.showcase || this.glance > 0 || this.intro < 2 || play.ride || this.wipe.on) return out;
     const add = (id: string, text: string, tone: Marker['tone'], at: Spot, hide: number) => {
-      const hop = play.ropes.toward(play.nav.areaAt(robot.pos.x, robot.pos.z), play.nav.areaAt(at.x, at.z), true);
+      // Ein Störfall ist größer als ein Fleck: Da reicht der Arm vom Nachbargebiet aus nicht
+      const hop = id === 'alarm' ? play.ropes.toward(play.nav.areaAt(robot.pos.x, robot.pos.z), play.nav.areaAt(at.x, at.z), true) : play.ropes.leg(robot.pos, at);
       const to = hop ? (hop.up ? hop.anchor.a : hop.anchor.b) : at;
       if (Math.hypot(to.x - robot.pos.x, to.z - robot.pos.z) < (hop ? 1.2 : hide)) return;
       out.push({ id, text: hop && id !== 'alarm' ? 'Zum Seil' : text, tone, ...this.locate(to, 1.5) });

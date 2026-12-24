@@ -142,7 +142,7 @@ function plate(k: Kit): [number, number][] {
 function floorParts(k: Kit): CaseContent['dock'] {
   const m = k.mesh;
   // Lüfterplatine
-  k.on({ y: 0, z: 0 }, HUB.top, () => k.place(HUB_AT.x, HUB_AT.z, 0, () => fanHub(k, [0, 1, 2, 3, 4].map((i) => SLOT.hub + i), REGION.hub)));
+  k.on({ y: 0, z: 0 }, HUB.top, () => k.place(HUB_AT.x, HUB_AT.z, 0, () => fanHub(k, [0, 1, 2, 3, 4].map((i) => SLOT.hub + i))));
   k.solid(HUB.w, HUB.d, HUB.top, { x: HUB_AT.x, z: HUB_AT.z, region: REGION.hub, cap: false });
   k.spot({ id: 'hub', x: HUB_AT.x, z: HUB_AT.z, y: 1, r: 1.5, slots: [0, 1, 2, 3, 4].map((i) => SLOT.hub + i), power: 1, color: 0x7be3ff, region: REGION.hub });
 

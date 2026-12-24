@@ -63,6 +63,20 @@ export class Nav {
     return this.area[this.cell(x, z)];
   }
 
+  /** Kommt man von diesem Gebiet aus mit dem Arm an die Stelle? `arm`: Reichweite in cm, je nachdem, wie hoch sie über dem Boden liegt */
+  borders(x: number, z: number, area: number, arm: (rise: number) => number) {
+    const { field } = this.map, { rect } = field, level = this.levels.at(z), top = field.at(x, z);
+    const i = Math.floor((x - rect.x0) / STEP), j = Math.floor((z - rect.z0) / STEP);
+    for (let b = -AROUND; b <= AROUND; b++)
+      for (let a = -AROUND; a <= AROUND; a++) {
+        if (i + a < 0 || j + b < 0 || i + a >= this.w || j + b >= this.h) continue;
+        const k = (j + b) * this.w + i + a;
+        if (this.area[k] !== area || this.levels.at(this.z(k)) !== level) continue;
+        if (Math.hypot(this.x(k) - x, this.z(k) - z) <= arm(top - field.at(this.x(k), this.z(k)))) return true;
+      }
+    return false;
+  }
+
   /** Entfernung eines Punkts bei der letzten Flutung, −1 = nicht erreichbar */
   reach(x: number, z: number) {
     const k = this.cell(x, z);

@@ -36,6 +36,8 @@ export interface HudState {
   bank: number;
   /** Dauerertrag in mg pro Minute */
   rate: number;
+  /** Dasselbe bei geschlossenem Spiel */
+  idle: number;
   /** 0..1 */
   cleaned: number;
   zones: readonly { id: number; name: string; clean: number; done: boolean }[];
@@ -109,7 +111,7 @@ export class HudStore {
 
   constructor(touch: boolean) {
     this.state = {
-      tank: 0, capacity: 1, bank: 0, rate: 0, cleaned: 0, zones: [], parts: [0, 0], goal: null, alarm: null, shop: [], offer: null, air: 0, rope: null,
+      tank: 0, capacity: 1, bank: 0, rate: 0, idle: 0, cleaned: 0, zones: [], parts: [0, 0], goal: null, alarm: null, shop: [], offer: null, air: 0, rope: null,
       finds: [0, 0], atDock: false, wiping: false, wide: false, done: false, summary: false, open: false, away: null, seconds: 0, earned: 0, toasts: [],
       hints: { drive: true, suck: true, look: true }, touch, saves: true,
     };

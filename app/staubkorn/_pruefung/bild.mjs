@@ -14,7 +14,12 @@ const browser = await starte();
 try {
   const { page, fehler } = await oeffne(browser, `${o.url}/staubkorn?test&q=${o.q}`, o);
   const ergebnis = await page.evaluate(code);
-  if (ziel && ziel !== '-') await page.screenshot({ path: ziel });
+  if (ziel && ziel !== '-') {
+    // Einblendungen der Oberfläche auslaufen lassen
+    await page.waitForTimeout(200);
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+    await page.screenshot({ path: ziel });
+  }
   console.log(JSON.stringify({ ergebnis, fehler }, null, 1));
 } finally {
   await browser.close();

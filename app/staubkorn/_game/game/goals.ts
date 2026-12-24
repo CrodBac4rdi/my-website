@@ -37,7 +37,7 @@ export function nextGoal(p: Play): Goal | null {
   };
   /** Liegt die Stelle in einem anderen Gebiet, geht es erst zum Seil */
   const go = (id: string, text: string, at: Spot, progress: number | null): Goal => {
-    const hop = ropes.toward(p.nav.areaAt(robot.pos.x, robot.pos.z), p.nav.areaAt(at.x, at.z), true);
+    const hop = ropes.leg(robot.pos, at);
     if (!hop) return { id, text, at, progress };
     if (hop.up && !eco.level.hook) return need('hook', `für den Weg zur ${hop.anchor.name}`);
     return { id: `${id}-seil`, text: hop.up ? `Mit dem Haken hinauf zur ${hop.anchor.name}` : 'Mit dem Seil wieder hinunter', at: hop.up ? hop.anchor.a : hop.anchor.b, progress: null };

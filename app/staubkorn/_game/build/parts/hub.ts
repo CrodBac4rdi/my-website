@@ -30,7 +30,7 @@ function plug(k: Kit, x: number, z: number, color: number, argb: boolean) {
  * Lüfterplatine: verteilt Strom und Licht auf alle Gehäuselüfter. Liegt flach auf dem Blech,
  * die Kante ist niedrig genug zum Drüberfahren. `slots`: je Lüfter eine Status-LED.
  */
-export function fanHub(k: Kit, slots: readonly number[], region: number) {
+export function fanHub(k: Kit, slots: readonly number[]) {
   const m = k.mesh, { w, d } = HUB;
   // Platine auf vier Abstandshaltern, die Fläche selbst zeichnet das Platinenmaterial
   m.use(S.fr4).extrude(roundRect(w, d, 0.16, 5), 0.07, { y: -0.072, bevel: 0.004 });
@@ -62,5 +62,4 @@ export function fanHub(k: Kit, slots: readonly number[], region: number) {
   k.art.bus([[-0.75, 0.0], [-0.75, -0.3], [-0.5, -0.5]], 3, { w: 0.016, gap: 0.03, ends: 'b' });
   k.art.bus([[-0.95, 0.85], [-0.95, 1.0], [1.3, 1.0], [1.7, 0.75]], 3, { w: 0.02, gap: 0.03, ends: 'b' });
   k.art.split([[-2.7, 0.02], [-1.75, 0.02], [-1.62, 0.15], [-1.62, 1.05]], 0.04);
-  void region;
 }

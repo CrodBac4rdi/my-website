@@ -12,6 +12,8 @@ import { GLSL_FIBER_LIGHT } from './strands';
 /** Höchstzahl gleichzeitig; verschwundene Plätze werden neu vergeben */
 export const MAX_BUNNIES = 28;
 const MAX = MAX_BUNNIES;
+/** Unter diesem Radius (Bildpunkte) reicht jede vierte Schicht und kein Faserkranz */
+const TINY = 16;
 
 export interface Bunny {
   x: number;
@@ -87,6 +89,14 @@ export class Bunnies {
     uBSt: { value: Array.from({ length: MAX }, () => new THREE.Vector4(1, 0, 0, 0)) },
   };
   private readonly proxies: THREE.InstancedMesh;
+  /** Schichten der Wollmäuse, die gerade im Bild sind */
+  private readonly shells = { geo: new THREE.InstancedBufferGeometry(), inst: new THREE.InstancedBufferAttribute(new Float32Array(0), 2), layers: 0 };
+  /** Fasern dazu: je Wollmaus ein Block, `slots` nennt die Reihenfolge im Puffer */
+  private readonly fuzz = { geo: new THREE.InstancedBufferGeometry(), attrs: [] as THREE.InstancedBufferAttribute[], src: [] as Float32Array[], per: 0, slots: [] as number[] };
+  private seen = -1;
+  private close = -1;
+  private readonly frustum = new THREE.Frustum();
+  private readonly ball = new THREE.Sphere();
   private readonly m = new THREE.Matrix4();
   private readonly qd = new THREE.Quaternion();
   private readonly axis = new THREE.Vector3();
@@ -98,13 +108,13 @@ export class Bunnies {
     const uniforms = { ...(shared as unknown as Record<string, THREE.IUniform>), ...this.uni } as Record<string, THREE.IUniform>;
     const layers = q.name === 'low' ? 7 : q.name === 'mid' ? 9 : 13;
     const sphere = new THREE.SphereGeometry(1, q.name === 'low' ? 20 : 30, q.name === 'low' ? 14 : 20);
-    const g = new THREE.InstancedBufferGeometry();
+    const g = this.shells.geo;
     g.setAttribute('position', sphere.getAttribute('position'));
     g.setIndex(sphere.index);
-    const inst: number[] = [];
-    for (let l = layers - 1; l >= 0; l--) for (let i = 0; i < count; i++) inst.push(i, l / (layers - 1));
-    g.setAttribute('aInst', new THREE.InstancedBufferAttribute(new Float32Array(inst), 2));
-    g.instanceCount = inst.length / 2;
+    this.shells.layers = layers;
+    this.shells.inst = new THREE.InstancedBufferAttribute(new Float32Array(count * layers * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aInst', this.shells.inst);
+    g.instanceCount = 0;
     const lumps = /* glsl */ `
       float lump(vec3 p, float s){ return 0.15 * sin(p.x * 3.3 + s) + 0.13 * sin(p.y * 4.1 + s * 2.3) + 0.12 * sin(p.z * 3.7 + s * 3.1) + 0.06 * sin((p.x + p.z) * 8.0 + s * 5.0); }`;
     const shell = new THREE.ShaderMaterial({
@@ -177,16 +187,20 @@ export class Bunnies {
         c.push(rng.range(0.78, 1.04), wild ? rng.range(0.35, 1.05) : rng.range(-0.05, 0.22), rng() * 6.28, (col < 0.8 ? rng() * 0.99 : col < 0.9 ? 2 : col < 0.93 ? 3 : col < 0.95 ? 4 : 5) + 0.0001);
       }
     }
-    const sg = new THREE.InstancedBufferGeometry();
+    const sg = this.fuzz.geo;
     const p: number[] = [], ix: number[] = [];
     for (let i = 0; i <= SEGS; i++) p.push(i / SEGS, -1, 0, i / SEGS, 1, 0);
     for (let i = 0; i < SEGS; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     sg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     sg.setIndex(ix);
-    sg.setAttribute('aA', new THREE.InstancedBufferAttribute(new Float32Array(a), 4));
-    sg.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(b), 4));
-    sg.setAttribute('aC', new THREE.InstancedBufferAttribute(new Float32Array(c), 4));
-    sg.instanceCount = count * per;
+    this.fuzz.per = per;
+    for (const [name, src] of [['aA', a], ['aB', b], ['aC', c]] as const) {
+      const attr = new THREE.InstancedBufferAttribute(new Float32Array(src.length), 4).setUsage(THREE.DynamicDrawUsage);
+      sg.setAttribute(name, attr);
+      this.fuzz.attrs.push(attr);
+      this.fuzz.src.push(new Float32Array(src));
+    }
+    sg.instanceCount = 0;
     const fib = new THREE.ShaderMaterial({
       uniforms,
       vertexShader: /* glsl */ `
@@ -261,6 +275,50 @@ export class Bunnies {
     });
     this.proxies.count = this.list.length;
     this.proxies.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Vor jedem Bild: zeichnet nur, was zu sehen ist, und Fernes einfacher. `px`: cm je Bildpunkt bei 1 cm Abstand */
+  cull(camera: THREE.Camera, px: number) {
+    this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    let seen = 0, close = 0;
+    this.list.forEach((b, i) => {
+      if (!b.alive) return;
+      const p = this.levels.toWorld(this.v.set(b.x, b.y, b.z));
+      // großzügig: lose Fasern stehen weit ab, im Sog zieht sie sich in die Länge
+      if (!this.frustum.intersectsSphere(this.ball.set(p, b.r * 3 + 0.4))) return;
+      seen |= 1 << i;
+      if (b.r > TINY * px * p.distanceTo(camera.position)) close |= 1 << i;
+    });
+    if (seen === this.seen && close === this.close) return;
+    this.seen = seen;
+    this.close = close;
+    // außen zuerst, damit die inneren Schichten früh verdeckt sind
+    const { geo, inst, layers } = this.shells, coarse = layers === 7 ? 3 : 4;
+    let n = 0;
+    for (let l = layers - 1; l >= 0; l--) {
+      for (let i = 0; i < MAX; i++) if (seen & (1 << i) && (close & (1 << i) || l % coarse === 0)) inst.setXY(n++, i, l / (layers - 1));
+    }
+    geo.instanceCount = n;
+    inst.needsUpdate = true;
+    // Faserblöcke nur tauschen statt alle neu zu schreiben
+    const { slots, per } = this.fuzz;
+    for (let k = slots.length - 1; k >= 0; k--) {
+      if (close & (1 << slots[k])) continue;
+      const last = slots.pop()!;
+      if (k < slots.length) this.fill(k, last);
+    }
+    for (let i = 0; i < MAX; i++) if (close & (1 << i) && !slots.includes(i)) this.fill(slots.length, i);
+    this.fuzz.geo.instanceCount = slots.length * per;
+  }
+
+  private fill(slot: number, i: number) {
+    const { attrs, src, per, slots } = this.fuzz, size = per * 4;
+    slots[slot] = i;
+    attrs.forEach((a, k) => {
+      a.array.set(src[k].subarray(i * size, (i + 1) * size), slot * size);
+      a.addUpdateRange(slot * size, size);
+      a.needsUpdate = true;
+    });
   }
 
   /** Neue Wollmaus. Gibt null zurück, wenn alle Plätze belegt sind. */

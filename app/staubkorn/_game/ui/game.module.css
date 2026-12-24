@@ -447,6 +447,14 @@
   display: none;
 }
 
+.quick {
+  flex-direction: column;
+  gap: 0;
+  min-height: 52px;
+  padding: 0 14px;
+  line-height: 1.25;
+}
+
 .quick small {
   font-size: 13px;
   font-weight: 500;
@@ -811,13 +819,30 @@
   }
 
   .top {
-    grid-template: "back purse job clean compare" auto "back2 tank job clean2 compare2" auto / 44px 150px 1fr auto 44px;
+    grid-template: "back purse job clean compare" 44px "back2 tank job clean2 compare2" auto / 44px 150px 1fr auto 44px;
     gap: 6px 12px;
+  }
+
+  .tank {
+    align-self: start;
   }
 
   .job {
     justify-self: center;
     align-self: start;
+  }
+
+  .card {
+    flex-wrap: nowrap;
+    padding: 12px 16px;
+  }
+
+  .card .big {
+    font-size: 18px;
+  }
+
+  .card .row {
+    flex-wrap: nowrap;
   }
 
   .tools {
@@ -883,10 +908,20 @@
   }
 
   .job {
-    justify-self: center;
+    position: absolute;
+    top: 0;
+    left: 50%;
     min-width: 260px;
+    max-width: 44%;
     padding: 10px 18px 12px;
     font-size: 16px;
+    transform: translateX(-50%);
+  }
+
+  .quick {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 44px;
   }
 
   .alarm {

@@ -3,8 +3,9 @@ import type { Anchor } from '../cases/caseTypes';
 import { MeshBuilder } from '../build/meshBuilder';
 import { clamp01, smoothstep } from '../core/math';
 import { ROPE } from '../robot/model';
+import { armReach } from '../robot/robot';
 import type { Level, Levels } from '../world/levels';
-import type { Nav } from '../world/nav';
+import type { Dot, Nav } from '../world/nav';
 
 const curve = (points: readonly (readonly [number, number, number])[]) => new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
 /** So nah muss man an der Station stehen */
@@ -89,6 +90,12 @@ export class Ropes {
       }
     }
     return null;
+  }
+
+  /** Erstes Seil auf dem Weg des Spielers zu einer Stelle. null, wenn er von hier aus hinkommt, und sei es nur mit dem Arm */
+  leg(from: Dot, to: Dot) {
+    const { nav } = this, here = nav.areaAt(from.x, from.z);
+    return nav.borders(to.x, to.z, here, (rise) => armReach(rise) - 0.25) ? null : this.toward(here, nav.areaAt(to.x, to.z), true);
   }
 
   /** Punkt am Seil auf Höhe `y` (Welt), für den Karabiner */

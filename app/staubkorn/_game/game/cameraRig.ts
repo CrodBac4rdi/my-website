@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import type { CaseContent, V3 } from '../cases/caseTypes';
+import type { CaseContent } from '../cases/caseTypes';
 import { clamp, damp, dampAngle, lerp, smoothstep, wrapAngle } from '../core/math';
 import type { Heightfield } from '../world/heightfield';
 import type { Level } from '../world/levels';
-import type { RoomBox } from '../world/roomLight';
+import { Sight } from '../world/sight';
 
 const PITCH = 0.38;
 /** So hoch über dem Roboter liegt die Bildmitte: Darüber bleibt Platz für die Kulisse */
@@ -13,26 +13,24 @@ const INSET = 0.8;
 /** Mindestabstand der Kamera zu den Wänden */
 const SKIN = 0.35;
 
-/** Näher als dieser Anteil rückt sie vor Bauteilen nicht heran */
-const CLOSE = 0.3;
+/** Ausweichplatz der Kamera: steiler (rad), näher (Anteil des Abstands), seitlich herum (rad) */
+interface Perch {
+  up: number;
+  near: number;
+  side: number;
+}
+
+/** Die bequemsten zuerst. Seitlich schwenkt sie nur, wenn sonst nicht viel hilft: Das ändert auch die Fahrtrichtung. */
+const PERCHES: readonly Perch[] = (() => {
+  const mix = (ups: number[], nears: number[], sides: number[]) => ups.flatMap((up) => nears.flatMap((near) => sides.map((side) => ({ up, near, side }))));
+  const cost = (p: Perch) => p.up + 1.1 * (1 - p.near) + 1.15 * Math.abs(p.side);
+  return [...mix([0, 0.15, 0.3, 0.45, 0.6, 0.8], [1, 0.86, 0.74, 0.63, 0.54, 0.46, 0.39, 0.33], [0]), ...mix([0, 0.3, 0.6], [1, 0.74, 0.54], [0.4, -0.4, 0.8, -0.8, 1.2, -1.2])].sort((a, b) => cost(a) - cost(b));
+})();
+/** Hilft kein Platz, schaut sie von schräg oben durch das Guckloch */
+const LAST: Perch = { up: 0.6, near: 0.63, side: 0 };
 
 type Room = Level['room'];
 type Dot = { x: number; y: number; z: number };
-
-/** Strecke p → q gegen einen Quader, rundum um `skin` vergrößert: Anteil bis zum Eintritt, 1 = trifft nicht */
-function enter(p: Dot, q: Dot, lo: V3, hi: V3, skin: number, from = 0) {
-  let a = from, b = 1;
-  for (const [s, e, l, h] of [[p.x, q.x, lo[0], hi[0]], [p.y, q.y, lo[1], hi[1]], [p.z, q.z, lo[2], hi[2]]] as const) {
-    const d = e - s, u = l - skin - s, v = h + skin - s;
-    if (Math.abs(d) < 1e-6) {
-      if (u > 0 || v < 0) return 1;
-      continue;
-    }
-    a = Math.max(a, Math.min(u / d, v / d));
-    b = Math.min(b, Math.max(u / d, v / d));
-  }
-  return a < b ? a : 1;
-}
 
 /** Kamera auf Armlänge hinter dem Roboter, wie ein Makroobjektiv auf dem Schlitten. Rechnet in Weltkoordinaten. */
 export class CameraRig {
@@ -60,24 +58,25 @@ export class CameraRig {
   private readonly room: Room;
   private yawNow = 0;
   private zoomNow = 1;
-  private lift = 0;
-  private liftGoal = 0;
+  /** Aktueller Ausweichplatz, weich nachgeführt */
+  private up = 0;
+  private near = 1;
+  private side = 0;
+  /** Seite, auf der sie zuerst sucht: 1 oder −1 */
+  private turn = 1;
   private blind = 0;
   private dist = 8;
-  /** Anteil des waagerechten Abstands, der vor großen Bauteilen übrig bleibt */
-  private arm = 1;
   private shakeAmp = 0;
   private shakeTime = 0;
   private readonly at = new THREE.Vector3();
   private readonly want = new THREE.Vector3();
   private readonly test = new THREE.Vector3();
   private readonly focusAt = new THREE.Vector3();
-  private readonly blocks: readonly RoomBox[];
+  private readonly sight: Sight;
 
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly content: CaseContent) {
     this.room = { ...content.levels.list[0].room };
-    // Durchlässige Klötze (Gitter, Glas) versperren die Sicht nicht
-    this.blocks = content.room.solids.filter((b) => (b[2] ?? 0) < 0.3);
+    this.sight = new Sight(content.meshes.map((m) => m.geo), content.levels.list);
   }
 
   private inward(v: THREE.Vector3, { rect, z }: Level) {
@@ -93,7 +92,8 @@ export class CameraRig {
     Object.assign(this.room, level.room);
     this.yawNow = this.yaw;
     this.zoomNow = this.zoom;
-    this.arm = 1;
+    this.up = this.side = 0;
+    this.near = 1;
   }
 
   /** Totale: zeigt den ganzen PC statt nur den Roboter. `seconds` = 0 springt sofort. */
@@ -115,29 +115,15 @@ export class CameraRig {
     return 7.4 + 2.0 * portrait;
   }
 
-  /** Wie weit reicht der Blick von der Bildmitte zu diesem Punkt, bis ein großes Bauteil im Weg steht? */
-  private clear(eye: Dot) {
-    let t = 1;
-    for (const [lo, hi] of this.blocks) {
-      const a = enter(this.follow, eye, lo, hi, SKIN);
-      if (a > 0) t = Math.min(t, a);
-    }
-    return Math.max(t, CLOSE);
-  }
-
-  /** Kamerapunkt für diese Neigung. An Wänden und vor großen Bauteilen (`arm` < 1) rückt sie heran und steigt dafür. */
-  private place(pitch: number, dist: number, out: THREE.Vector3, arm?: number) {
-    const { room: r, follow: f } = this, cp = Math.cos(pitch) * dist;
-    const x = f.x + Math.sin(this.yawNow) * cp, z = f.z + Math.cos(this.yawNow) * cp;
+  /** Kamerapunkt für diese Neigung. An Wänden rückt sie heran und steigt dafür. */
+  private place(pitch: number, dist: number, side: number, out: THREE.Vector3) {
+    const { room: r, follow: f } = this;
+    pitch = clamp(pitch, 0.12, 1.35);
+    const cp = Math.cos(pitch) * dist, yaw = this.yawNow + side;
+    const x = f.x + Math.sin(yaw) * cp, z = f.z + Math.cos(yaw) * cp;
     out.x = clamp(x, r.x0 + SKIN, r.x1 - SKIN);
     out.z = clamp(z, r.z0 + SKIN, r.z1 - SKIN);
-    const lost = Math.hypot(x - out.x, z - out.z);
-    out.y = Math.min(r.y1, f.y + Math.sin(pitch) * dist + lost * 0.72);
-    const a = arm ?? this.clear(out);
-    if (a < 1) {
-      const hx = out.x - f.x, hz = out.z - f.z;
-      out.set(f.x + hx * a, Math.min(r.y1, out.y + Math.hypot(hx, hz) * (1 - a) * 0.72), f.z + hz * a);
-    }
+    out.y = Math.min(r.y1, f.y + Math.sin(pitch) * dist + Math.hypot(x - out.x, z - out.z) * 0.72);
     return out;
   }
 
@@ -156,25 +142,21 @@ export class CameraRig {
     this.follow.z = damp(this.follow.z, this.want.z, 6.5, dt);
     this.follow.y = damp(this.follow.y, this.want.y, flying ? 7 : 4.5, dt);
 
-    // Steht ein Bauteil im Weg, steigt die Kamera: Räder und Düse sollen zu sehen sein
-    const map = { field, dy: level.y, dz: level.z };
-    let need = 0;
-    if (!flying)
-      for (let l = 0; l <= 0.45; l += 0.15) {
-        const eye = this.place(PITCH + this.tilt + l, base, this.test);
-        const hidden = this.hidden(bot.x, bot.y + 0.22, bot.z, eye, map) || (l < 0.5 && this.hidden(nozzle.x, nozzle.y + 0.12, nozzle.z, eye, map));
-        if (!hidden) break;
-        need = l + 0.15;
-      }
-    this.liftGoal = need > this.liftGoal ? need : damp(this.liftGoal, need, 0.9, dt);
-    this.lift = damp(this.lift, this.liftGoal, 3.2, dt);
+    // Steht ein Bauteil im Weg, sucht sie sich einen anderen Platz: Räder und Düse sollen zu sehen sein
+    const map = { field, dy: level.y, dz: level.z }, pitch = PITCH + this.tilt;
+    const sees = (eye: Dot) => !this.sight.blocked(bot, eye) && !this.hidden(bot.x, bot.y + 0.22, bot.z, eye, map) && !this.hidden(nozzle.x, nozzle.y + 0.12, nozzle.z, eye, map);
+    const perch = flying ? PERCHES[0] : PERCHES.find((p) => sees(this.place(pitch + p.up, base * p.near, p.side * this.turn, this.test))) ?? LAST;
+    // Ausweichen muss schnell gehen, zurück darf es dauern
+    this.up = damp(this.up, perch.up, perch.up > this.up ? 4.5 : 0.9, dt);
+    this.near = damp(this.near, perch.near, perch.near < this.near ? 8 : 1.8, dt);
+    this.side = damp(this.side, perch.side * this.turn, perch.side ? 4 : 1.2, dt);
+    // Gleich gut nach links wie nach rechts: Sie bleibt auf der Seite, auf der sie schon ist
+    if (Math.abs(this.side) > 0.1) this.turn = Math.sign(this.side);
     this.dist = damp(this.dist, base, 8, dt);
-    const pitch = clamp(PITCH + this.tilt + this.lift, 0.12, 1.35), free = this.clear(this.place(pitch, this.dist, this.at, 1));
-    this.arm = damp(this.arm, free, free < this.arm ? 13 : 2.4, dt);
-    const eye = this.place(pitch, this.dist, this.at, this.arm);
+    const eye = this.place(pitch + this.up, this.dist * this.near, this.side, this.at);
     // Über niedrige Teile schaut sie hinweg. Was den Roboter überragt, bekommt ein Guckloch
     const tall = bot.y - level.y + 2;
-    const masked = !flying && (this.hidden(bot.x, bot.y + 0.4, bot.z, eye, map, tall) || this.hidden(nozzle.x, nozzle.y + 0.2, nozzle.z, eye, map, tall));
+    const masked = !flying && (this.sight.blocked(bot, eye) || this.hidden(bot.x, bot.y + 0.4, bot.z, eye, map, tall) || this.hidden(nozzle.x, nozzle.y + 0.2, nozzle.z, eye, map, tall));
     this.blind = masked && this.wide === 0 ? 0.3 : Math.max(0, this.blind - dt);
     this.peek = damp(this.peek, this.blind > 0 ? 1 : 0, 6, dt);
     if (this.blind === 0 && this.peek < 0.02) this.peek = 0;
@@ -217,10 +199,9 @@ export class CameraRig {
     this.focus = lerp(Math.max(1, -this.want.z), dist, k);
   }
 
-  /** Steht zwischen Punkt und Kamera etwas im Weg? Auf der Karte zählt nur, was höher als `tall` ist. */
+  /** Steht zwischen Punkt und Kamera etwas im Weg, das aus dem Boden ragt? Es zählt nur, was höher als `tall` ist. */
   private hidden(x: number, y: number, z: number, eye: Dot, map: { field: Heightfield; dy: number; dz: number }, tall = 0) {
     const dx = eye.x - x, dy = eye.y - y, dz = eye.z - z, len = Math.hypot(dx, dy, dz);
-    for (const [lo, hi] of this.blocks) if (enter({ x, y, z }, eye, lo, hi, 0, 0.02) < 1) return true;
     const { field } = map;
     for (let t = 0.5; t < len; t += 0.12) {
       const k = t / len, h = y - map.dy + dy * k;

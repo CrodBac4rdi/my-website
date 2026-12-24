@@ -91,6 +91,8 @@ export function Shop({ game, s, onRestart }: { game: Game; s: HudState; onRestar
             <dd>{s.finds[0]} von {s.finds[1]}</dd>
             <dt>Von allein kommen</dt>
             <dd>{mg(s.rate)} mg pro Minute</dd>
+            <dt>Bei geschlossenem Spiel</dt>
+            <dd>{mg(s.idle)} mg pro Minute</dd>
           </dl>
           <div className={css.row}>
             {s.done && <Button act={() => renew(false)}>Neu verstauben</Button>}

@@ -127,13 +127,12 @@ export function cardBackplate(k: Kit, zOff: number, lamp: number) {
     if (list === gills) m.use(S.icDark).extrude(s, 0.02, { y: 0.1, bevel: 0.002 });
   }
   // blanke Schräge rund ums Fenster
-  const nu = k.fine ? 64 : 40, low = roundRect(W.low * 2, W.low * 2, 0.42, 7, W.x, W.z + zOff);
+  const low = roundRect(W.low * 2, W.low * 2, 0.42, 7, W.x, W.z + zOff);
   const ring = (p: readonly P2[], u: number) => {
     // gleichmäßig nach Winkel, damit beide Umrisse zusammenpassen
     const i = Math.round(u * p.length) % p.length;
     return p[i];
   };
-  void nu;
   m.use(S.aluCut).grid(win.length, 1, (u, v) => {
     const a = ring(low, u), b = ring(win, u);
     return [a[0] + (b[0] - a[0]) * v, 0.012 + (H - 0.052 - 0.012) * v, a[1] + (b[1] - a[1]) * v];

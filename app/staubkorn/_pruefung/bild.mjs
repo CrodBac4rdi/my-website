@@ -16,7 +16,11 @@ try {
   const ergebnis = await page.evaluate(code);
   if (ziel && ziel !== '-') {
     // Einblendungen der Oberfläche auslaufen lassen
-    await page.waitForTimeout(200);
+    await page.evaluate(() => new Promise((fertig) => {
+      let n = 0;
+      const bild = () => (++n > 45 ? fertig() : requestAnimationFrame(bild));
+      bild();
+    }));
     await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
     await page.screenshot({ path: ziel });
   }

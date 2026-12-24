@@ -115,7 +115,7 @@ export function Shop({ game, s, onRestart }: { game: Game; s: HudState; onRestar
 export function Build({ game, s }: { game: Game; s: HudState }) {
   const o = s.offer;
   return (
-    <div className={css.build}>
+    <div className={css.build} data-solid>
       {o && (
         <Button act={() => game.buy(o.id)} className={cx(css.btn, css.yellow, css.quick)}>
           <Key>B</Key>

@@ -537,13 +537,15 @@ export class Game {
   }
 
   private locate(at: Spot, lift: number) {
-    const { w, h } = this.css, { content } = this.stage;
-    const v = content.levels.toWorld(this.mark.set(at.x, content.field.at(at.x, at.z) + lift, at.z)).project(this.stage.camera);
-    const behind = v.z > 1 ? -1 : 1, sx = (v.x * behind * 0.5 + 0.5) * w, sy = (0.5 - v.y * behind * 0.5) * h;
-    const low = h < 480, tall = h > w;
-    const x = clamp(sx, tall ? 52 : 96, w - (tall ? 52 : 96)), y = clamp(sy, low ? 92 : tall ? 210 : 140, h - (low ? 70 : tall ? 250 : 120));
-    const off = Math.hypot(sx - x, sy - y);
-    return { x, y, angle: off > 10 || behind < 0 ? Math.atan2(sy - y, sx - x) : null };
+    const { w, h } = this.css, { content } = this.stage, ground = content.field.at(at.x, at.z);
+    const project = (up: number) => {
+      const v = content.levels.toWorld(this.mark.set(at.x, ground + up, at.z)).project(this.stage.camera), behind = v.z > 1, k = behind ? -0.5 : 0.5;
+      return { x: (v.x * k + 0.5) * w, y: (0.5 - v.y * k) * h, behind };
+    };
+    const s = project(lift), low = h < 480, tall = h > w;
+    const x = clamp(s.x, tall ? 52 : 96, w - (tall ? 52 : 96)), y = clamp(s.y, low ? 92 : tall ? 210 : 140, h - (low ? 70 : tall ? 250 : 120));
+    const off = Math.hypot(s.x - x, s.y - y);
+    return { x, y, angle: off > 10 || s.behind ? Math.atan2(s.y - y, s.x - x) : null, spot: project(0) };
   }
 
   /** Bildschirmort eines Weltpunkts in CSS-Pixeln, null = hinter der Kamera */

@@ -907,8 +907,10 @@
     font-size: 32px;
   }
 
+  /* ohne Rasterplatz zählt die ganze Breite, nicht die Spalte */
   .job {
     position: absolute;
+    grid-area: auto;
     top: 0;
     left: 50%;
     min-width: 260px;

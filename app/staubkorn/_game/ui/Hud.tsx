@@ -28,7 +28,7 @@ const ALARM: Record<Alarm['kind'], { name: string; todo: string; late: string }>
 function AlarmStrip({ a }: { a: Alarm }) {
   const t = ALARM[a.kind], soon = a.phase === 'warnt', late = a.phase === 'zuSpaet';
   return (
-    <div className={a.kind === 'fall' ? css.warn : css.alarm} role="alert">
+    <div className={a.kind === 'fall' ? css.warn : css.alarm} role="alert" data-solid>
       <span className={css.big}>{soon ? 'Achtung, Staublawine' : t.name}</span>
       {!late && <span className={cx(css.big, css.clock)}>{a.left} s</span>}
       <p>{soon ? 'Es rieselt schon. Gleich kommt alles herunter' : late ? t.late : `${a.place ? `${a.place}: ` : ''}${t.todo}`}</p>
@@ -41,7 +41,7 @@ function Job({ s }: { s: HudState }) {
   if (s.alarm && !s.wide) return <AlarmStrip a={s.alarm} />;
   if (!s.goal || s.wiping || s.wide) return null;
   return (
-    <div className={css.job}>
+    <div className={css.job} data-solid>
       {s.goal.text}
       {s.goal.progress !== null && <progress value={s.goal.progress} max={1} aria-label="Fortschritt des Auftrags" />}
     </div>
@@ -111,7 +111,7 @@ export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) 
 
       {!busy && !s.open && (
         <>
-          <div className={css.tools}>
+          <div className={css.tools} data-solid>
             {s.air > 0 && (
               <Button act={() => game.blow()} fast className={css.tool} aria-label="Druckluft">
                 <svg viewBox="0 0 64 64" aria-hidden><circle ref={ring} cx="32" cy="32" r="31" fill="none" stroke="#ffd23f" strokeWidth="2.4" pathLength={1} strokeDasharray="1" /></svg>

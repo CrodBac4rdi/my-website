@@ -84,6 +84,8 @@ export interface Marker {
   y: number;
   /** Richtung nach draußen in Radiant, null = zeigt direkt auf die Stelle */
   angle: number | null;
+  /** Die Stelle selbst, das Schild schwebt darüber */
+  spot: { x: number; y: number };
 }
 
 /** Schwebende Zahl am Ort des Geschehens (Welt) */

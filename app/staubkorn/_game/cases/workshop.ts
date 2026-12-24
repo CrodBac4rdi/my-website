@@ -95,9 +95,9 @@ function airCan(m: MeshBuilder, labels: LabelAtlas, fine: boolean) {
       g.fillText('PUSTE', w * x, h * 0.24, w * 0.24);
       g.fillText('KUCHEN', w * x, h * 0.385, w * 0.28);
       g.fillStyle = '#e9e5da';
-      g.font = `600 ${h * 0.056}px "Helvetica Neue", Arial, sans-serif`;
-      g.fillText('Druckluft 400 ml', w * x, h * 0.74, w * 0.28);
-      g.fillText('ohne Kuchen', w * x, h * 0.84);
+      g.font = `600 ${h * 0.05}px "Helvetica Neue", Arial, sans-serif`;
+      g.fillText('Druckluft 400 ml', w * x, h * 0.74, w * 0.23);
+      g.fillText('ohne Kuchen', w * x, h * 0.83, w * 0.23);
     }
   });
   m.use(S.aluCan).lathe([[3.1, 0], [3.25, 0.12], [3.25, 0.4], [3.12, 0.55]], seg);

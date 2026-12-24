@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { clamp01 } from '../core/math';
+import { clamp, clamp01, damp } from '../core/math';
 import type { Game } from '../game/game';
 import type { Stick } from '../game/input';
 import css from './game.module.css';
@@ -13,11 +13,29 @@ function place(el: HTMLElement | null, s: Stick, show: boolean, x: number, y: nu
   (el.firstElementChild as HTMLElement).style.transform = `translate(${s.x * 40}px, ${s.y * 40}px)`;
 }
 
+/** Schiebt ein Schild (halbe Breite `hw`, halbe Höhe `hh`) auf dem kürzesten Weg aus Knöpfen und Kästen heraus. */
+function dodge(x: number, y: number, hw: number, hh: number, boxes: readonly DOMRect[], w: number, h: number): [number, number] {
+  const gap = 8;
+  for (let n = 0; n < 4; n++) {
+    const b = boxes.find((r) => x + hw > r.left - gap && x - hw < r.right + gap && y + hh > r.top - gap && y - hh < r.bottom + gap);
+    if (!b) break;
+    const ways = ([[b.left - gap - hw - x, 0], [b.right + gap + hw - x, 0], [0, b.top - gap - hh - y], [0, b.bottom + gap + hh - y]] as const)
+      .filter(([a, c]) => x + a >= hw && x + a <= w - hw && y + c >= hh && y + c <= h - hh)
+      .sort((a, c) => Math.abs(a[0] + a[1]) - Math.abs(c[0] + c[1]));
+    if (!ways.length) break;
+    x += ways[0][0];
+    y += ways[0][1];
+  }
+  return [x, y];
+}
+
 /** Alles, was pro Bild wandert, geht am React-Zustand vorbei direkt ins DOM. */
 export function Overlay({ game, touch, teach, ring }: { game: Game; touch: boolean; teach: boolean; ring: RefObject<SVGCircleElement | null> }) {
   const left = useRef<HTMLDivElement>(null), right = useRef<HTMLDivElement>(null), signs = useRef<HTMLDivElement>(null), pops = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let raf = 0, last = performance.now();
+    let raf = 0, last = performance.now(), frame = 0, boxes: DOMRect[] = [];
+    /** Wie weit die Schilder gerade ausweichen */
+    const shifts = new Map<string, { x: number; y: number }>();
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -27,6 +45,10 @@ export function Overlay({ game, touch, teach, ring }: { game: Game; touch: boole
       place(right.current, game.input.right, touch && teach, w * 0.8, y);
 
       const marks = game.markers(), box = signs.current;
+      if (box && frame++ % 10 === 0) {
+        boxes = [...box.closest(`.${css.hud}`)!.querySelectorAll('[data-solid]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+        for (const id of shifts.keys()) if (!marks.some((m) => m.id === id)) shifts.delete(id);
+      }
       if (box)
         [...box.children].forEach((c, i) => {
           const el = c as HTMLElement, m = marks[i];
@@ -35,11 +57,16 @@ export function Overlay({ game, touch, teach, ring }: { game: Game; touch: boole
           const sign = el.firstElementChild as HTMLElement, arrow = el.lastElementChild as HTMLElement;
           if (sign.textContent !== m.text) sign.textContent = m.text;
           el.dataset.tone = m.tone;
-          const edge = sign.offsetWidth / 2 + 12;
-          el.style.transform = `translate(${Math.min(w - edge, Math.max(edge, m.x))}px, ${m.y}px)`;
-          // Pfeil sitzt außen am Schild, egal in welche Richtung er zeigt
-          const a = m.angle === null ? 0 : m.angle - Math.PI / 2;
-          const r = Math.min(sign.offsetWidth / 2 / Math.max(1e-3, Math.abs(Math.sin(a))), sign.offsetHeight / 2 / Math.max(1e-3, Math.abs(Math.cos(a)))) + 4;
+          const hw = sign.offsetWidth / 2, hh = sign.offsetHeight / 2, x = clamp(m.x, hw + 12, w - hw - 12);
+          const [tx, ty] = dodge(x, m.y, hw, hh, boxes, w, h);
+          const s = shifts.get(m.id) ?? { x: tx - x, y: ty - m.y };
+          s.x = damp(s.x, tx - x, 14, dt);
+          s.y = damp(s.y, ty - m.y, 14, dt);
+          shifts.set(m.id, s);
+          el.style.transform = `translate(${x + s.x}px, ${m.y + s.y}px)`;
+          // Pfeil sitzt außen am Schild, egal in welche Richtung er zeigt. Ist es ausgewichen, zielt er trotzdem auf die Stelle.
+          const a = m.angle !== null ? m.angle - Math.PI / 2 : Math.hypot(s.x, s.y) > 12 ? Math.atan2(m.spot.y - m.y - s.y, m.spot.x - x - s.x) - Math.PI / 2 : 0;
+          const r = Math.min(hw / Math.max(1e-3, Math.abs(Math.sin(a))), hh / Math.max(1e-3, Math.abs(Math.cos(a)))) + 4;
           arrow.style.transform = `rotate(${a}rad) translate(0, ${r}px)`;
         });
 

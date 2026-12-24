@@ -1,4 +1,4 @@
-import { GLOW_SLOTS, POWER_SLOTS } from './shared';
+import { GLOW_SLOTS, LAMP_SLOTS, LEVEL_SLOTS, POWER_SLOTS, SINK_SLOTS, VEIL_SLOTS } from './shared';
 
 /** Rauschen, Farbumrechnung – in allen Shadern nutzbar. */
 export const GLSL_UTIL = /* glsl */ `
@@ -15,13 +15,48 @@ vec3 skLin(vec3 c){ return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), s
 #endif
 `;
 
+/** Karte ↔ Welt: Obere Ebenen liegen in der Karte hinter dem Boden und schweben in der Welt darüber. */
+export const GLSL_SPACE = /* glsl */ `
+#ifndef SK_SPACE
+#define SK_SPACE
+uniform vec4 uLevel[${LEVEL_SLOTS}];
+vec3 toWorld(vec3 m){
+  for (int i = 0; i < ${LEVEL_SLOTS}; i++) if (m.z > uLevel[i].x) { m.yz += uLevel[i].yz; break; }
+  return m;
+}
+vec3 toMap(vec3 w){
+  for (int i = 0; i < ${LEVEL_SLOTS}; i++) if (w.y > uLevel[i].w) { w.yz -= uLevel[i].yz; break; }
+  return w;
+}
+#endif
+`;
+
+/** Raumlicht: wie viel Umgebungslicht ankommt und was die Leuchten im Gehäuse beitragen. */
+export const GLSL_ROOM = /* glsl */ `
+#ifndef SK_ROOM
+#define SK_ROOM
+uniform sampler3D uRoomA;
+uniform sampler3D uRoomB;
+uniform vec3 uRoomMin;
+uniform vec3 uRoomInv;
+uniform vec3 uLamp[${LAMP_SLOTS}];
+// rgb = Licht der Leuchten, a = Anteil des Umgebungslichts. Gespeichert als Wurzel, damit das Dunkel fein abgestuft ist
+vec4 roomAt(vec3 w){
+  vec3 p = (w - uRoomMin) * uRoomInv;
+  vec4 a = textureLod(uRoomA, p, 0.0), b = textureLod(uRoomB, p, 0.0);
+  a *= a; b *= b;
+  return vec4(a.g * uLamp[0] + a.b * uLamp[1] + a.a * uLamp[2] + b.r * uLamp[3] + b.g * uLamp[4] + b.b * uLamp[5] + b.a * uLamp[6], a.r);
+}
+#endif
+`;
+
 /** Alles mit `alphaToCoverage`: Deckung a, auch wenn die Kantenglättung fehlt. */
 export const GLSL_THIN = /* glsl */ `
 uniform float uGrain;
 void thin(float a){ if (a < max(0.02, uGrain * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))))) discard; }
 `;
 
-/** Zugriff auf die Staubkarte des Bereichs. */
+/** Zugriff auf die Staubkarte. Alle Koordinaten in der Karte. */
 export const GLSL_DUST = /* glsl */ `
 #ifndef SK_DUST
 #define SK_DUST
@@ -29,7 +64,6 @@ uniform sampler2D uDust;
 uniform vec4 uRect;
 uniform float uDustMax;
 uniform float uWipe;
-uniform float uOuter;
 uniform sampler2D uFelt;
 uniform sampler2D uFeltN;
 uniform vec4 uNoz;
@@ -39,14 +73,6 @@ vec3 dustState(vec2 xz){
   vec4 d = textureLod(uDust, (xz - uRect.xy) * uRect.zw, 0.0);
   bool before = xz.x < uWipe;
   vec3 st = vec3(before ? d.b : d.r, before ? 0.0 : d.g, d.a * 2.55);
-  // Links und hinten geht die Platine weiter: Dort begrenzt ein dicker Staubwall das Spielfeld
-  float o = max(uRect.x - xz.x, uRect.y - xz.y);
-  if (o > -0.3) {
-    float n = textureLod(uFelt, xz * 0.23 + 0.71, 0.0).a;
-    float k = smoothstep(-0.05, 0.3, o + (n - 0.5) * 0.5);
-    st.x = mix(st.x, clamp(0.5 + 0.6 * n, 0.0, 1.0) * (before ? 1.0 : uOuter), k);
-    st.y = mix(st.y, -0.7, k);
-  }
   return st;
 }
 // Klumpen in zwei Größen: dieselbe Funktion in Vertex- und Fragmentshader
@@ -57,6 +83,16 @@ float dustLump(vec2 xz){
 float dustDepth(vec3 st, vec2 xz){
   float m = smoothstep(0.06, 1.0, st.x);
   return uDustMax * m * (0.12 + 1.25 * dustLump(xz)) * (1.0 - 0.8 * st.y);
+}
+// Luftstrom nach -x, 0..1,5. Böen laufen mit dem Wind durch den Staub; hinter hohen Teilen ist es still
+uniform sampler2D uWindMap;
+uniform vec4 uWind;
+float windAt(vec2 xz){
+  if (uWind.x + uWind.y < 0.004) return 0.0;
+  float f = xz.x + uWind.z;
+  float front = smoothstep(0.15, 1.0, sin(f * 0.40 + 0.7 * sin(xz.y * 0.31 + f * 0.05)));
+  float ripple = 0.5 + 0.5 * sin(f * 2.7 + xz.y * 0.9 + 1.6 * sin(xz.y * 0.8 + f * 0.45));
+  return textureLod(uWindMap, (xz - uRect.xy) * uRect.zw, 0.0).r * (uWind.x * (0.5 + 0.5 * ripple) + uWind.y * front * (0.55 + 0.45 * ripple));
 }
 vec3 dustAlbedo(vec2 xz, float shade){
   float l = textureLod(uFelt, xz * 0.05 + 0.6, 0.0).a;
@@ -150,4 +186,7 @@ vec3 glowLight(vec3 w, vec3 n, float wrap){
 #endif
 `;
 
-export const GLSL_POWER = /* glsl */ `uniform float uPower[${POWER_SLOTS}];`;
+/** Saugmünder (0 = Spieler) und Druckluft, wohin Flusen und Fasern fliegen */
+export const GLSL_SINK = /* glsl */ `uniform vec3 uSink[${SINK_SLOTS}]; uniform vec2 uBlow;`;
+
+export const GLSL_POWER = /* glsl */ `uniform float uPower[${POWER_SLOTS}]; uniform float uVeil[${VEIL_SLOTS}]; uniform vec3 uLampB[${LAMP_SLOTS}];`;

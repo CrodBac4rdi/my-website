@@ -154,6 +154,25 @@ So greift es ineinander:
 - Das Spiel ist eine eigene Seite ohne die Website: `page.tsx` blendet per CSS alles im Body außer `<main>` aus und erbt weder Titel noch Manifest. Was das Spiel zeigt, muss deshalb in `<main>` liegen, ein Portal nach `document.body` bliebe unsichtbar.
 - Die Seite steht auf `noindex`, bis alles fertig ist (`page.tsx`). Bis dahin fehlt auch noch ein eigenes Symbol für den Home-Bildschirm, dort erscheint das von HORIZON.
 
+## Bauplan Etappe 2 (Glas-Tower)
+
+Festgelegt am Anfang der Etappe. Einheiten: 1 = 1 cm, x nach rechts (Gehäusefront), y nach oben, z zum Betrachter (Glasseite).
+
+**Aufbau.** Der Tower steht. Man schaut durch die Glasseite auf das Mainboard an der Rückwand.
+- Ebene A „Netzteilabdeckung“: Boden der Halle, x −20…18, z −8…9. Lüftungsschlitze, zwei SSDs, Kabeldurchlässe mit gesleevten Kabeln, Lüfterplatine, Leuchtlogo, Stütze der Grafikkarte, Depot.
+- Ebene B „Grafikkarte“: die Rückplatte, Oberkante y = 18, x −19…10, z −7…5. Fenster zur Platine, Stromstecker, Logo. Nur mit dem Greifhaken.
+- Kulisse: ATX-Mainboard als Wand bei z = −8,6 (x −21…3,4, y 2,2…32,7), Pumpe bei (−11, 25), 4 RAM-Riegel rechts davon, Radiator mit 3 Lüftern unter dem Deckel (y 35…40), 3 Frontlüfter bei x = 18,5…21, Hecklüfter links oben, Glasscheibe bei z = 10,5.
+
+**Aufgeklappte Karte.** Eine Höhenkarte, eine Staubkarte. Ebene B liegt in Kartenkoordinaten hinter Ebene A (gleiches x, z versetzt) und wird nur beim Zeichnen an ihren Platz in der Welt verschoben. Roboter, Staub, Helfer und Wollmäuse rechnen immer in Kartenkoordinaten.
+
+**Ablauf.** 1. Lüfterplatine freisaugen → unterster Frontlüfter läuft an und pustet die Wollmaus-Barriere weg. 2. Vor den Lüftern saugen → alle drei laufen, ab dann Böen. 3. Greifhaken kaufen → SSD-Dächer und Grafikkarte. 4. Rückplatte freisaugen, Pumpe mit Druckluft freiblasen. 5. 95 % und alles läuft → Finale.
+
+**Eigene Mechanik: Luftstrom.** Böen laufen sichtbar durch den Staub wie durch ein Kornfeld, schieben Roboter und Wollmäuse, hinter hohen Teilen ist Windschatten. Frische Wollmäuse rollen von der Front herein, wer sie fängt, verdient extra.
+
+**Wirtschaft.** Währung ist Staub in mg/g. Upgrades: Saugkraft, Tank, Tempo, Greifhaken, Druckluft, dazu Helferroboter und Roboterhund. Laufende Bauteile und fertige PCs bringen Ertrag pro Minute, auch offline (max. 8 h). Ereignisse: Kurzschluss, Hitzestau, Staublawine.
+
+**Oberfläche.** Eigene CSS-Module statt Tailwind, damit das Spiel nichts zum gemeinsamen Stylesheet von Horizon beiträgt.
+
 ## Einstieg in Etappe 2
 
 - Neuer Case: Funktion nach `CaseContent` neben `boardPiece.ts`, Bauteile aus `build/parts` wiederverwenden. `Game` ruft `buildBoardPiece` noch fest auf, dort die Auswahl einbauen.

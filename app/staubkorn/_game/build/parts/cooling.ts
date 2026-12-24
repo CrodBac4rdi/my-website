@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { smoothstep, TAU } from '../../core/math';
 import type { Kit } from '../kit';
 import { drawGlyph, type LabelAtlas } from '../labelAtlas';
-import { circle, MeshBuilder, roundRect, type P2 } from '../meshBuilder';
+import { circle, MeshBuilder, roundRect, type P2, type Surface } from '../meshBuilder';
 import { glow, S } from '../surfaces';
 
 export interface FanSpec {
@@ -193,8 +193,8 @@ export function towerCooler(m: MeshBuilder, x: number, z: number) {
 
 const RAM_LENGTH = 13.6;
 
-/** Speicherriegel mit Kühlblech und Lichtleiste, Stirnseite nach Süden; reicht nach hinten aus dem Bereich hinaus */
-export function ramStick(m: MeshBuilder, x: number, z: number, slot: number) {
+/** Speicherriegel mit Kühlblech und Lichtleiste `light`, Stirnseite nach Süden */
+export function ramStick(m: MeshBuilder, x: number, z: number, light: Surface) {
   m.at(x, 0, z, () => {
     const L = RAM_LENGTH;
     m.at(0, 0, -L / 2, () => {
@@ -202,7 +202,7 @@ export function ramStick(m: MeshBuilder, x: number, z: number, slot: number) {
       m.use(S.fr4).box(0.14, 2.9, L, { y: 0.6, bevel: 0.01 });
       for (const s of [-1, 1]) m.at(s * 0.2, 0, 0, () => m.use(S.anodGrey).box(0.2, 2.75, L - 0.1, { y: 1.05, bevel: 0.05 }));
       m.use(S.anodBlack).box(0.66, 0.5, L - 0.05, { y: 3.6, bevel: 0.08 });
-      m.use(glow(0xe4e8ec, slot, 1)).box(0.4, 0.34, L - 0.3, { y: 4.08, bevel: 0.1 });
+      m.use(light).box(0.4, 0.34, L - 0.3, { y: 4.08, bevel: 0.1 });
     });
     // Haltehebel
     m.at(0, 0, 0.42, () => {

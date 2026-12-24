@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildBoardPiece } from '../cases/boardPiece';
+import { buildGlassTower } from '../cases/glassTower';
 import { BALANCE } from '../config/balance';
 import { FRAME, isTouchDevice, pickQuality, type Quality } from '../config/quality';
 import { clamp, clamp01, damp, makeRng, smoothstep } from '../core/math';
@@ -53,7 +53,6 @@ export class Game {
   /** Radius der Reinigungswelle beim Finale, -1 = ruht */
   private sweep = -1;
   private showcase = false;
-  private burst: { region: number; t: number; x: number; z: number } | null = null;
   private intro = 0;
   private played = 0;
   private started = false;
@@ -84,22 +83,22 @@ export class Game {
     this.hud = new HudStore(BALANCE.tank.capacity, this.touch);
     const fine = this.q.name !== 'low';
     let geo!: RobotGeometry;
-    const content = buildBoardPiece(this.q, this.renderer.capabilities.getMaxAnisotropy(), (labels) => {
+    const content = buildGlassTower(this.q, this.renderer.capabilities.getMaxAnisotropy(), (labels) => {
       geo = buildRobot(labels, fine);
     });
     const stage = (this.stage = new Stage(this.renderer, content, this.q));
     this.robot = new Robot(stage.shared, geo, stage.tufts.tex, { clearcoat: this.q.clearcoat, fine });
-    stage.scene.add(this.robot.group);
+    stage.scene.add(this.robot.root);
     this.map = new DriveMap(content.field);
     stage.dust.setReachable(
-      this.map.reachable(content.start.x, content.start.z, { radius: BALANCE.robot.radius, rim: RIM, suction: BALANCE.suction.radius, reachUp: BALANCE.suction.reachUp, reach: armReach }),
+      this.map.reachable([content.start, ...content.anchors.flatMap((a) => [a.a, a.b])], { radius: BALANCE.robot.radius, rim: RIM, suction: BALANCE.suction.radius, reachUp: BALANCE.suction.reachUp, reach: armReach }),
     );
     this.robot.place(content.start.x, content.start.z, content.start.yaw, content.field.at(content.start.x, content.start.z));
 
     this.power = new PowerBank(stage.shared.uPower.value);
     for (const [slot, p] of content.always) this.power.set(slot, p);
     content.fans.forEach((f, i) => {
-      const fx = new FanFx(stage.shared, f.spec, stage.rotors[i]);
+      const fx = new FanFx(stage.shared, f, stage.rotors[i]);
       this.fans.push(fx);
       stage.scene.add(fx.disc);
     });
@@ -116,7 +115,7 @@ export class Game {
     stage.scene.add(shell, this.jar);
     this.trash.push(glass, shell.geometry, fill);
 
-    this.rig = new CameraRig(stage.camera);
+    this.rig = new CameraRig(stage.camera, content);
     this.input = new Input(canvas);
     this.input.onAction = (k) => {
       this.started = true;
@@ -128,7 +127,8 @@ export class Game {
       if (code === 'KeyV' && down) this.toggleWipe();
     };
     this.prevNozzle.copy(this.robot.nozzle);
-    this.rig.snap(this.robot.pos.x, this.robot.pos.y, this.robot.pos.z, content.field.rect);
+    this.rig.yaw = 0.5;
+    this.rig.snap(this.robot.pos, content.levels.list[0]);
     this.rig.still = this.calm;
     if (this.calm) this.intro = 99;
     else {
@@ -275,7 +275,7 @@ export class Game {
     // Eingabe → Weltrichtung
     const d = input.drive();
     if (d.x !== 0 || d.y !== 0) this.show(false);
-    const c = Math.cos(rig.yaw), s = Math.sin(rig.yaw);
+    const c = Math.cos(rig.heading), s = Math.sin(rig.heading);
     const cmd: RobotInput = { moveX: d.x * c - d.y * s, moveZ: -d.x * s - d.y * c, aim: null, suck: false };
     const awake = this.intro > 1.5;
     if (!awake) cmd.moveX = cmd.moveZ = 0;
@@ -301,7 +301,7 @@ export class Game {
     this.wow = Math.max(0, this.wow - dt);
     this.happy = Math.max(0, this.happy - dt);
     robot.mood = this.wow > 0 ? 'wow' : this.happy > 0 ? 'happy' : full ? 'full' : cmd.suck ? 'busy' : 'normal';
-    robot.viewer.copy(stage.camera.position);
+    robot.viewer.copy(stage.camera.position).sub(robot.lift);
     robot.update(dt, this.time, cmd, this.map, dust);
     if (robot.bump > 0.85) rig.shake(0.02 * robot.bump);
 
@@ -312,14 +312,18 @@ export class Game {
     this.updateWipe(dt);
     for (const f of this.fans) f.update(dt);
 
-    const f = robot.forward();
-    rig.update(dt, robot.pos, robot.nozzle, { x: f.x * robot.speed, z: f.z * robot.speed }, content.field);
-    stage.aimLight(rig.target.x, 0.4, rig.target.z, rig.wide);
+    const f = robot.forward(), level = content.levels.at(robot.pos.z);
+    robot.lift.set(0, level.y, level.z);
+    const bot = this.botW.copy(robot.pos).add(robot.lift), nozzle = this.nozW.copy(robot.nozzle).add(robot.lift);
+    rig.update(dt, bot, nozzle, { x: f.x * robot.speed, z: f.z * robot.speed }, level);
+    stage.aimLight(rig.target, rig.wide);
+    stage.wind.update(dt);
     shared.uNoz.value.set(robot.nozzle.x, robot.nozzle.y, robot.nozzle.z, robot.suction * (full ? 0.35 : 1));
     shared.uNozR.value = BALANCE.suction.radius;
+    shared.uSink.value[0].copy(robot.nozzle);
     shared.uBot.value.set(robot.pos.x, robot.pos.y, robot.pos.z, 0.56);
-    shared.uPeekA.value.set(robot.pos.x, robot.pos.y + 0.42, robot.pos.z, rig.peek);
-    shared.uPeekB.value.set(robot.nozzle.x, robot.nozzle.y + 0.12, robot.nozzle.z);
+    shared.uPeekA.value.set(bot.x, bot.y + 0.42, bot.z, rig.peek);
+    shared.uPeekB.value.set(nozzle.x, nozzle.y + 0.12, nozzle.z);
     this.lights(dt, full);
     this.publish(dt);
   }
@@ -327,6 +331,7 @@ export class Game {
   private pick(x: number, y: number): { x: number; z: number } | null {
     this.ray.setFromCamera(this.ndc.set(x, y), this.stage.camera);
     const { origin: o, direction: d } = this.ray.ray;
+    o.sub(this.robot.lift);
     // durchs Guckloch zielt man auf das, was dahinter liegt
     const over = this.rig.peek > 0.5 ? this.robot.pos.y + 2 : Infinity;
     const hit = this.stage.content.field.raycast(o.x, o.y, o.z, d.x, d.y, d.z, 40, over);
@@ -366,7 +371,7 @@ export class Game {
     robot.flow = damp(robot.flow, clamp01((gained / Math.max(dt, 1e-3)) * 0.13), 7, dt);
     p.copy(n);
     this.collect(gained);
-    bunnies.update(dt, n, full ? robot.suction * 0.25 : robot.suction, { x: robot.pos.x, y: robot.pos.y, z: robot.pos.z, r: 0.42 }, {
+    bunnies.update(dt, [{ x: n.x, y: n.y, z: n.z, suction: full ? robot.suction * 0.25 : robot.suction, maxR: 9 }], { x: robot.pos.x, y: robot.pos.y, z: robot.pos.z, r: 0.42 }, stage.wind, {
       grab: () => {
         this.wow = 0.9;
         this.rig.shake(0.012);
@@ -393,6 +398,9 @@ export class Game {
   }
 
   private atDock = false;
+  rgb = 1;
+  private readonly botW = new THREE.Vector3();
+  private readonly nozW = new THREE.Vector3();
 
   private dock(dt: number, cmd: RobotInput) {
     const { robot, stage } = this;
@@ -421,23 +429,7 @@ export class Game {
   /** Saubere Bauteile laufen wieder an. */
   private revive(dt: number) {
     const { stage, power } = this;
-    const { dust, content, tufts, bunnies, strands } = stage;
-    if (this.burst) {
-      const b = this.burst, fan = this.fans.find((f) => f.spec.region === b.region)!;
-      b.t += dt;
-      const k = dust.thinRegion(b.region, Math.exp(-dt * 3.2));
-      this.collect(k * 0.35);
-      if (b.t > 0.5 && b.t < 1.9) tufts.burst(b.x, fan.spec.dustY, b.z, fan.spec.radius * 0.95, this.time, Math.round(dt * 55 + this.rng()));
-      if (b.t > 0.6 && b.t - dt <= 0.6) {
-        bunnies.blast(b.x, b.z, 4.2, 9);
-        strands.clearCircle(b.x, b.z, fan.spec.radius, this.time);
-        this.rig.shake(0.035);
-      }
-      if (b.t > 2.6) {
-        dust.thinRegion(b.region, 0);
-        this.burst = null;
-      }
-    }
+    const { dust, content } = stage;
     this.slow += dt;
     if (this.slow < 0.2) return;
     this.slow = 0;
@@ -460,11 +452,6 @@ export class Game {
       const gain = s.region ? BALANCE.parts.fanBonus : BALANCE.parts.ledBonus;
       this.bank += gain;
       if (s.region) {
-        const fan = this.fans.find((f) => f.spec.region === s.region);
-        if (fan) {
-          fan.running = true;
-          this.burst = { region: s.region, t: 0, x: fan.spec.x, z: fan.spec.z };
-        }
         this.happy = 2.2;
         this.hud.toast('Lüfter läuft wieder', gain);
       } else this.hud.toast(`${s.id} leuchtet wieder`, gain);
@@ -478,7 +465,6 @@ export class Game {
       this.hud.set({ done: true });
       this.finale = 0.001;
       this.show(true);
-      content.finaleSlots.forEach((slot, i) => power.turnOn(slot, 0.9, 0.4 + i * 0.5));
       this.hud.toast('Bereich sauber', 250);
       this.bank += 250;
       this.happy = 4;
@@ -498,7 +484,7 @@ export class Game {
     this.finale += dt;
     if (this.finale > FINALE - 1.5) this.hud.set({ summary: true });
     const { dust, strands, tufts, bunnies, content } = this.stage;
-    const c = this.fans[0]?.spec ?? this.robot.pos;
+    const c = this.robot.pos;
     if (this.finale > 1.3 && this.sweep < 0) {
       this.sweep = 0;
       this.rig.shake(0.03);
@@ -506,10 +492,9 @@ export class Game {
     this.stage.pipeline.exposure = content.grade.exposure * (1 + smoothstep(1, 14, this.sweep) * (0.12 + 0.28 * this.rig.wide));
     if (this.sweep >= 0 && this.sweep < 17) {
       this.sweep += dt * 6.5;
-      dust.blowOff(c.x, c.z, this.sweep, Math.exp(-dt * 11));
-      strands.clearCircle(c.x, c.z, this.sweep, this.time);
-      bunnies.sweep(c.x, c.z, this.sweep);
-      this.stage.shared.uOuter.value = 1 - smoothstep(6, 15, this.sweep);
+      dust.blowOff((x, z) => Math.hypot(x - c.x, z - c.z) < this.sweep, Math.exp(-dt * 11));
+      strands.clear((x, z) => Math.hypot(x - c.x, z - c.z) < this.sweep, this.time);
+      bunnies.sweep(c.x, c.z, (x, z) => Math.hypot(x - c.x, z - c.z) < this.sweep);
       this.tuftDebt += dt * tufts.count * 0.8;
       while (this.tuftDebt > 1) {
         this.tuftDebt--;
@@ -549,22 +534,25 @@ export class Game {
     const { stage, robot, power, col } = this;
     const { shared, content, dust } = stage;
     power.update(dt);
-    if (content.displaySlot !== null) {
-      if (this.finale > 2) showChase(shared.uPower.value, content.displaySlot, this.finale);
-      else showNumber(shared.uPower.value, content.displaySlot, dust.cleaned * 100, 1);
-    }
-    if (this.finale > 0) {
-      for (const s of content.finaleSlots) if (power.isOn(s) && this.finale > 2) power.set(s, 0.8 + 0.25 * Math.sin(this.finale * 1.1 + s));
-    }
+    const DISPLAY = 15;
+    if (this.finale > 2) showChase(shared.uPower.value, DISPLAY, this.finale);
+    else showNumber(shared.uPower.value, DISPLAY, dust.cleaned * 100, 1);
+    content.lamps.forEach((l, i) => {
+      const k = this.rgb;
+      shared.uLamp.value[i].set((l.a.r + l.b.r) / 2, (l.a.g + l.b.g) / 2, (l.a.b + l.b.b) / 2).multiplyScalar(k);
+      shared.uLampB.value[i].set(l.b.r, l.b.g, l.b.b).multiplyScalar(k);
+    });
+    content.rings.forEach((r, i) => shared.uRingCol.value[i].copy(shared.uLamp.value[r.lamp]));
     const wake = this.intro > 1.7 ? (this.intro < 2.3 && Math.sin(this.intro * 60) > 0.2 ? 0.2 : 1) : 0;
     robot.power(wake, full);
     stage.beginGlows();
     const n = robot.nozzle;
     col.setRGB(1, 0.86, 0.62);
-    stage.glow(n.x, n.y + 0.1, n.z, 1.25, col, wake * (0.035 + 0.2 * robot.suction));
+    const L = robot.lift;
+    stage.glow(n.x, n.y + 0.1 + L.y, n.z + L.z, 1.25, col, wake * (0.035 + 0.2 * robot.suction));
     const f = robot.forward();
     col.setRGB(1, 0.9, 0.74);
-    stage.glow(robot.pos.x + f.x * 0.95, robot.pos.y + 0.3, robot.pos.z + f.z * 0.95, 2.1, col, wake * 0.16);
+    stage.glow(robot.pos.x + f.x * 0.95, robot.pos.y + 0.3 + L.y, robot.pos.z + f.z * 0.95 + L.z, 2.1, col, wake * 0.16);
     const lit = content.spots
       .filter((s) => power.level(s.slots[0]) > 0.05)
       .map((s) => ({ s, d: Math.hypot(s.x - this.rig.target.x, s.z - this.rig.target.z) }))
@@ -609,13 +597,13 @@ export class Game {
 
   draw(target: THREE.WebGLRenderTarget | null = null) {
     this.stage.pipeline.fade = this.calm ? 1 : smoothstep(0, 0.8, this.intro);
-    this.stage.render(this.rig.focus, this.aperture, this.rig.target, target);
+    this.stage.render(this.rig.focus, this.aperture, this.rig.target, this.time, this.rig.wide, target);
   }
 
   // ---- Prüfwerkzeuge ---------------------------------------------------------------
 
   /** Freie Kamera für Testbilder */
-  view(w: number, h: number, pos: [number, number, number], target: [number, number, number], fov = 32, aperture = APERTURE) {
+  view(w: number, h: number, pos: [number, number, number], target: [number, number, number], fov = 32, aperture = APERTURE, wide = 0) {
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
     const s = this.stage;
@@ -625,8 +613,8 @@ export class Game {
     s.camera.lookAt(...target);
     s.camera.updateProjectionMatrix();
     const t = new THREE.Vector3(...target);
-    s.aimLight(t.x, 0.4, t.z);
-    s.render(s.camera.position.distanceTo(t), aperture, t);
+    s.aimLight(t, wide);
+    s.render(s.camera.position.distanceTo(t), aperture, t, this.time, wide);
     return this.renderer.info.render.triangles;
   }
 

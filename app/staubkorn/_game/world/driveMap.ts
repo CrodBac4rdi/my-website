@@ -58,6 +58,7 @@ export class DriveMap {
     for (let j = 0; j < nz; j++)
       for (let i = 0; i < nx; i++) {
         const k = j * nx + i;
+        if (field.cliff[k]) edge[k] = 1;
         if (i + 1 < nx && Math.abs(h[k + 1] - h[k]) > step) edge[k] = edge[k + 1] = 1;
         if (j + 1 < nz && Math.abs(h[k + nx] - h[k]) > step) edge[k] = edge[k + nx] = 1;
       }
@@ -95,15 +96,18 @@ export class DriveMap {
     return depth > 0 ? { nx, nz, depth } : null;
   }
 
-  /** Alle Zellen, zu denen der Roboter vom Start aus fahren kann. */
-  private roam(sx: number, sz: number, radius: number): Uint8Array {
+  /** Alle Zellen, zu denen der Roboter von diesen Stellen aus fahren kann. */
+  roam(from: readonly { x: number; z: number }[], radius: number): Uint8Array {
     const { nx, nz } = this.field;
     const seen = new Uint8Array(nx * nz);
     const queue = new Int32Array(nx * nz);
     let a = 0, b = 0;
-    const start = this.field.index(sx, sz);
-    seen[start] = 1;
-    queue[b++] = start;
+    for (const s of from) {
+      const k = this.field.index(s.x, s.z);
+      if (seen[k]) continue;
+      seen[k] = 1;
+      queue[b++] = k;
+    }
     while (a < b) {
       const k = queue[a++];
       const i = k % nx, j = (k / nx) | 0;
@@ -122,9 +126,9 @@ export class DriveMap {
    * geben, die der Arm von einer befahrbaren Stelle aus schafft und die nicht
    * zu hoch über der Zelle liegt. Nur diese Fläche zählt für „sauber".
    */
-  reachable(sx: number, sz: number, o: { radius: number; rim: number; suction: number; reachUp: number; reach: (top: number) => number }): Uint8Array {
+  reachable(from: readonly { x: number; z: number }[], o: { radius: number; rim: number; suction: number; reachUp: number; reach: (top: number) => number }): Uint8Array {
     const { nx, nz, h, cell } = this.field;
-    const dist = distance(this.roam(sx, sz, o.radius), nx, nz);
+    const dist = distance(this.roam(from, o.radius), nx, nz);
     const out = new Uint8Array(nx * nz);
     const disc = (r: number) => {
       const n = Math.ceil(r / cell), list: [number, number][] = [];

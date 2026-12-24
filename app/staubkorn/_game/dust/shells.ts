@@ -1,29 +1,112 @@
 import * as THREE from 'three';
 import type { Quality } from '../config/quality';
-import { clamp, lerp, smoothstep } from '../core/math';
-import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_PEEK, GLSL_UTIL } from '../render/glsl';
+import { smoothstep } from '../core/math';
+import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_PEEK, GLSL_ROOM, GLSL_SPACE, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
-import type { Collider, Heightfield } from '../world/heightfield';
+import type { Collider } from '../world/heightfield';
+import type { Levels } from '../world/levels';
+import { TILE, type DustField } from './dustField';
+
+interface Tile {
+  mesh: THREE.Mesh;
+  /** dieselben Punkte mit vielen, einigen und wenigen Schichten */
+  lods: THREE.InstancedBufferGeometry[];
+  at: THREE.Vector3;
+  index: number;
+}
 
 /**
  * Der dicke Staubfilz: viele dünne Schichten übereinander, jede zeigt nur die
  * Fasern, die bis in ihre Höhe reichen. Die Schichten folgen der Staubkarte,
- * darum entsteht die Saugspur als echte Vertiefung.
+ * darum entsteht die Saugspur als echte Vertiefung. In Kacheln zerlegt: Was
+ * nicht im Bild oder schon blank ist, wird gar nicht erst gezeichnet.
  */
-export function makeDustShells(shared: Shared, field: Heightfield, colliders: readonly Collider[], q: Quality, outer: number): THREE.Mesh {
-  const pos: number[] = [];
-  const info: number[] = [];
-  const idx: number[] = [];
+export class Felt {
+  readonly group = new THREE.Group();
+  private readonly tiles: Tile[] = [];
+  private readonly material: THREE.ShaderMaterial;
+  private readonly layers: THREE.InstancedBufferAttribute[];
+  /** 1 = volle Schichtzahl, kleiner auf schwachen Geräten */
+  thin = 1;
+
+  constructor(shared: Shared, private readonly dust: DustField, levels: Levels, colliders: readonly Collider[], q: Quality) {
+    const { pos, info, idx } = grid(dust, colliders, q.shellCell);
+    this.material = feltMaterial(shared);
+    this.layers = [q.shells, Math.max(5, Math.round(q.shells * 0.6)), Math.max(4, Math.round(q.shells * 0.36))].map(
+      // oberste Schicht zuerst: verdeckte Fragmente darunter fallen früh weg
+      (n) => new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: n }, (_, i) => 1 - (i + 0.5) / n)), 1),
+    );
+    const { rect } = dust.field, parts = new Map<number, number[]>();
+    for (let i = 0; i < idx.length; i += 3) {
+      let x = 0, z = 0;
+      for (let c = 0; c < 3; c++) {
+        x += pos[idx[i + c] * 2] / 3;
+        z += pos[idx[i + c] * 2 + 1] / 3;
+      }
+      const t = Math.floor((z - rect.z0) / TILE) * dust.tilesX + Math.floor((x - rect.x0) / TILE);
+      let list = parts.get(t);
+      if (!list) parts.set(t, (list = []));
+      list.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    for (const [index, list] of parts) {
+      const map = new Map<number, number>(), p: number[] = [], a: number[] = [];
+      const ix = list.map((v) => {
+        let n = map.get(v);
+        if (n === undefined) {
+          map.set(v, (n = map.size));
+          p.push(pos[v * 2], 0, pos[v * 2 + 1]);
+          a.push(info[v * 2], info[v * 2 + 1]);
+        }
+        return n;
+      });
+      const position = new THREE.Float32BufferAttribute(p, 3), aInfo = new THREE.Float32BufferAttribute(a, 2), order = new THREE.BufferAttribute(new Uint16Array(ix), 1);
+      const at = levels.toWorld(new THREE.Vector3(rect.x0 + ((index % dust.tilesX) + 0.5) * TILE, 0.6, rect.z0 + (Math.floor(index / dust.tilesX) + 0.5) * TILE));
+      const lods = this.layers.map((layer) => {
+        const g = new THREE.InstancedBufferGeometry();
+        g.setAttribute('position', position);
+        g.setAttribute('aInfo', aInfo);
+        g.setAttribute('aLayer', layer);
+        g.setIndex(order);
+        g.instanceCount = layer.count;
+        g.boundingSphere = new THREE.Sphere(at, TILE * 0.72 + 1);
+        return g;
+      });
+      const mesh = new THREE.Mesh(lods[0], this.material);
+      mesh.matrixAutoUpdate = false;
+      mesh.renderOrder = 2;
+      mesh.name = 'Staubfilz';
+      this.group.add(mesh);
+      this.tiles.push({ mesh, lods, at, index });
+    }
+  }
+
+  /** `all`: auch blanke Kacheln zeichnen (Vorher-Bild) */
+  update(eye: THREE.Vector3, all: boolean) {
+    for (const t of this.tiles) {
+      t.mesh.visible = all || this.dust.tileMass[t.index] > 0.5;
+      if (!t.mesh.visible) continue;
+      const d = t.at.distanceTo(eye) / this.thin;
+      t.mesh.geometry = t.lods[d < 12 ? 0 : d < 22 ? 1 : 2];
+    }
+  }
+
+  dispose() {
+    for (const t of this.tiles) for (const g of t.lods) g.dispose();
+    this.material.dispose();
+  }
+}
+
+/** Punktnetz über Boden und Bauteil-Oberseiten. `info`: Höhe der Unterlage (Boden negativ), Randabfall */
+function grid(dust: DustField, colliders: readonly Collider[], c: number) {
+  const { field } = dust, { rect } = field;
+  const pos: number[] = [], info: number[] = [], idx: number[] = [];
   const vert = (x: number, z: number, base: number, edge: number) => {
-    pos.push(x, 0, z);
+    pos.push(x, z);
     info.push(base, edge);
-    return pos.length / 3 - 1;
+    return pos.length / 2 - 1;
   };
-  // Boden
-  const { rect } = field;
-  const c = q.shellCell;
   const nx = Math.round((rect.x1 - rect.x0) / c), nz = Math.round((rect.z1 - rect.z0) / c);
-  const base = pos.length / 3;
+  const X = (i: number) => rect.x0 + (i / nx) * (rect.x1 - rect.x0), Z = (j: number) => rect.z0 + (j / nz) * (rect.z1 - rect.z0);
   // Kleinteile heben die Decke auch neben sich an, sonst stechen ihre Ecken durch
   const lifted = (x: number, z: number) => {
     let h = Math.min(field.h[field.index(x, z)], 0.16);
@@ -34,46 +117,23 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
       }
     return h;
   };
-  // Zur Platinenkante hin wird der Staub dünner. Der hohe Wall im Umland braucht dafür einen langen Hang
-  const rim = (x: number, z: number) => {
-    const gap = Math.min(rect.x1 - x, rect.z1 - z), short = smoothstep(0, 0.12, gap);
-    return lerp(short, smoothstep(0, 1.5, gap), smoothstep(0, 0.9, Math.max(rect.x0 - x, rect.z0 - z)));
+  // Boden: nur dort, wo Staub liegen kann und nichts Hohes steht
+  const open = (i: number, j: number) => {
+    const k = field.index(X(i), Z(j));
+    return field.dusty[k] > 0 && field.h[k] <= 0.22;
   };
-  for (let j = 0; j <= nz; j++)
-    for (let i = 0; i <= nx; i++) {
-      const x = rect.x0 + (i / nx) * (rect.x1 - rect.x0), z = rect.z0 + (j / nz) * (rect.z1 - rect.z0);
-      vert(x, z, -1 - lifted(x, z), rim(x, z));
-    }
-  const tall = (x: number, z: number) => field.at(clamp(x, rect.x0, rect.x1), clamp(z, rect.z0, rect.z1)) > 0.22;
+  const row = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
+  const corner = (i: number, j: number) => {
+    const k = j * (nx + 1) + i;
+    if (row[k] < 0) row[k] = vert(X(i), Z(j), -1 - lifted(X(i), Z(j)), 1);
+    return row[k];
+  };
   for (let j = 0; j < nz; j++)
     for (let i = 0; i < nx; i++) {
-      const x = rect.x0 + (i / nx) * (rect.x1 - rect.x0), z = rect.z0 + (j / nz) * (rect.z1 - rect.z0);
-      if (tall(x, z) && tall(x + c, z) && tall(x, z + c) && tall(x + c, z + c)) continue;
-      const a = base + j * (nx + 1) + i;
-      idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
+      if (!open(i, j) && !open(i + 1, j) && !open(i, j + 1) && !open(i + 1, j + 1)) continue;
+      const a = corner(i, j), b = corner(i + 1, j), d = corner(i, j + 1), e = corner(i + 1, j + 1);
+      idx.push(a, d, b, b, d, e);
     }
-  // Umland außerhalb der Karte: am Spielfeldrand fein, dahinter unscharf und grob
-  if (outer > 0) {
-    const patch = (x0: number, z0: number, x1: number, z1: number, step: number) => {
-      const n = Math.max(1, Math.round((x1 - x0) / step)), m = Math.max(1, Math.round((z1 - z0) / step));
-      const b = pos.length / 3;
-      for (let j = 0; j <= m; j++)
-        for (let i = 0; i <= n; i++) {
-          const x = x0 + (i / n) * (x1 - x0), z = z0 + (j / m) * (z1 - z0);
-          vert(x, z, -1, rim(x, z));
-        }
-      for (let j = 0; j < m; j++)
-        for (let i = 0; i < n; i++) {
-          const a = b + j * (n + 1) + i;
-          idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2);
-        }
-    };
-    const near = 3, fine = c * 1.4;
-    patch(rect.x0 - outer, rect.z0 - outer, rect.x1, rect.z0 - near, 0.5);
-    patch(rect.x0 - outer, rect.z0 - near, rect.x0 - near, rect.z1, 0.5);
-    patch(rect.x0 - near, rect.z0 - near, rect.x1, rect.z0, fine);
-    patch(rect.x0 - near, rect.z0, rect.x0, rect.z1, fine);
-  }
   // Oberseiten der Bauteile
   for (const k of colliders) {
     if (!k.cap) continue;
@@ -97,7 +157,7 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
         }
     } else {
       const n = Math.max(2, Math.ceil(k.w / (c * 1.1))), m = Math.max(2, Math.ceil(k.d / (c * 1.1)));
-      const b = pos.length / 3;
+      const b = pos.length / 2;
       for (let j = 0; j <= m; j++)
         for (let i = 0; i <= n; i++) {
           const lx = (i / n - 0.5) * k.w, lz = (j / m - 0.5) * k.d;
@@ -115,20 +175,17 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
         }
     }
   }
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('aInfo', new THREE.Float32BufferAttribute(info, 2));
-  g.setIndex(idx);
-  // oberste Schicht zuerst: verdeckte Fragmente darunter fallen früh weg
-  g.setAttribute('aLayer', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: q.shells }, (_, i) => 1 - (i + 0.5) / q.shells)), 1));
-  g.instanceCount = q.shells;
+  return { pos, info, idx };
+}
 
-  const mat = new THREE.ShaderMaterial({
+function feltMaterial(shared: Shared) {
+  return new THREE.ShaderMaterial({
     uniforms: shared as unknown as Record<string, THREE.IUniform>,
+    side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       attribute vec2 aInfo; attribute float aLayer;
-      varying vec3 vZ; varying vec3 vW; varying float vL; varying float vBase; varying float vEdge; varying float vD; varying vec2 vSl;
-      ${GLSL_UTIL}${GLSL_DUST}
+      varying vec3 vZ; varying vec3 vW; varying float vL; varying float vBase; varying float vEdge; varying float vD; varying vec2 vSl; varying vec4 vRoom; varying float vWind;
+      ${GLSL_UTIL}${GLSL_SPACE}${GLSL_DUST}${GLSL_ROOM}
       float topAt(vec2 p, float base){ vec3 s = dustState(p); return (base < 0.0 ? min(s.z, 0.16) : 0.0) + dustDepth(s, p); }
       void main(){
         vec2 p = position.xz;
@@ -142,13 +199,14 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
         float pull = uNoz.w * smoothstep(uNozR * 2.4, uNozR * 0.5, dn);
         vec3 z = vec3(p.x, base + 0.002 + D * aLayer * (1.0 + pull * 0.5), p.y);
         z.xz += toN / dn * pull * aLayer * 0.06;
+        vWind = windAt(p);
         vZ = z; vL = aLayer; vBase = aInfo.x; vEdge = aInfo.y; vD = D;
-        vec4 w = modelMatrix * vec4(z, 1.0);
-        vW = w.xyz;
-        gl_Position = projectionMatrix * viewMatrix * w;
+        vW = (modelMatrix * vec4(toWorld(z), 1.0)).xyz;
+        vRoom = roomAt(vW + vec3(0.0, 0.6, 0.0));
+        gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vZ; varying vec3 vW; varying float vL; varying float vBase; varying float vEdge; varying float vD; varying vec2 vSl;
+      varying vec3 vZ; varying vec3 vW; varying float vL; varying float vBase; varying float vEdge; varying float vD; varying vec2 vSl; varying vec4 vRoom; varying float vWind;
       uniform float uTime;
       ${GLSL_UTIL}${GLSL_DUST}${GLSL_AO}${GLSL_LIGHT}${GLSL_PEEK}
       const float FS = 0.56;
@@ -164,6 +222,8 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
         float pull = uNoz.w * smoothstep(uNozR * 3.0, uNozR * 0.5, dn);
         float flut = 0.5 + 0.5 * sin(uTime * 53.0 + vZ.x * 37.0 + vZ.z * 29.0);
         vec2 lean = toN / dn * pull * (0.05 + 0.05 * flut) + vec2(0.012, -0.008);
+        // Böe: Der Filz legt sich um wie Gras
+        lean.x -= vWind * (0.075 + 0.02 * sin(uTime * 31.0 + vZ.z * 23.0 + vZ.x * 9.0));
         vec2 q = vZ.xz - lean * vL;
         vec4 f = texture2D(uFelt, q * FS);
         vec4 g = texture2D(uFelt, q.yx * FS * 1.63 + 0.37);
@@ -181,7 +241,7 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
         if (second) nxz = nxz.yx;
         // Fasern + Hügel der Staubdecke
         vec2 hill = clamp(vSl, vec2(-1.6), vec2(1.6));
-        vec3 n = normalize(vec3(nxz.x * 0.8 - hill.x * 0.9, 0.8, nxz.y * 0.8 - hill.y * 0.9));
+        vec3 n = normalize(vec3(nxz.x * 0.8 - hill.x * 0.9 + vWind * 0.55, 0.8, nxz.y * 0.8 - hill.y * 0.9));
         // Selbstschatten im Filz
         vec3 L = uKeyDir;
         float occ = texture2D(uFelt, (q + L.xz * 0.025) * FS).r; occ = (occ * occ * 0.72 + occ * 0.30) * tear;
@@ -202,15 +262,9 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
         // Filz ist lichtdurchlässig: in Ecken grau statt schwarz
         float ao = 0.22 + 0.78 * skyAt(vZ + vec3(0.0, 0.03, 0.0));
         vec3 col = alb * (uKeyCol * sh * self * (nl * mix(0.45, 1.0, deep) + back * 1.1)
-                 + envDiffuse(n) * ao * deep * 1.15
-                 + glowLight(vW, n, 0.5) * deep);
+                 + envDiffuse(n) * vRoom.a * ao * deep * 1.15
+                 + (glowLight(vW, n, 0.5) + vRoom.rgb * mix(0.55, 1.0, ao)) * deep);
         gl_FragColor = vec4(min(col, vec3(20.0)), 1.0);
       }`,
   });
-  mat.side = THREE.DoubleSide;
-  const mesh = new THREE.Mesh(g, mat);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 2;
-  mesh.name = 'Staubfilz';
-  return mesh;
 }

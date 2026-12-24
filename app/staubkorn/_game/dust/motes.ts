@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/math';
-import { GLSL_DUST, GLSL_LIGHT, GLSL_UTIL } from '../render/glsl';
+import { GLSL_DUST, GLSL_LIGHT, GLSL_ROOM, GLSL_SPACE, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
 
 /** Unschärfekreis in Pixeln (Radius); dieselbe Formel nutzt die Tiefenschärfe. */
@@ -43,6 +43,7 @@ export class Motes {
       uLens: lens,
       tDepth: depth,
       uCenter: { value: new THREE.Vector3() },
+      uBox: { value: new THREE.Vector3(15, 5.5, 14) },
       uRes: { value: new THREE.Vector2(1, 1) },
       uClip: { value: new THREE.Vector2(0.1, 100) },
       uGain: { value: 1 },
@@ -51,18 +52,19 @@ export class Motes {
       uniforms: this.uniforms,
       vertexShader: /* glsl */ `
         attribute vec4 aSeed;
-        uniform float uTime; uniform float uPx; uniform vec3 uCenter; uniform float uGain;
+        uniform float uTime; uniform float uPx; uniform vec3 uCenter; uniform vec3 uBox; uniform float uGain;
         varying vec4 vCol; varying float vDist; varying float vSoft;
-        ${GLSL_UTIL}${GLSL_DUST}${GLSL_LIGHT}${GLSL_COC}
-        const vec3 BOX = vec3(15.0, 5.5, 14.0);
+        ${GLSL_UTIL}${GLSL_SPACE}${GLSL_DUST}${GLSL_LIGHT}${GLSL_ROOM}${GLSL_COC}
         void main(){
           float t = uTime;
           vec3 drift = vec3(0.10, -0.035, -0.06) * t * (0.5 + aSeed.x);
           drift += vec3(sin(t * 0.31 + aSeed.z), 0.6 * sin(t * 0.43 + aSeed.z * 2.0), cos(t * 0.27 + aSeed.z * 3.0)) * 0.35;
-          vec3 o = position * BOX + drift;
-          vec3 z = uCenter + mod(o - uCenter, BOX) - BOX * vec3(0.5, 0.12, 0.62);
+          // Luftstrom der Lüfter reißt sie mit
+          drift.x -= uWind.w * (0.45 + 0.8 * aSeed.x);
+          vec3 o = position * uBox + drift;
+          vec3 z = uCenter + mod(o - uCenter, uBox) - uBox * vec3(0.5, 0.12, 0.62);
           // Sog zieht Schwebstaub mit
-          vec3 d = uNoz.xyz - z; float dl = length(d) + 1e-3;
+          vec3 d = toWorld(uNoz.xyz) - z; float dl = length(d) + 1e-3;
           z += d / dl * uNoz.w * smoothstep(1.7, 0.2, dl) * min(dl, 0.8) * (0.5 + 0.5 * sin(t * 6.0 + aSeed.z * 9.0));
           vec4 w = modelMatrix * vec4(z, 1.0);
           vec4 v = viewMatrix * w;
@@ -72,7 +74,8 @@ export class Motes {
           float phase = 0.10 + 0.55 * pow(mu, 2.0) + 2.4 * pow(mu, 10.0);
           float sh = keyShadow1(w.xyz);
           float tw = 0.65 + 0.35 * sin(t * (0.8 + 2.0 * aSeed.w) + aSeed.z * 4.0);
-          vec3 c = uKeyCol * sh * phase * tw + glowLight(w.xyz, V, 0.9) * 0.6 + envDiffuse(vec3(0.0, 1.0, 0.0)) * 0.10;
+          vec4 room = roomAt(w.xyz);
+          vec3 c = uKeyCol * sh * phase * tw + glowLight(w.xyz, V, 0.9) * 0.6 + envDiffuse(vec3(0.0, 1.0, 0.0)) * 0.10 * room.a + room.rgb * 0.45 * tw;
           float px = vDist * uPx;
           float core = max(aSeed.y / px, 0.55);
           float coc = abs(cocPx(vDist));

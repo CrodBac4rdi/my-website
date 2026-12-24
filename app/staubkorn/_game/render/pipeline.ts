@@ -41,11 +41,13 @@ export class Pipeline {
   private readonly first = { value: 1 };
   private readonly invVP = { value: new THREE.Matrix4() };
   private readonly cam = { value: new THREE.Vector3() };
+  /** Staubige Luft: Abnahme mit der Höhe, Helligkeit außerhalb der Schattenkarte, Boden der Ebene */
+  readonly air = { value: new THREE.Vector3(0.12, 0.5, 0) };
   private readonly time: { value: number };
   private width = 1;
   private height = 1;
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, shared: Shared, private readonly q: Quality, readonly grade: Grade) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, shared: Shared, private readonly q: Quality, readonly grade: Grade, air: THREE.Box3) {
     const hdr = (o: THREE.RenderTargetOptions = {}) =>
       new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
     const dt = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
@@ -230,34 +232,33 @@ export class Pipeline {
       ),
       shaft: new FullscreenPass(
         /* glsl */ `
-        uniform mat4 uInvVP; uniform vec3 uCam; uniform float uTime; uniform float uShaft; varying vec2 vUv;
+        uniform mat4 uInvVP; uniform vec3 uCam; uniform float uTime; uniform float uShaft; uniform vec3 uAirMin, uAirMax, uAir; varying vec2 vUv;
         ${GLSL_UTIL}${GLSL_LIGHT}${DEPTH}
         void main(){
           vec4 b = uInvVP * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
           vec3 ro = uCam, far = b.xyz / b.w;
           vec3 rd = normalize(far - ro);
           vec3 fw = normalize((uInvVP * vec4(0.0, 0.0, 1.0, 1.0)).xyz / (uInvVP * vec4(0.0, 0.0, 1.0, 1.0)).w - ro);
-          float tmax = min(linZ(vUv) / max(dot(rd, fw), 0.2), 26.0);
-          // nur die staubige Luftschicht über der Platine
-          float top = 6.5;
-          float t0 = rd.y < 0.0 ? max(0.0, (top - ro.y) / rd.y) : 0.0;
-          float len = tmax - t0;
+          // nur die staubige Luft im Gehäuse
+          vec3 a = (uAirMin - ro) / rd, z = (uAirMax - ro) / rd, lo = min(a, z), hi = max(a, z);
+          float t0 = max(0.0, max(lo.x, max(lo.y, lo.z)));
+          float len = min(linZ(vUv) / max(dot(rd, fw), 0.2), min(hi.x, min(hi.y, hi.z))) - t0;
           float s = 0.0;
           if (len > 0.0) {
             float st = len / float(STEPS), j = skIgn(gl_FragCoord.xy);
             for (int i = 0; i < STEPS; i++) {
               vec3 p = ro + rd * (t0 + (float(i) + j) * st);
               vec3 c = (uKeyMat * vec4(p, 1.0)).xyz;
-              if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0) { s += st * 0.35 * exp(-max(p.y, 0.0) * 0.35); continue; }
+              if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0) { s += st * 0.3 * uAir.y; continue; }
               float d = 0.75 + 0.25 * sin(p.x * 1.3 + uTime * 0.21) * sin(p.z * 1.1 - uTime * 0.17 + p.y);
-              s += step(c.z - uKeyPar.y, textureLod(uKeyMap, c.xy, 0.0).r) * st * d * exp(-max(p.y, 0.0) * 0.35);
+              s += step(c.z - uKeyPar.y, textureLod(uKeyMap, c.xy, 0.0).r) * st * d * exp(-max(p.y - uAir.z, 0.0) * uAir.x);
             }
           }
           float mu = clamp(dot(rd, uKeyDir), 0.0, 1.0);
           float phase = 0.35 + 0.9 * mu * mu + 1.6 * pow(mu, 8.0);
           gl_FragColor = vec4(uKeyCol * s * phase * uShaft, 1.0);
         }`,
-        { ...(shared as unknown as Record<string, THREE.IUniform>), uInvVP: this.invVP, uCam: this.cam, uShaft: { value: grade.shafts }, tDepth: this.depth, uClip: this.clip },
+        { ...(shared as unknown as Record<string, THREE.IUniform>), uInvVP: this.invVP, uCam: this.cam, uShaft: { value: grade.shafts }, uAirMin: { value: air.min }, uAirMax: { value: air.max }, uAir: this.air, tDepth: this.depth, uClip: this.clip },
         { STEPS: Math.max(1, q.shaftSteps) },
       ),
       shaftBlur: new FullscreenPass(

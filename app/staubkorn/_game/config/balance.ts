@@ -39,6 +39,8 @@ export const BALANCE = {
     mgPerRadius: 42,
     pullRadius: 2.1,
     pull: 34,
+    /** Wie stark der Luftstrom Wollmäuse vor sich hertreibt */
+    wind: 16,
     /** So lange dauert es, bis eine mittlere Wollmaus eingesaugt ist */
     eatTime: 0.85,
   },

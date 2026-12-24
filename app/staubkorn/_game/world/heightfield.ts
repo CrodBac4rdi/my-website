@@ -40,7 +40,14 @@ export class Heightfield {
   readonly nz: number;
   readonly h: Float32Array;
   readonly region: Uint8Array;
+  /** 0..1: Anteil der üblichen Staubmenge */
   readonly dusty: Float32Array;
+  /** Zuschlag auf die Schicht (Verwehungen) */
+  readonly drift: Float32Array;
+  /** Bereich für den Fortschritt, 0 = keiner */
+  readonly zone: Uint8Array;
+  /** 1 = hier ist kein Boden: Lücke zwischen den Etagen oder Absturzkante */
+  readonly cliff: Uint8Array;
   /** höchster Punkt im ganzen Bereich */
   top = 0;
 
@@ -50,6 +57,17 @@ export class Heightfield {
     this.h = new Float32Array(this.nx * this.nz);
     this.region = new Uint8Array(this.nx * this.nz);
     this.dusty = new Float32Array(this.nx * this.nz).fill(1);
+    this.drift = new Float32Array(this.nx * this.nz);
+    this.zone = new Uint8Array(this.nx * this.nz);
+    this.cliff = new Uint8Array(this.nx * this.nz);
+  }
+
+  /** Jede Zelle eines Rechtecks besuchen */
+  each(r: Rect, fn: (k: number, x: number, z: number) => void) {
+    const { rect, cell, nx, nz } = this;
+    const i0 = clamp(Math.round((r.x0 - rect.x0) / cell), 0, nx), i1 = clamp(Math.round((r.x1 - rect.x0) / cell), 0, nx);
+    const j0 = clamp(Math.round((r.z0 - rect.z0) / cell), 0, nz), j1 = clamp(Math.round((r.z1 - rect.z0) / cell), 0, nz);
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) fn(j * nx + i, rect.x0 + (i + 0.5) * cell, rect.z0 + (j + 0.5) * cell);
   }
 
   stamp(c: Collider) {

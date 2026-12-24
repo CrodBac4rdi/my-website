@@ -7,18 +7,24 @@ export type LabelDraw = (g: CanvasRenderingContext2D, w: number, h: number) => v
 export class LabelAtlas {
   private readonly canvas = document.createElement('canvas');
   private readonly g: CanvasRenderingContext2D;
-  private x = 16;
-  private y = 0;
-  private row = 16;
+  /** Regale: jede Zeile nimmt nur Etiketten ähnlicher Höhe auf */
+  private readonly rows: { x: number; y: number; h: number }[] = [];
+  private y: number;
   private readonly cache = new Map<string, UvRect>();
   /** 1 = volle Auflösung (2048er Atlas) */
   readonly scale: number;
+  /** Kleiner für Aufdrucke, die man nur von Weitem sieht */
+  detail = 1;
+
+  private readonly height: number;
 
   constructor(readonly size: number) {
-    this.canvas.width = this.canvas.height = size;
+    this.canvas.width = size;
+    this.canvas.height = this.height = size * 1.5;
     this.g = this.canvas.getContext('2d')!;
     this.scale = size / 2048;
     // Ecke (0,0) bleibt leer: Vertices ohne Etikett zeigen dorthin.
+    this.y = 16;
   }
 
   /** Größe in Pixeln bei voller Auflösung. Gleicher `key` → gleiches Etikett. */
@@ -31,18 +37,20 @@ export class LabelAtlas {
   }
 
   private draw(w: number, h: number, draw: LabelDraw): UvRect {
-    const pw = Math.max(4, Math.round(w * this.scale));
-    const ph = Math.max(4, Math.round(h * this.scale));
+    const pw = Math.max(4, Math.round(w * this.scale * this.detail));
+    const ph = Math.max(4, Math.round(h * this.scale * this.detail));
     const pad = Math.max(3, Math.round(8 * this.scale));
-    if (this.x + pw + pad > this.size) {
-      this.x = pad;
-      this.y += this.row;
-      this.row = 0;
+    // niedrigstes Regal, in das es ohne viel Verschnitt passt, sonst ein neues, sonst irgendeins
+    const fits = this.rows.filter((r) => r.h >= ph && r.x + pw + pad <= this.size).sort((a, b) => a.h - b.h);
+    let row = fits.find((r) => r.h <= ph * 1.25 + 6);
+    if (!row && this.y + ph + pad <= this.height) {
+      this.rows.push((row = { x: pad, y: this.y, h: ph }));
+      this.y += ph + pad;
     }
-    if (this.y + ph + pad > this.size) throw new Error('Staubkorn: Etiketten-Atlas ist voll.');
-    const x = this.x, y = this.y + pad;
-    this.x += pw + pad;
-    this.row = Math.max(this.row, ph + pad);
+    row ??= fits[0];
+    if (!row) throw new Error('Staubkorn: Etiketten-Atlas ist voll.');
+    const { x, y } = row;
+    row.x += pw + pad;
     const g = this.g;
     g.save();
     g.beginPath();
@@ -53,7 +61,7 @@ export class LabelAtlas {
     draw(g, w, h);
     g.restore();
     const e = 0.5;
-    return [(x + e) / this.size, (y + e) / this.size, (x + pw - e) / this.size, (y + ph - e) / this.size];
+    return [(x + e) / this.size, (y + e) / this.height, (x + pw - e) / this.size, (y + ph - e) / this.height];
   }
 
   /** Mehrzeilige Laserbeschriftung für Chips. */
@@ -93,7 +101,7 @@ export class LabelAtlas {
 
   /** Fürs Debuggen: aktueller Füllstand */
   get usage() {
-    return (this.y + this.row) / this.size;
+    return this.y / this.height;
   }
 }
 

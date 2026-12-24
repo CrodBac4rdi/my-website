@@ -33,7 +33,11 @@ export async function oeffne(browser, url, { geraet, groesse = geraet ? undefine
   });
   await page.route(/vercel-scripts|supabase|tmdb/, (r) => r.abort());
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__staubkorn?.ready, null, { timeout: 60_000 });
+  // Bricht das Spiel beim Aufbau ab, soll das sofort auffallen
+  for (let i = 0; !(await page.evaluate(() => !!window.__staubkorn?.ready)); i++) {
+    if (fehler.length || i > 240) throw new Error(`Spiel startet nicht: ${fehler.join('\n') || 'keine Antwort'}`);
+    await page.waitForTimeout(250);
+  }
   await page.addScriptTag({ path: fileURLToPath(new URL('seite.js', import.meta.url)) });
   return { context, page, fehler };
 }

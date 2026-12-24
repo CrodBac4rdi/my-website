@@ -57,6 +57,9 @@ export function makeRng(seed: number): Rng {
   return next;
 }
 
+const COS16 = Float64Array.from({ length: 16 }, (_, i) => Math.cos((i / 16) * TAU));
+const SIN16 = Float64Array.from({ length: 16 }, (_, i) => Math.sin((i / 16) * TAU));
+
 /** Gradientenrauschen 2D, optional kachelbar über `period`. */
 export class Noise2 {
   private readonly perm = new Uint8Array(512);
@@ -73,8 +76,7 @@ export class Noise2 {
 
   private grad(ix: number, iy: number, x: number, y: number) {
     const h = this.perm[(this.perm[ix & 255] + iy) & 511] & 15;
-    const a = (h / 16) * TAU;
-    return Math.cos(a) * x + Math.sin(a) * y;
+    return COS16[h] * x + SIN16[h] * y;
   }
 
   /** ungefähr -1..1 */

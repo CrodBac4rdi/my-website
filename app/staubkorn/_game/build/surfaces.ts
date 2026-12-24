@@ -38,5 +38,8 @@ export const S = {
 
 export const wire = (color: number): Surface => ({ color, rough: 0.4, metal: 0, bump: 0.2, pattern: 'smooth' });
 
+/** RGB-Leuchte: Farbe und Helligkeit kommen aus der Leuchtengruppe des Raums, ausgeschaltet milchiger Kunststoff */
+export const rgb = (group: number, gain = 1): Surface => ({ color: 0xc9ccd0, rough: 0.42, metal: 0, bump: 0.1, pattern: 'smooth', glow: 64 + group, glowGain: gain, dust: 1 });
+
 /** Leuchtfläche: `slot` = Index in uPower */
 export const glow = (color: number, slot: number, gain = 1): Surface => ({ color, rough: 0.4, metal: 0, bump: 0.1, pattern: 'smooth', glow: slot, glowGain: gain, dust: 1 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/math';
-import { GLSL_LIGHT, GLSL_UTIL } from '../render/glsl';
+import { GLSL_LIGHT, GLSL_ROOM, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
 
 export interface SwirlShape {
@@ -42,8 +42,9 @@ export class Swirl {
       vertexShader: /* glsl */ `
         attribute vec4 aSeed; uniform vec4 uS, uK; uniform float uTime, uFlow, uFloor;
         varying vec2 vUv; varying vec3 vCol; varying float vA;
-        ${GLSL_UTIL}${GLSL_LIGHT}
+        ${GLSL_UTIL}${GLSL_LIGHT}${GLSL_ROOM}
         void main(){
+          vec4 room;
           float h = fract(aSeed.x + uTime * uK.z * (0.7 + 0.6 * aSeed.y));
           float y = mix(max(uS.z, uFloor), uS.w, h);
           float k = clamp((y - uS.z) / (uS.w - uS.z), 0.0, 1.0);
@@ -58,7 +59,8 @@ export class Swirl {
           float v = floor(aSeed.z * 3.999);
           vUv = (position.xy * 0.5 + 0.5) * 0.5 + vec2(mod(v, 2.0), floor(v / 2.0)) * 0.5;
           float sh = keyShadow1(w.xyz);
-          vCol = vec3(0.30, 0.27, 0.24) * (uKeyCol * (0.2 + 0.8 * sh) * 0.7 + envDiffuse(vec3(0.0, 1.0, 0.0)) * 1.2 + glowLight(w.xyz, vec3(0.0, -1.0, 0.0), 1.0) * 0.45);
+          room = roomAt(w.xyz);
+          vCol = vec3(0.30, 0.27, 0.24) * (uKeyCol * (0.2 + 0.8 * sh) * 0.7 + envDiffuse(vec3(0.0, 1.0, 0.0)) * 1.2 * room.a + glowLight(w.xyz, vec3(0.0, -1.0, 0.0), 1.0) * 0.45 + room.rgb);
           vec4 mv = viewMatrix * w;
           mv.xy += c;
           gl_Position = vA < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;

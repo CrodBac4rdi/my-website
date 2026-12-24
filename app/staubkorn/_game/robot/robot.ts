@@ -37,7 +37,10 @@ export function armReach(top: number) {
 
 /** Der Roboter: Fahrwerk, Arm mit Kinematik, Schlauch, Mimik. */
 export class Robot {
-  readonly group = new THREE.Group();
+  /** Hängt den Roboter auf seine Etage; gerechnet wird in Kartenkoordinaten */
+  readonly root = new THREE.Group();
+  readonly lift = new THREE.Vector3();
+  private readonly group = new THREE.Group();
   readonly pos = new THREE.Vector3();
   /** Trichteröffnung in Bereichskoordinaten */
   readonly nozzle = new THREE.Vector3();
@@ -51,7 +54,9 @@ export class Robot {
   /** Höhe, auf der die Düse aufsetzen kann, ohne anzustoßen */
   nozzleRest = 0;
   bump = 0;
-  /** Standpunkt des Zuschauers: im Leerlauf schaut der Roboter gern dorthin */
+  /** Was sonst noch im Weg steht (festsitzende Wollmäuse) */
+  blockers: readonly { x: number; z: number; r: number }[] = [];
+  /** Standpunkt des Zuschauers (Karte): im Leerlauf schaut der Roboter gern dorthin */
   readonly viewer = new THREE.Vector3(0, 5, 10);
 
   private readonly body = new THREE.Group();
@@ -98,6 +103,7 @@ export class Robot {
       parent.add(x);
       return x;
     };
+    this.root.add(this.group);
     this.group.add(this.body);
     mesh(g.body, this.body);
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
@@ -178,6 +184,8 @@ export class Robot {
     const f = map.field;
     const p = this.pos;
     this.clock = time;
+    this.root.position.set(0, 0, 0);
+    this.root.updateMatrixWorld(true);
     // ---- Fahren ----
     const mag = clamp01(Math.hypot(input.moveX, input.moveZ));
     let want = 0;
@@ -210,6 +218,13 @@ export class Robot {
     const fw = this.forward();
     p.x += fw.x * this.speed * dt;
     p.z += fw.z * this.speed * dt;
+    for (const b of this.blockers) {
+      const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), gap = b.r * 0.86 + R.radius * 0.9;
+      if (d >= gap || d < 1e-3) continue;
+      p.x += (dx / d) * (gap - d);
+      p.z += (dz / d) * (gap - d);
+      this.speed *= 1 - 0.5 * Math.max(0, -(fw.x * dx + fw.z * dz) / d);
+    }
     const hit = map.resolve(p, R.radius);
     if (hit) {
       const into = -(fw.x * hit.nx + fw.z * hit.nz);
@@ -280,6 +295,7 @@ export class Robot {
     // Staub setzt sich auf dem Roboter ab
     const dirt = dust.massAt(p.x, p.z) * Math.abs(this.speed) * 0.0032 - 0.0009;
     this.grime.value = clamp(this.grime.value + dirt * dt, 0.05, 0.22);
+    this.root.position.copy(this.lift);
   }
 
   private readonly s = new THREE.Vector3();

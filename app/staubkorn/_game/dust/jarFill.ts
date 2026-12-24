@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_UTIL } from '../render/glsl';
+import { GLSL_DUST, GLSL_LIGHT, GLSL_ROOM, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
 
 /**
@@ -52,7 +52,7 @@ export class JarFill {
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vP; varying vec3 vW; varying vec3 vR; varying float vTop; uniform float uSeed;
-        ${GLSL_UTIL}${GLSL_DUST}${GLSL_AO}${GLSL_LIGHT}
+        ${GLSL_UTIL}${GLSL_DUST}${GLSL_LIGHT}${GLSL_ROOM}
         void main(){
           vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
           float up = smoothstep(0.55, 0.9, abs(N.y));
@@ -71,7 +71,8 @@ export class JarFill {
           float sh = keyShadow(vW, 4.0, skIgn(gl_FragCoord.xy) * 6.2831853);
           // lockerer Staub streut Licht durch: auch die abgewandte Seite bleibt lesbar
           float nl = clamp((dot(n, uKeyDir) + 0.3) / 1.3, 0.0, 1.0) * sh + 0.16 * (1.0 - 0.4 * abs(dot(n, uKeyDir)));
-          vec3 c = alb * (uKeyCol * nl + envDiffuse(n) * 1.25 + glowLight(vW, n, 0.5)) * mix(1.0, 0.62, seam * (1.0 - up));
+          vec4 room = roomAt(vW + n * 0.4);
+          vec3 c = alb * (uKeyCol * nl + envDiffuse(n) * 1.25 * room.a + glowLight(vW, n, 0.5) + room.rgb) * mix(1.0, 0.62, seam * (1.0 - up));
           gl_FragColor = vec4(min(c, vec3(16.0)), 1.0);
         }`,
       side: THREE.DoubleSide,

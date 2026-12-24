@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { BALANCE } from '../config/balance';
 import type { Quality } from '../config/quality';
-import { clamp, clamp01, damp, makeRng, smoothstep } from '../core/math';
-import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_THIN, GLSL_UTIL } from '../render/glsl';
+import { clamp, clamp01, damp, makeRng, smoothstep, type Rng } from '../core/math';
+import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_ROOM, GLSL_SINK, GLSL_SPACE, GLSL_THIN, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
+import type { Levels } from '../world/levels';
+import type { Wind } from '../world/wind';
 import type { DustField } from './dustField';
 import { GLSL_FIBER_LIGHT } from './strands';
 
-const MAX = 20;
+/** Höchstzahl gleichzeitig; verschwundene Plätze werden neu vergeben */
+export const MAX_BUNNIES = 28;
+const MAX = MAX_BUNNIES;
 
 export interface Bunny {
   x: number;
@@ -25,14 +29,34 @@ export interface Bunny {
   alive: boolean;
   /** Sekunden seit dem Abflug beim Finale, 0 = liegt noch */
   off: number;
+  /** Klemmt fest (Barriere), bis ein Stoß sie löst */
+  stuck: boolean;
+  /** Ertrag in mg, falls abweichend von der Größe */
+  mg: number;
+  /** Nummer des Saugmunds, der sie gerade frisst (0 = Spieler) */
+  sink: number;
+  /** Mit dem Luftstrom hereingerollt: verschwindet nach dieser Zeit wieder, 0 = bleibt */
+  life: number;
+}
+
+/** Ein Saugmund: Spieler oder Helfer */
+export interface Mouth {
+  x: number;
+  y: number;
+  z: number;
+  suction: number;
+  /** größte Wollmaus, die hineinpasst */
+  maxR: number;
 }
 
 const GLSL_BUNNY = /* glsl */ `
 uniform vec4 uBPos[${MAX}];
 uniform vec4 uBQuat[${MAX}];
-uniform vec4 uBSt[${MAX}]; // Stauchung, Einsaugen, Seed, Zug
+uniform vec4 uBSt[${MAX}]; // Stauchung, Einsaugen, Seed, Zug + 2 * Saugmund
+${GLSL_SINK}
+float bunnyPull(int i){ return fract(uBSt[i].w * 0.5) * 2.0; }
 vec3 skRot(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
-// Punkt der Wollmaus (Einheit: Radius) in Bereichskoordinaten
+// Punkt der Wollmaus (Einheit: Radius) auf der Karte
 vec3 bunnyPoint(int i, vec3 p, out float eaten){
   vec3 w = skRot(uBQuat[i], p);
   float s = uBSt[i].x, r = uBPos[i].w;
@@ -40,15 +64,16 @@ vec3 bunnyPoint(int i, vec3 p, out float eaten){
   // liegt weich auf: unten platt
   w.y = w.y < -0.55 ? -0.55 + (w.y + 0.55) * 0.3 : w.y;
   vec3 c = uBPos[i].xyz;
-  vec3 dir = uNoz.xyz - c; dir /= length(dir) + 1e-3;
+  vec3 sink = uSink[int(uBSt[i].w * 0.5)];
+  vec3 dir = sink - c; dir /= length(dir) + 1e-3;
   float al = dot(w, dir);
   vec3 pos = c + w * r;
-  float pull = uBSt[i].w;
+  float pull = bunnyPull(i);
   pos += dir * pull * r * 0.75 * smoothstep(0.0, 1.1, al) * smoothstep(0.0, 1.1, al);
   float k = uBSt[i].y;
   eaten = k <= 0.0 ? 0.0 : smoothstep(0.0, 1.0, k * 1.8 - (0.5 - 0.5 * clamp(al, -1.0, 1.0)) * 0.8);
   vec3 side = (w - dir * al) * r * 0.2;
-  return mix(pos, uNoz.xyz + side, eaten);
+  return mix(pos, sink + side, eaten);
 }
 `;
 
@@ -66,16 +91,10 @@ export class Bunnies {
   private readonly qd = new THREE.Quaternion();
   private readonly axis = new THREE.Vector3();
 
-  constructor(shared: Shared, private readonly dust: DustField, q: Quality, spots: readonly (readonly [number, number, number])[], seed: number) {
-    const rng = makeRng(seed), SEGS = q.strandSegments;
-    for (const [x, z, r] of spots.slice(0, MAX)) {
-      this.list.push({
-        x, z, r, y: dust.field.at(x, z) + r * 0.7, vx: 0, vy: 0, vz: 0,
-        q: new THREE.Quaternion(rng() - 0.5, rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(),
-        squash: rng.range(0.78, 0.92), eat: 0, pull: 0, alive: true, off: 0,
-      });
-    }
-    const count = this.list.length;
+  private readonly rng: Rng;
+
+  constructor(shared: Shared, private readonly dust: DustField, private readonly levels: Levels, q: Quality, seed: number) {
+    const rng = (this.rng = makeRng(seed)), SEGS = q.strandSegments, count = MAX;
     const uniforms = { ...(shared as unknown as Record<string, THREE.IUniform>), ...this.uni } as Record<string, THREE.IUniform>;
     const layers = q.name === 'low' ? 7 : q.name === 'mid' ? 9 : 13;
     const sphere = new THREE.SphereGeometry(1, q.name === 'low' ? 20 : 30, q.name === 'low' ? 14 : 20);
@@ -92,10 +111,11 @@ export class Bunnies {
       uniforms,
       vertexShader: /* glsl */ `
         attribute vec2 aInst;
-        varying vec3 vO; varying vec3 vW; varying vec3 vN; varying float vL; varying float vE; varying vec3 vZ;
-        ${GLSL_UTIL}${GLSL_DUST}${GLSL_BUNNY}${lumps}
+        varying vec3 vO; varying vec3 vW; varying vec3 vN; varying float vL; varying float vE; varying vec3 vZ; varying vec4 vRoom;
+        ${GLSL_UTIL}${GLSL_SPACE}${GLSL_DUST}${GLSL_ROOM}${GLSL_BUNNY}${lumps}
         void main(){
           int i = int(aInst.x + 0.5);
+          if (uBSt[i].y >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           vec3 n = normalize(position);
           float s = uBSt[i].z;
           float R = (0.60 + 0.52 * aInst.y) * (1.0 + lump(n, s));
@@ -103,12 +123,13 @@ export class Bunnies {
           vec3 z = bunnyPoint(i, n * R, e);
           vO = n * R; vL = aInst.y; vE = e; vZ = z;
           vN = skRot(uBQuat[i], n);
-          vec4 w = modelMatrix * vec4(z, 1.0);
+          vec4 w = modelMatrix * vec4(toWorld(z), 1.0);
           vW = w.xyz;
-          gl_Position = uBSt[i].y >= 1.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * w;
+          vRoom = roomAt(vW + vN * 0.7);
+          gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
-        varying vec3 vO; varying vec3 vW; varying vec3 vN; varying float vL; varying float vE; varying vec3 vZ;
+        varying vec3 vO; varying vec3 vW; varying vec3 vN; varying float vL; varying float vE; varying vec3 vZ; varying vec4 vRoom;
         ${GLSL_UTIL}${GLSL_DUST}${GLSL_AO}${GLSL_LIGHT}
         void main(){
           vec3 an = abs(vO);
@@ -132,7 +153,7 @@ export class Bunnies {
           float nl = clamp((dot(n, uKeyDir) + 0.45) / 1.45, 0.0, 1.0);
           float rim = pow(clamp(dot(-V, uKeyDir), 0.0, 1.0), 2.5) * pow(1.0 - abs(dot(normalize(vN), V)), 1.5) * vL;
           float deep = mix(0.16, 1.0, vL);
-          vec3 col = alb * (uKeyCol * sh * (nl * deep + rim * 2.6) + envDiffuse(n) * skyAt(vZ) * mix(0.3, 1.1, vL) * mix(0.45, 1.0, clamp(vN.y * 0.5 + 0.7, 0.0, 1.0)) + glowLight(vW, n, 0.6));
+          vec3 col = alb * (uKeyCol * sh * (nl * deep + rim * 2.6) + envDiffuse(n) * vRoom.a * skyAt(vZ) * mix(0.3, 1.1, vL) * mix(0.45, 1.0, clamp(vN.y * 0.5 + 0.7, 0.0, 1.0)) + glowLight(vW, n, 0.6) + vRoom.rgb * mix(0.35, 1.0, vL));
           gl_FragColor = vec4(min(col, vec3(20.0)), 1.0);
         }`.replace('uBotPad()', '0.35'),
       side: THREE.DoubleSide,
@@ -172,7 +193,7 @@ export class Bunnies {
         attribute vec4 aA; attribute vec4 aB; attribute vec4 aC;
         uniform float uTime; uniform float uPx;
         varying vec3 vCol; varying float vCov;
-        ${GLSL_UTIL}${GLSL_DUST}${GLSL_AO}${GLSL_LIGHT}${GLSL_FIBER_LIGHT}${GLSL_BUNNY}
+        ${GLSL_UTIL}${GLSL_SPACE}${GLSL_DUST}${GLSL_AO}${GLSL_LIGHT}${GLSL_ROOM}${GLSL_FIBER_LIGHT}${GLSL_BUNNY}
         vec3 local(float t){
           float an = aA.w * t;
           vec3 n = normalize(aA.xyz * cos(an) + aB.xyz * sin(an) + cross(aA.xyz, aB.xyz) * 0.34 * sin(t * 5.0 + aC.z));
@@ -180,16 +201,17 @@ export class Bunnies {
         }
         void main(){
           int i = int(aB.w + 0.5);
+          if (uBSt[i].y >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           float t = position.x, e, e2;
           vec3 z = bunnyPoint(i, local(t), e);
           vec3 z2 = bunnyPoint(i, local(t + (t < 0.9 ? 0.07 : -0.07)), e2);
           // im Sog flattern die losen Enden
-          float fl = uBSt[i].w * t * uBPos[i].w * 0.22;
+          float fl = (bunnyPull(i) + 0.4 * windAt(uBPos[i].xz)) * t * uBPos[i].w * 0.22;
           z += vec3(sin(uTime * 47.0 + aC.z * 5.0), sin(uTime * 39.0 + aC.z * 3.0), cos(uTime * 43.0 + aC.z * 7.0)) * fl * (1.0 - e);
           vec3 T = normalize(z2 - z + 1e-5) * (t < 0.9 ? 1.0 : -1.0);
-          vec4 w = modelMatrix * vec4(z, 1.0);
+          vec4 w = modelMatrix * vec4(toWorld(z), 1.0);
           vec3 V = normalize(cameraPosition - w.xyz);
-          vec3 S = normalize(cross(mat3(modelMatrix) * T, V) + 1e-5);
+          vec3 S = normalize(cross(T, V) + 1e-5);
           float px = distance(cameraPosition, w.xyz) * uPx;
           float w0 = 0.0016 * (0.6 + 0.4 * sin(3.14159 * clamp(t, 0.08, 0.92)));
           float hw = max(w0, px * 0.62);
@@ -202,7 +224,7 @@ export class Bunnies {
                    : h < 4.5 ? vec3(0.32, 0.045, 0.04) : vec3(0.70, 0.68, 0.64);
           float sh = keyShadow1(w.xyz + uKeyDir * uBPos[i].w * 0.9);
           vCol = alb * fiberLight(w.xyz, T, V, sh, skyAt(z));
-          gl_Position = uBSt[i].y >= 1.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * w;
+          gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vCol; varying float vCov;
@@ -225,23 +247,45 @@ export class Bunnies {
     this.sync();
   }
 
+  private readonly v = new THREE.Vector3();
+
   private sync() {
     this.list.forEach((b, i) => {
       this.uni.uBPos.value[i].set(b.x, b.y, b.z, b.r);
       this.uni.uBQuat.value[i].set(b.q.x, b.q.y, b.q.z, b.q.w);
-      this.uni.uBSt.value[i].set(b.squash, b.alive ? b.eat : 1, i * 1.7 + 0.4, b.pull);
+      this.uni.uBSt.value[i].set(b.squash, b.alive ? b.eat : 1, i * 1.7 + 0.4, Math.min(0.98, b.pull) + 2 * b.sink);
       const s = b.alive ? b.r * (1 - b.eat * 0.9) : 0.0001;
-      this.m.makeScale(s, s * b.squash, s).setPosition(b.x, b.y, b.z);
+      const p = this.levels.toWorld(this.v.set(b.x, b.y, b.z));
+      this.m.makeScale(s, s * b.squash, s).setPosition(p);
       this.proxies.setMatrixAt(i, this.m);
     });
+    this.proxies.count = this.list.length;
     this.proxies.instanceMatrix.needsUpdate = true;
   }
 
+  /** Neue Wollmaus. Gibt null zurück, wenn alle Plätze belegt sind. */
+  add(x: number, z: number, r: number, o: Partial<Pick<Bunny, 'vx' | 'vy' | 'vz' | 'stuck' | 'mg' | 'life' | 'y'>> = {}): Bunny | null {
+    const { rng } = this;
+    const b: Bunny = {
+      x, z, r, y: this.dust.field.at(x, z) + r * 0.7, vx: 0, vy: 0, vz: 0,
+      q: new THREE.Quaternion(rng() - 0.5, rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(),
+      squash: rng.range(0.78, 0.92), eat: 0, pull: 0, alive: true, off: 0, stuck: false, mg: 0, sink: 0, life: 0, ...o,
+    };
+    const free = this.list.findIndex((o) => !o.alive);
+    if (free >= 0) this.list[free] = b;
+    else if (this.list.length < MAX) this.list.push(b);
+    else return null;
+    return b;
+  }
+
   /**
-   * Leichte Physik: Sog zieht, Reibung bremst, Bauteile halten auf.
+   * Leichte Physik: Sog zieht, Luftstrom schiebt, Reibung bremst, Bauteile halten auf.
    * `eaten` meldet den Ertrag, `grab` das Festsaugen (für Kamera, Ton, Roboter).
    */
-  update(dt: number, nozzle: THREE.Vector3, suction: number, bot: { x: number; y: number; z: number; r: number }, on: { eaten: (b: Bunny, mg: number) => void; grab: (b: Bunny) => void }) {
+  update(
+    dt: number, mouths: readonly Mouth[], bot: { x: number; y: number; z: number; r: number }, wind: Wind,
+    on: { eaten: (b: Bunny, mg: number, sink: number) => void; grab: (b: Bunny, sink: number) => void },
+  ) {
     const f = this.dust.field;
     const B = BALANCE.bunny;
     for (const b of this.list) {
@@ -250,19 +294,33 @@ export class Bunnies {
         this.fly(b, dt);
         continue;
       }
-      const dx = nozzle.x - b.x, dy = nozzle.y - b.y, dz = nozzle.z - b.z;
+      // Wer am nächsten saugt, bekommt sie
+      if (b.eat === 0) {
+        let best = Infinity;
+        mouths.forEach((m, i) => {
+          if (m.suction < 0.05 || b.r > m.maxR) return;
+          const d = Math.hypot(m.x - b.x, m.y - b.y, m.z - b.z);
+          if (d < best) {
+            best = d;
+            b.sink = i;
+          }
+        });
+      }
+      const mouth = mouths[b.sink] ?? mouths[0], suction = b.r <= mouth.maxR ? mouth.suction : 0;
+      const dx = mouth.x - b.x, dy = mouth.y - b.y, dz = mouth.z - b.z;
       const d = Math.hypot(dx, dy, dz) + 1e-4;
       if (b.eat > 0) {
         // sitzt an der Düse und wird Stück für Stück eingesaugt
         const rate = suction > 0.3 ? suction / (B.eatTime * (0.55 + b.r * 1.3)) : -0.6;
         const before = b.eat;
         b.eat = Math.max(0, b.eat + rate * dt);
+        b.stuck = false;
         const k = 1 - Math.exp(-14 * dt);
         const hold = b.r * (0.75 - 0.5 * b.eat);
-        b.x += (nozzle.x - (dx / d) * hold - b.x) * k;
-        b.z += (nozzle.z - (dz / d) * hold - b.z) * k;
+        b.x += (mouth.x - (dx / d) * hold - b.x) * k;
+        b.z += (mouth.z - (dz / d) * hold - b.z) * k;
         const floor = f.at(b.x, b.z) + b.r * 0.62 * b.squash;
-        b.y += (Math.max(floor, nozzle.y - (dy / d) * hold) - b.y) * k;
+        b.y += (Math.max(floor, mouth.y - (dy / d) * hold) - b.y) * k;
         b.vx = b.vy = b.vz = 0;
         b.pull = damp(b.pull, 1, 12, dt);
         b.squash = damp(b.squash, 0.86 + 0.1 * Math.sin(before * 60), 18, dt);
@@ -270,19 +328,31 @@ export class Bunnies {
         b.q.premultiply(this.qd.setFromAxisAngle(this.axis, dt * (2 + 9 * b.eat)));
         if (b.eat >= 1) {
           b.alive = false;
-          on.eaten(b, B.mgPerRadius * b.r);
+          on.eaten(b, b.mg || B.mgPerRadius * b.r, b.sink);
         }
         continue;
       }
       let ax = 0, az = 0;
       const reach = B.pullRadius * (0.7 + b.r);
       const pull = suction * smoothstep(reach, reach * 0.25, d);
+      b.pull = damp(b.pull, pull, 10, dt);
+      if (b.stuck) {
+        // festgeklemmt: zittert nur im Sog
+        b.vx = b.vz = 0;
+        b.squash = damp(b.squash, 0.88 + 0.05 * pull * Math.sin(b.x * 9 + pull * 40), 8, dt);
+        continue;
+      }
       if (pull > 0) {
         const a = (B.pull * pull) / (0.45 + b.r * 1.5);
         ax += (dx / d) * a;
         az += (dz / d) * a;
       }
-      b.pull = damp(b.pull, pull, 10, dt);
+      // Böen rollen sie wie Steppenläufer vor sich her
+      const w = wind.at(b.x, b.z);
+      if (w > 0.12) {
+        ax -= (B.wind * w) / (0.5 + b.r);
+        az += Math.sin(b.x * 1.3 + b.r * 40) * w * 5;
+      }
       // vom Roboter weggeschoben
       const rx = b.x - bot.x, rz = b.z - bot.z, rd = Math.hypot(rx, rz) + 1e-4;
       const min = bot.r + b.r * 0.75;
@@ -314,8 +384,9 @@ export class Bunnies {
       else b.vx *= -0.25;
       if (stepZ < climb + Math.max(0, b.y - rest)) b.z = nz;
       else b.vz *= -0.25;
-      b.x = clamp(b.x, f.rect.x0 + b.r, f.rect.x1 - b.r);
-      b.z = clamp(b.z, f.rect.z0 + b.r, f.rect.z1 - b.r);
+      const area = this.levels.at(b.z).rect;
+      b.x = clamp(b.x, area.x0 + b.r, area.x1 - b.r);
+      b.z = clamp(b.z, area.z0 + b.r, area.z1 - b.r);
       b.y += b.vy * dt;
       const floor = f.at(b.x, b.z) + b.r * 0.62 * b.squash;
       if (b.y < floor) {
@@ -332,7 +403,13 @@ export class Bunnies {
       }
       if (suction > 0.35 && d < b.r * 0.8 + 0.2) {
         b.eat = 0.001;
-        on.grab(b);
+        on.grab(b, b.sink);
+      }
+      if (b.life > 0 && pull < 0.05) {
+        b.life -= dt;
+        // zerfällt am Ende zu nichts
+        if (b.life < 0.7) b.r *= Math.exp(-dt * 4);
+        if (b.life <= 0) b.alive = false;
       }
     }
     this.sync();
@@ -352,11 +429,10 @@ export class Bunnies {
   }
 
   /** Druckwelle beim Finale: wen sie erreicht, der fliegt im hohen Bogen davon. */
-  sweep(x: number, z: number, radius: number) {
+  sweep(x: number, z: number, reached: (x: number, z: number) => boolean) {
     for (const b of this.list) {
-      if (!b.alive || b.off > 0) continue;
+      if (!b.alive || b.off > 0 || !reached(b.x, b.z)) continue;
       const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz) + 1e-3;
-      if (d > radius) continue;
       b.off = 0.001;
       b.eat = 0;
       b.vx = (dx / d) * 11;
@@ -365,15 +441,16 @@ export class Bunnies {
     }
   }
 
-  /** Lüfterstoß: pustet Wollmäuse in der Nähe weg. */
-  blast(x: number, z: number, radius: number, power: number) {
+  /** Luftstoß: pustet Wollmäuse in der Nähe weg und löst festgeklemmte. */
+  blast(x: number, z: number, radius: number, power: number, dir?: { x: number; z: number }) {
     for (const b of this.list) {
       if (!b.alive) continue;
       const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz) + 1e-3;
       const k = clamp01(1 - d / radius);
       if (k <= 0) continue;
-      b.vx += (dx / d) * power * k;
-      b.vz += (dz / d) * power * k;
+      b.stuck = false;
+      b.vx += (dir ? dir.x : dx / d) * power * k;
+      b.vz += (dir ? dir.z : dz / d) * power * k;
       b.vy += power * k * 0.8;
     }
   }

@@ -1,55 +1,73 @@
 import * as THREE from 'three';
-import type { FanSpec } from '../build/parts/cooling';
+import type { CaseFan } from '../cases/caseTypes';
 import { damp, smoothstep } from '../core/math';
-import { GLSL_LIGHT, GLSL_UTIL } from '../render/glsl';
+import { GLSL_LIGHT, GLSL_ROOM, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
 
-/** Lüfter: Rotor hochdrehen und Bewegungsunschärfe als Glanzscheibe darüberlegen. */
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Lüfter: Rotor hochdrehen und Bewegungsunschärfe als Glanzscheibe darüberlegen. Achse beliebig. */
 export class FanFx {
   readonly disc: THREE.Mesh;
   speed = 0;
   running = false;
+  private angle = 0;
   private readonly blur = { value: 0 };
   private readonly turn = { value: 0 };
+  private readonly lay = new THREE.Quaternion();
+  private readonly spin = new THREE.Quaternion();
 
-  constructor(shared: Shared, readonly spec: FanSpec, private readonly rotor: THREE.Mesh) {
-    const g = new THREE.RingGeometry(spec.radius * 0.43, spec.radius * 0.985, 72, 1);
+  constructor(shared: Shared, readonly fan: CaseFan, private readonly rotor: THREE.Mesh) {
+    this.lay.setFromUnitVectors(UP, new THREE.Vector3(...fan.axis));
+    rotor.position.set(...fan.at);
+    rotor.quaternion.copy(this.lay);
+    const g = new THREE.RingGeometry(fan.radius * 0.36, fan.radius * 0.985, 72, 1);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...(shared as unknown as Record<string, THREE.IUniform>), uBlur: this.blur, uTurn: this.turn, uR: { value: spec.radius } },
-      vertexShader: /* glsl */ `varying vec3 vW; varying vec2 vP; void main(){ vP = position.xz; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      uniforms: { ...(shared as unknown as Record<string, THREE.IUniform>), uBlur: this.blur, uTurn: this.turn, uR: { value: fan.radius } },
+      vertexShader: /* glsl */ `
+        varying vec3 vW; varying vec2 vP; varying vec3 vL; varying vec3 vV; uniform vec3 uKeyDir;
+        void main(){
+          vP = position.xz;
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vW = w.xyz;
+          // Licht und Blick in der Ebene des Rotors
+          vL = transpose(mat3(modelMatrix)) * uKeyDir;
+          vV = transpose(mat3(modelMatrix)) * (cameraPosition - w.xyz);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
       fragmentShader: /* glsl */ `
-        varying vec3 vW; varying vec2 vP; uniform float uBlur; uniform float uTurn; uniform float uR;
-        ${GLSL_UTIL}${GLSL_LIGHT}
+        varying vec3 vW; varying vec2 vP; varying vec3 vL; varying vec3 vV; uniform float uBlur; uniform float uTurn; uniform float uR;
+        ${GLSL_UTIL}${GLSL_LIGHT}${GLSL_ROOM}
         void main(){
           float r = length(vP) / uR, a = atan(vP.y, vP.x);
           // verschmierte Blätter glänzen als Fächer quer zum Licht
-          float la = atan(uKeyDir.z, uKeyDir.x);
-          vec3 V = normalize(cameraPosition - vW);
-          float va = atan(V.z, V.x);
-          float fan = pow(abs(cos(a - la)), 10.0) * 0.8 + pow(abs(cos(a - va)), 14.0) * 0.35;
+          float fan = pow(abs(cos(a - atan(vL.z, vL.x))), 10.0) * 0.8 + pow(abs(cos(a - atan(vV.z, vV.x))), 14.0) * 0.35;
           float streak = 0.88 + 0.12 * sin(a * 11.0 + uTurn * 0.37 + r * 3.0);
-          float sh = keyShadow1(vW + vec3(0.0, 0.12, 0.0));
-          vec3 c = vec3(0.012) + vec3(0.05) * envDiffuse(vec3(0.0, 1.0, 0.0)) + uKeyCol * sh * 0.055 * fan * streak + glowLight(vW, vec3(0.0, 1.0, 0.0), 0.8) * 0.03;
-          float k = uBlur * 0.8 * smoothstep(1.0, 0.985, r);
+          float sh = keyShadow1(vW + uKeyDir * 0.4);
+          vec4 room = roomAt(vW);
+          vec3 c = vec3(0.012) + vec3(0.05) * envDiffuse(vec3(0.0, 1.0, 0.0)) * room.a + uKeyCol * sh * 0.055 * fan * streak + room.rgb * 0.10 * (0.4 + fan) * streak;
+          float k = uBlur * 0.72 * smoothstep(1.0, 0.985, r);
           gl_FragColor = vec4(c * k, k);
         }`,
-      transparent: true, depthWrite: false,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
     });
     this.disc = new THREE.Mesh(g, m);
-    this.disc.position.set(spec.x, spec.y + 0.1, spec.z);
+    this.disc.position.set(...fan.at);
+    this.disc.quaternion.copy(this.lay);
     this.disc.renderOrder = 4;
     this.disc.visible = false;
   }
 
   update(dt: number) {
-    this.speed = damp(this.speed, this.running ? 42 : 0, this.running ? 0.75 : 1.2, dt);
+    const top = this.fan.speed;
+    this.speed = damp(this.speed, this.running ? top : 0, this.running ? 0.75 : 1.2, dt);
     // Sichtbar gedreht wird höchstens so schnell, dass die Blätter nicht rückwärts zu laufen scheinen
-    const seen = Math.min(this.speed, 11 + (this.speed - 11) * 0.08);
-    this.rotor.rotation.y += seen * dt;
+    this.angle += Math.min(this.speed, 11 + (this.speed - 11) * 0.08) * dt;
+    this.rotor.quaternion.copy(this.lay).multiply(this.spin.setFromAxisAngle(UP, this.angle));
     this.turn.value += this.speed * dt;
-    this.blur.value = smoothstep(7, 24, this.speed);
+    this.blur.value = smoothstep(top * 0.17, top * 0.57, this.speed);
     this.disc.visible = this.blur.value > 0.01;
   }
 

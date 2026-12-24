@@ -32,6 +32,7 @@ export class Kit {
   readonly colliders: Collider[] = [];
   readonly spots: PowerSpot[] = [];
   private frame: { x: number; z: number; rot: number } = { x: 0, z: 0, rot: 0 };
+  private lift = 0;
   private readonly busy: { x: number; z: number; r: number }[] = [];
 
   constructor(readonly art: BoardArt, readonly labels: LabelAtlas, readonly q: Quality, readonly rng: Rng) {}
@@ -54,10 +55,27 @@ export class Kit {
     this.frame = keep;
   }
 
+  /**
+   * Auf einer Etage bauen: Die Karte bleibt aufgeklappt, nur das Modell wandert an seinen
+   * Platz in der Welt. `lift` = Höhe der Unterlage über dem Boden der Etage.
+   */
+  on(level: { y: number; z: number }, lift: number, fn: () => void) {
+    const keep = this.lift;
+    this.lift = lift;
+    this.mesh.at(0, level.y + lift, level.z, fn);
+    this.lift = keep;
+  }
+
+  private add(c: Collider) {
+    c.y0 += this.lift;
+    c.y1 += this.lift;
+    this.colliders.push(c);
+  }
+
   /** Kollisionsquader in lokalen Koordinaten */
   solid(w: number, d: number, h: number, o: Partial<Collider> = {}) {
     const [x, z] = this.toWorld(o.x ?? 0, o.z ?? 0);
-    this.colliders.push({
+    this.add({
       kind: 'box', w, d, y0: 0, y1: h, cap: h >= 0.18, round: 0.02, region: 0, dusty: 1, ...o, x, z, rot: this.frame.rot + (o.rot ?? 0),
     });
     this.block(o.x ?? 0, o.z ?? 0, w, d);
@@ -65,7 +83,7 @@ export class Kit {
 
   disc(r: number, h: number, o: Partial<Collider> = {}) {
     const [x, z] = this.toWorld(o.x ?? 0, o.z ?? 0);
-    this.colliders.push({ kind: 'cyl', w: r * 2, d: r * 2, y0: 0, y1: h, cap: h >= 0.18, round: 0, region: 0, dusty: 1, ...o, x, z, rot: 0 });
+    this.add({ kind: 'cyl', w: r * 2, d: r * 2, y0: 0, y1: h, cap: h >= 0.18, round: 0, region: 0, dusty: 1, ...o, x, z, rot: 0 });
     this.block(o.x ?? 0, o.z ?? 0, r * 1.8, r * 1.8);
   }
 
@@ -87,7 +105,7 @@ export class Kit {
 
   spot(o: Omit<PowerSpot, 'x' | 'z'> & { x?: number; z?: number }) {
     const [x, z] = this.toWorld(o.x ?? 0, o.z ?? 0);
-    this.spots.push({ ...o, x, z });
+    this.spots.push({ ...o, x, z, y: o.y + this.lift });
   }
 }
 

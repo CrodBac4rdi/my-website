@@ -47,6 +47,8 @@ export class MeshBuilder {
   private c = [255, 255, 255, 255];
   private p = [128, 0, 0, 255];
   private x = [0, 0, 0, 0];
+  /** Staubschleier-Gruppe der Kulisse (Index in uVeil) */
+  veil = 0;
 
   get vertexCount() {
     return this.n;
@@ -101,7 +103,7 @@ export class MeshBuilder {
     this.uvs.push(u, w);
     this.col.push(this.c[0], this.c[1], this.c[2], this.c[3]);
     this.pbr.push(this.p[0], this.p[1], this.p[2], this.p[3]);
-    this.misc.push(this.x[0], this.x[1], this.x[2], this.x[3]);
+    this.misc.push(this.x[0], this.x[1] + this.veil * 2, this.x[2], this.x[3]);
     return this.n++;
   }
 

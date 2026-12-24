@@ -127,7 +127,7 @@ function Meter({ game }: { game: Game }) {
     }, 500);
     return () => clearInterval(id);
   }, [game]);
-  return <p className="absolute bottom-0 left-0 whitespace-nowrap bg-[#10111d] pb-[max(2px,env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] pr-2 pt-0.5 text-xs tabular-nums">{text}</p>;
+  return <p className="absolute bottom-0 left-0 whitespace-nowrap bg-[#10111d] pb-[max(2px,env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] pr-2 pt-0.5 text-xs tabular-nums portrait:bottom-[calc(max(18px,env(safe-area-inset-bottom))+26px)] portrait:pb-0.5">{text}</p>;
 }
 
 const button =

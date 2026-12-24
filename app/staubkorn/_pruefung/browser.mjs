@@ -28,8 +28,8 @@ export async function oeffne(browser, url, { geraet, groesse = geraet ? undefine
   const fehler = [];
   page.on('pageerror', (e) => fehler.push(e.message));
   page.on('console', (m) => {
-    // Netzfehler und die Analyse-Skripte, die es nur auf Vercel gibt, gehören nicht zum Spiel
-    if (m.type() === 'error' && !/Failed to load resource|vercel/i.test(m.text())) fehler.push(m.text().slice(0, 400));
+    // Netzfehler, fehlende Schlüssel der Website und Analyse-Skripte, die es nur auf Vercel gibt, gehören nicht zum Spiel
+    if (m.type() === 'error' && !/Failed to load resource|vercel|TMDB_API_KEY/i.test(m.text())) fehler.push(m.text().slice(0, 400));
   });
   await page.route(/vercel-scripts|supabase|tmdb/, (r) => r.abort());
   await page.goto(url, { waitUntil: 'domcontentloaded' });

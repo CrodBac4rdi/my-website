@@ -3,6 +3,7 @@
  *   node app/staubkorn/_pruefung/eingabe.mjs pc
  *   node app/staubkorn/_pruefung/eingabe.mjs touch --url http://localhost:3100
  *   node app/staubkorn/_pruefung/eingabe.mjs finale          # Zusatz --ruhig: reduzierte Bewegung
+ *   node app/staubkorn/_pruefung/eingabe.mjs seite           # steht das Spiel ohne die Website da?
  * Alle dürfen gleichzeitig laufen. Rückgabewert 1, sobald etwas fehlschlägt.
  */
 import { angaben, oeffne, starte } from './browser.mjs';
@@ -165,9 +166,41 @@ const finale = async () => {
   pruefe('Neu verstauben beginnt von vorn', s.sauber < 0.01 && s.tank === 0);
 };
 
+/** Von der Website darf auf der Spielseite nichts zu sehen, anzutippen oder zu scrollen sein. */
+const allein = (p) =>
+  p.evaluate(() => {
+    const haupt = document.querySelector('main');
+    return {
+      fremd: [...document.body.children].filter((e) => e !== haupt && e.tagName !== 'NEXTJS-PORTAL' && e.getClientRects().length).map((e) => e.tagName),
+      scrollt: document.documentElement.scrollHeight > window.innerHeight,
+      text: document.body.innerText.replace(/\s+/g, ' ').trim(),
+    };
+  });
+
+const seite = async () => {
+  // So sieht die Seite aus, solange das Skript des Spiels noch unterwegs ist
+  const roh = await (await browser.newContext({ viewport: { width: 390, height: 664 }, javaScriptEnabled: false })).newPage();
+  await roh.goto(`${o.url}/staubkorn`);
+  let s = await allein(roh);
+  pruefe('Vor dem Laden nur der Ladetext', !s.fremd.length && !s.scrollt && /Staub wird verteilt/.test(s.text), s.text);
+  s = await allein(page);
+  pruefe('Im Spiel nichts von der Website', !s.fremd.length && !s.scrollt, s.fremd.join(' '));
+  pruefe('Eigener Titel, kein Manifest der Website', (await page.title()) === 'Staubkorn' && (await page.locator('link[rel=manifest]').count()) === 0);
+  await page.getByRole('link', { name: 'Spiel verlassen' }).click();
+  await page.waitForURL(`${o.url}/`);
+  await page.locator('header').first().waitFor({ state: 'visible' });
+  s = await allein(page);
+  pruefe('Nach dem Verlassen ist die Website wie immer', s.fremd.includes('HEADER') && s.fremd.includes('FOOTER') && s.scrollt);
+  await page.evaluate(() => delete window.__staubkorn);
+  await page.goBack();
+  await page.waitForFunction(() => window.__staubkorn?.ready, null, { timeout: 60_000 });
+  s = await allein(page);
+  pruefe('Zurück im Spiel ist sie wieder weg', !s.fremd.length && !s.scrollt, s.fremd.join(' '));
+};
+
 try {
   if (art !== 'finale') await bis((s) => s.t > 1.6);
-  await { pc, touch, finale }[art](await lies());
+  await { pc, touch, finale, seite }[art](await lies());
   pruefe('Keine Fehler in der Konsole', fehler.length === 0, fehler.slice(0, 3).join(' | '));
 } finally {
   await browser.close();

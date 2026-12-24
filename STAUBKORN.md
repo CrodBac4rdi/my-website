@@ -15,6 +15,7 @@ Dieses Dokument hält den Stand fest, damit eine neue Session ohne Vorwissen wei
 
 Nach jeder Etappe: committen, pushen, stoppen und zeigen. Die nächste beginnt erst nach der Rückmeldung.
 Branch: `claude/awesome-bohr-saf8yg`, nie direkt auf `main`.
+Gearbeitet wird nur am Spiel, also in `app/staubkorn/`. Die Website HORIZON bleibt, wie sie ist.
 
 ## Auftrag im Wortlaut
 
@@ -74,11 +75,11 @@ Branch: `claude/awesome-bohr-saf8yg`, nie direkt auf `main`.
 2. **Das Licht war flach und grau.** Jetzt wirft ein unsichtbares Gehäuse Fensterkreuz-Schatten, warmes Hauptlicht trifft auf kühles Umgebungslicht.
 3. **Saugen hatte keine Wucht.** Jetzt heben sich Flusen aus dem Filz und fliegen in die Düse, im Trichter und im Tank kreist ein Wirbel, Wollmäuse beulen den Schlauch aus.
 
-Außerdem behoben: Am Rand verschwand Staub in langen Streifen und die Platinenschrift stand dort gespiegelt; Kleinteile ragten sauber aus dem Filz; der Roboter fuhr durch die Speicherriegel; Audio-Ecke und SSD-Kühler waren nicht erreichbar; die Kamera verlor den Roboter hinter Bauteilen; das Finale zeigte nur eine dunkle Ecke statt der sauberen Platine; Anzeigen waren auf hellem Staub schlecht lesbar; Safari meldet höchstens 4 Prozessorkerne, deshalb wäre jedes iPhone auf der unscharfen Sparstufe gelandet.
+Außerdem behoben: Bis das Spiel geladen war, sah man die Website dahinter; am Rand verschwand Staub in langen Streifen und die Platinenschrift stand dort gespiegelt; Kleinteile ragten sauber aus dem Filz; der Roboter fuhr durch die Speicherriegel; Audio-Ecke und SSD-Kühler waren nicht erreichbar; die Kamera verlor den Roboter hinter Bauteilen; das Finale zeigte nur eine dunkle Ecke statt der sauberen Platine; Anzeigen waren auf hellem Staub schlecht lesbar; Safari meldet höchstens 4 Prozessorkerne, deshalb wäre jedes iPhone auf der unscharfen Sparstufe gelandet.
 
 ### Geprüft
 
-- Echte Eingaben auf dem Produktions-Build: PC 13 von 13, Touch 8 von 8, Einstieg und Finale 8 von 8 Prüfungen bestanden (auch mit reduzierter Bewegung), keine Fehler in der Konsole.
+- Echte Eingaben auf dem Produktions-Build: PC 13 von 13, Touch 8 von 8, eigenständige Seite 6 von 6, Einstieg und Finale 8 von 8 Prüfungen bestanden (auch mit reduzierter Bewegung), keine Fehler in der Konsole.
 - Automatischer Spieler schafft das ganze Feld samt Finale.
 - `npx tsc --noEmit`, `npx eslint app/staubkorn` und `npm run build` laufen durch. `npm run lint` meldet weiterhin 83 ältere Probleme außerhalb des Spiels.
 - **Nicht prüfbar in der Cloud:** echte Bildraten und Safari auf einem echten iPhone, hier gibt es nur Software-Grafik.
@@ -112,7 +113,7 @@ Prüfwerkzeuge in `app/staubkorn/_pruefung/` (brauchen das in der Cloud vorinsta
 node app/staubkorn/_pruefung/bild.mjs bild.png "pruef.automatik(40); pruef.zeig()"
 node app/staubkorn/_pruefung/bild.mjs - "pruef.automatik()" --q low --groesse 480x270   # spielt alles durch
 node app/staubkorn/_pruefung/bild.mjs karte.png "pruef.karte()" --q low --groesse 1300x1000  # was ist befahrbar, was bleibt staubig?
-node app/staubkorn/_pruefung/eingabe.mjs pc                                             # auch: touch, finale, finale --ruhig
+node app/staubkorn/_pruefung/eingabe.mjs pc                                             # auch: touch, seite, finale, finale --ruhig
 node app/staubkorn/_pruefung/film.mjs clip.mp4 "pruef.lauf(3)" "pruef.ziel(Math.sin(t), 2); pruef.saugen(true)" --sek 4
 ```
 
@@ -150,7 +151,8 @@ So greift es ineinander:
 - Neue Bauteile brauchen in `boardPiece.ts` eine Kollisionsform (`k.solid`, `k.disc`), sonst fährt der Roboter hindurch. Danach mit `pruef.karte()` prüfen, ob noch jede Ecke erreichbar ist: Gassen brauchen mindestens 1 cm.
 - Große Beschriftungen vorher mit `k.block` sperren (Liste direkt nach `routeBoard` in `boardPiece.ts`), sonst setzt `populate` Kleinteile darauf.
 - Bauteile sollen den linken und hinteren Feldrand nicht genau berühren. Die Höhenkarte setzt sich dort nach außen fort und schneidet den Staubwall ab.
-- Die Seite steht auf `noindex`, bis alles fertig ist (`page.tsx`).
+- Das Spiel ist eine eigene Seite ohne die Website: `page.tsx` blendet per CSS alles im Body außer `<main>` aus und erbt weder Titel noch Manifest. Was das Spiel zeigt, muss deshalb in `<main>` liegen, ein Portal nach `document.body` bliebe unsichtbar.
+- Die Seite steht auf `noindex`, bis alles fertig ist (`page.tsx`). Bis dahin fehlt auch noch ein eigenes Symbol für den Home-Bildschirm, dort erscheint das von HORIZON.
 
 ## Einstieg in Etappe 2
 

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Game } from '../game/game';
 import { Hud } from './Hud';
 import { LoadingScreen } from './LoadingScreen';
@@ -17,15 +16,6 @@ export default function StaubkornApp() {
   const [round, setRound] = useState(0);
   const [game, setGame] = useState<Game | null>(null);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
-
-  // Die Seite dahinter darf nicht mitscrollen
-  useEffect(() => {
-    const s = document.documentElement.style, keep = s.overflow;
-    s.overflow = 'hidden';
-    return () => {
-      s.overflow = keep;
-    };
-  }, []);
 
   useEffect(() => {
     const canvas = document.createElement('canvas');
@@ -72,8 +62,8 @@ export default function StaubkornApp() {
     setRound((r) => r + 1);
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-[500] touch-none overflow-hidden overscroll-none bg-[#07080a] font-sans">
+  return (
+    <div className="fixed inset-0 touch-none overflow-hidden overscroll-none bg-[#07080a] font-sans">
       <div ref={host} className="absolute inset-0" />
       {trouble ? (
         <div className="absolute inset-0 grid place-items-center bg-[#07080a] p-6 text-[#f3ede1]" role="alert">
@@ -94,7 +84,6 @@ export default function StaubkornApp() {
       ) : (
         <LoadingScreen />
       )}
-    </div>,
-    document.body,
+    </div>
   );
 }

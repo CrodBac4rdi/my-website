@@ -7,7 +7,7 @@ import { LoadingScreen } from './LoadingScreen';
 const App = dynamic(() => import('./StaubkornApp'), {
   ssr: false,
   loading: () => (
-    <div className="fixed inset-0 z-[500]">
+    <div className="fixed inset-0">
       <LoadingScreen />
     </div>
   ),

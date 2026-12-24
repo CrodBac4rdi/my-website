@@ -311,7 +311,7 @@ export class Game {
 
     const f = robot.forward();
     rig.update(dt, robot.pos, robot.nozzle, { x: f.x * robot.speed, z: f.z * robot.speed }, content.field);
-    stage.aimLight(rig.target.x, 0.4, rig.target.z);
+    stage.aimLight(rig.target.x, 0.4, rig.target.z, rig.wide);
     shared.uNoz.value.set(robot.nozzle.x, robot.nozzle.y, robot.nozzle.z, robot.suction * (full ? 0.35 : 1));
     shared.uNozR.value = BALANCE.suction.radius;
     shared.uBot.value.set(robot.pos.x, robot.pos.y, robot.pos.z, 0.56);

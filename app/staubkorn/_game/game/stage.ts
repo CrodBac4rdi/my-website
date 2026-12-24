@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CaseContent } from '../cases/caseTypes';
 import type { Quality } from '../config/quality';
-import { clamp } from '../core/math';
+import { clamp, lerp } from '../core/math';
 import { Bunnies } from '../dust/bunnies';
 import { DustField } from '../dust/dustField';
 import { Motes } from '../dust/motes';
@@ -16,7 +16,9 @@ import { makeSurfaceMaterial } from '../render/surface';
 import { makeDetailTexture, makeFeltTextures } from '../render/textures';
 import { bakeSkyVisibility } from '../world/aoBake';
 
+/** Halbe Kantenlänge der Schattenkarte in cm: im Spiel und in der Totale */
 const SHADOW_HALF = 7.2;
+const SHADOW_WIDE = 12;
 const SHADOW_DEPTH = 34;
 
 /** Alles Sichtbare: Szene, Licht, Staub, Bildkette. Kennt keine Spielregeln. */
@@ -76,19 +78,14 @@ export class Stage {
     const light = (this.light = new THREE.DirectionalLight(rig.keyColor, rig.keyIntensity));
     light.castShadow = true;
     light.shadow.mapSize.set(q.shadowMap, q.shadowMap);
-    const cam = light.shadow.camera;
-    cam.left = cam.bottom = -SHADOW_HALF;
-    cam.right = cam.top = SHADOW_HALF;
-    cam.near = 0;
-    cam.far = SHADOW_DEPTH;
+    light.shadow.camera.near = 0;
+    light.shadow.camera.far = SHADOW_DEPTH;
     light.shadow.bias = -0.0007;
-    light.shadow.normalBias = 0.008;
-    light.shadow.radius = (SHADOW_DEPTH * 2 * Math.tan(rig.keySoftness)) / (SHADOW_HALF * 2);
     this.scene.add(light, light.target);
     sh.uKeyDir.value.copy(rig.keyDir);
     sh.uKeyCol.value.set(rig.keyColor.r, rig.keyColor.g, rig.keyColor.b).multiplyScalar(rig.keyIntensity / Math.PI);
     sh.uKeyMat.value = light.shadow.matrix;
-    sh.uKeyPar.value.set(1 / q.shadowMap, 0.0011, light.shadow.radius, 0);
+    this.spanShadow(SHADOW_HALF);
     this.lightX.set(0, 1, 0).cross(rig.keyDir).normalize();
     this.lightY.copy(rig.keyDir).cross(this.lightX).normalize();
 
@@ -146,9 +143,24 @@ export class Stage {
     );
   }
 
-  /** Schattenkarte folgt dem Geschehen, in ganzen Texeln (sonst flimmert die Kante). */
-  aimLight(x: number, y: number, z: number) {
-    const texel = (SHADOW_HALF * 2) / this.q.shadowMap;
+  private shadowHalf = 0;
+
+  private spanShadow(half: number) {
+    if (half === this.shadowHalf) return;
+    this.shadowHalf = half;
+    const { shadow } = this.light, cam = shadow.camera;
+    cam.left = cam.bottom = -half;
+    cam.right = cam.top = half;
+    cam.updateProjectionMatrix();
+    shadow.normalBias = (0.008 * half) / SHADOW_HALF;
+    shadow.radius = (SHADOW_DEPTH * Math.tan(this.content.rig.keySoftness)) / half;
+    this.shared.uKeyPar.value.set(1 / this.q.shadowMap, (0.0011 * half) / SHADOW_HALF, shadow.radius, 0);
+  }
+
+  /** Schattenkarte folgt dem Geschehen, in ganzen Texeln (sonst flimmert die Kante). `wide` = Anteil der Totale. */
+  aimLight(x: number, y: number, z: number, wide = 0) {
+    this.spanShadow(lerp(SHADOW_HALF, SHADOW_WIDE, Math.min(1, wide * 1.6)));
+    const texel = (this.shadowHalf * 2) / this.q.shadowMap;
     const p = this.snapped.set(x, y, z);
     const a = Math.round(p.dot(this.lightX) / texel) * texel, b = Math.round(p.dot(this.lightY) / texel) * texel;
     const c = p.dot(this.content.rig.keyDir);

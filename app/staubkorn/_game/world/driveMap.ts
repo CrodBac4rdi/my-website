@@ -132,7 +132,8 @@ export class DriveMap {
       return list;
     };
     // jede zweite Zelle als Düsenstellung genügt
-    const rim = disc(o.rim).filter(([i, j]) => (i + j) % 2 === 0), spot = disc(o.suction * 0.86);
+    // Vor hohen Teilen hält der Arm etwas Abstand, deshalb zählt nur der innere Saugfleck
+    const rim = disc(o.rim).filter(([i, j]) => (i + j) % 2 === 0), spot = disc(o.suction * 0.74);
     for (let j = 0; j < nz; j += 2)
       for (let i = 0; i < nx; i += 2) {
         const far = dist[j * nx + i] * cell;

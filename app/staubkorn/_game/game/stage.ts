@@ -38,6 +38,9 @@ export class Stage {
   private readonly lightY = new THREE.Vector3();
   private readonly snapped = new THREE.Vector3();
   private readonly shells: THREE.Mesh;
+  /** Bauteile, die ein Guckloch bekommen können, und ihr zweites Material dafür */
+  private readonly solids: THREE.Mesh[] = [];
+  private readonly holed: THREE.Material;
   private glowNext = 0;
   private warm = false;
   private frames = 0;
@@ -100,6 +103,7 @@ export class Stage {
 
     // Bauteile
     this.partMaterial = makeSurfaceMaterial(sh, 'part', { clearcoat: q.clearcoat });
+    this.holed = makeSurfaceMaterial(sh, 'part', { clearcoat: q.clearcoat, peek: true });
     const pcb = makeSurfaceMaterial(sh, 'pcb', { clearcoat: q.clearcoat, art: content.art });
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean, name: string) => {
       const o = new THREE.Mesh(g, m);
@@ -111,9 +115,9 @@ export class Stage {
       this.trash.push(g);
       return o;
     };
-    mesh(content.parts, this.partMaterial, true, 'Bauteile');
+    this.solids.push(mesh(content.parts, this.partMaterial, true, 'Bauteile'));
     mesh(content.board, pcb, false, 'Platine').frustumCulled = false;
-    mesh(content.backdrop, this.partMaterial, false, 'Hintergrund');
+    this.solids.push(mesh(content.backdrop, this.partMaterial, false, 'Hintergrund'));
     if (content.gobo) {
       const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
       mesh(content.gobo, ghost, true, 'Schattenwurf');
@@ -137,7 +141,7 @@ export class Stage {
     this.motes.uniforms.uClip = this.pipeline.clip;
 
     this.trash.push(
-      detail, felt, normal, env.texture, ao, content.labels, content.art.art, content.art.aux, this.partMaterial, pcb,
+      detail, felt, normal, env.texture, ao, content.labels, content.art.art, content.art.aux, this.partMaterial, this.holed, pcb,
       shells.geometry, shells.material as THREE.Material, this.strands, this.tufts, this.bunnies, this.motes, this.pipeline, this.dust, light.shadow,
     );
   }
@@ -176,6 +180,11 @@ export class Stage {
     g.instanceCount = n;
   }
 
+  /** Der Guckloch-Shader kostet Tempo und läuft deshalb nur, wenn er gebraucht wird. */
+  private openUp(on: boolean) {
+    for (const m of this.solids) m.material = on ? this.holed : this.partMaterial;
+  }
+
   setSize(w: number, h: number) {
     this.pipeline.setSize(w, h);
     this.camera.aspect = w / h;
@@ -186,7 +195,10 @@ export class Stage {
   async compile() {
     const { renderer: r, pipeline, camera } = this;
     r.setRenderTarget(pipeline.scene);
-    const jobs: Promise<unknown>[] = [r.compileAsync(this.scene, camera), r.compileAsync(this.motes.scene, camera), ...pipeline.compile()];
+    const jobs: Promise<unknown>[] = [r.compileAsync(this.scene, camera), r.compileAsync(this.motes.scene, camera)];
+    this.openUp(true);
+    jobs.push(r.compileAsync(this.scene, camera), ...pipeline.compile());
+    this.openUp(false);
     r.setRenderTarget(null);
     await Promise.all(jobs);
   }
@@ -201,6 +213,7 @@ export class Stage {
     const pxPerCm = h / (2 * tan * focus);
     this.pipeline.lens.value.set(focus, clamp(aperture * pxPerCm, 2, h * 0.05), 0.055, 0.85);
     this.dust.flush(r);
+    this.openUp(shared.uPeekA.value.w > 0);
     camera.updateMatrixWorld();
     r.shadowMap.autoUpdate = this.eased === 0 || this.frames++ % 2 === 0;
     r.setRenderTarget(this.pipeline.scene);

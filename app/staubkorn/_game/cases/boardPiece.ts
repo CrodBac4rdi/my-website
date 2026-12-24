@@ -18,6 +18,8 @@ import type { CaseContent } from './caseTypes';
 /** Belegung von uPower */
 const SLOT = { ring: 1, start: 2, reset: 3, audio: 4, post: 5, ram: 9, standby: 11, m2: 12, chip: 13, dock: 14, display: 16 } as const;
 
+const RAM_X = [0.95, 1.93, 2.91, 3.89] as const, RAM_Z = -4.75;
+
 /**
  * Etappe 1: die rechte untere Ecke eines ATX-Mainboards. Steckplätze kommen von
  * links ins Bild, in der Mitte der Chipsatz-Kühler, hinten Arbeitsspeicher,
@@ -87,7 +89,7 @@ export function buildBoardPiece(q: Quality, maxAnisotropy: number, extraLabels: 
       highlights: new THREE.Color(1.03, 1.0, 0.96),
       contrast: 1.16, saturation: 1.18, vignette: 0.75, bloom: 0.05, shafts: 0.0055,
     },
-    start: { x: -2.35, z: 4.15, yaw: -Math.PI / 2 },
+    start: { x: -2.2, z: 4.8, yaw: -0.85 },
     dock,
     bunnies: [
       [-0.15, 3.75, 0.3], [-3.0, 1.35, 0.42], [-7.55, 1.45, 0.52], [-4.35, 0.95, 0.27], [-7.75, -2.15, 0.4], [-2.85, -2.45, 0.33],
@@ -123,8 +125,9 @@ function layoutParts(k: Kit): { fan: cool.FanSpec; dock: CaseContent['dock'] } {
   k.place(6.86, -5.95, 0, () => atx24(k));
   k.place(6.95, 4.93, 0, () => con.screw(k, 0.5));
   // Vorderkante
-  k.place(-7.5, 5.08, 0, () => con.pinHeader(k, 5, 2, { skip: [7], name: 'AAFP' }));
-  k.place(-5.35, 4.95, 0, () => con.debugDisplay(k, SLOT.display));
+  // Abstand zum linken Rand: Was ihn berührt, setzt sich in der Höhenkarte nach außen fort
+  k.place(-7.87, 5.08, 0, () => con.pinHeader(k, 5, 2, { skip: [7], name: 'AAFP' }));
+  k.place(-4.62, 4.95, 0, () => con.debugDisplay(k, SLOT.display));
   k.place(-0.95, 5.06, 0, () => con.button(k, 'START', SLOT.start, 0xff5438, 'power'));
   k.place(0.3, 5.06, 0, () => con.button(k, 'RESET', SLOT.reset, 0xcfe8ff, 'reset'));
   k.place(1.75, 5.12, 0, () => con.fanHeader(k, 'CHA_FAN3', true));
@@ -136,7 +139,8 @@ function layoutParts(k: Kit): { fan: cool.FanSpec; dock: CaseContent['dock'] } {
     k.place(0.508, -0.127, 0, () => con.dupont(k, [0xe0a020, 0x1c1c1c], 'HDD LED', v3(0.7, 0, 0)));
   });
   let dock!: CaseContent['dock'];
-  k.place(-2.95, 4.15, -Math.PI / 2, () => {
+  // Dahinter bleibt eine Gasse frei, sonst wäre die Audio-Ecke nicht zu erreichen
+  k.place(-2.8, 4.8, -Math.PI / 2, () => {
     dock = { ...dockStation(k, SLOT.dock), yaw: -Math.PI / 2 };
   });
 
@@ -153,7 +157,7 @@ function layoutParts(k: Kit): { fan: cool.FanSpec; dock: CaseContent['dock'] } {
   k.place(-7.35, -0.1, 0, () => smd.soic(k, 16, ['MUX 3412', 'KW 23/50'], { pitch: 0.065, d: 0.44, h: 0.11 }));
 
   // Ton: Abschirmblech, goldene Elkos, Leuchtlinie
-  k.place(-7.75, 3.75, 0, () => con.shieldCan(k, 1.25, 1.05, 0.2, (g, w, h) => {
+  k.place(-7.85, 3.72, 0, () => con.shieldCan(k, 1.25, 1.05, 0.2, (g, w, h) => {
     g.fillStyle = g.strokeStyle = 'rgba(28,30,33,0.82)';
     drawGlyph(g, w * 0.5, h * 0.33, h * 0.16, 1);
     g.textAlign = 'center';
@@ -163,9 +167,9 @@ function layoutParts(k: Kit): { fan: cool.FanSpec; dock: CaseContent['dock'] } {
     g.fillText('8-KANAL AUDIO', w / 2, h * 0.84);
   }));
   const capGold = { ...S.aluCan, color: 0xd9a63e, bump: 0.12, pattern: 'smooth' as const, rough: 0.32 };
-  for (let i = 0; i < 3; i++) k.place(-6.55 + i * 0.72, 3.62, 0, () => smd.solidCap(k, 0.3, 0.72, ['100', '16V'], 'rgba(70,40,10,0.9)', capGold));
+  for (let i = 0; i < 3; i++) k.place(-6.9 + i * 0.62, 5.05, 0, () => smd.solidCap(k, 0.3, 0.72, ['100', '16V'], 'rgba(70,40,10,0.9)', capGold));
   for (let i = 0; i < 4; i++) {
-    k.place(-8.3 + i * 1.1, 4.24, 0, () => {
+    k.place(-8.3 + i * 0.9, 4.47, 0, () => {
       smd.led(k, SLOT.audio, 0xffb454, 2.4);
       if (i === 2) k.spot({ id: 'AUDIO', y: 0.08, r: 0.5, slots: [SLOT.audio], power: 1, color: 0xffb060 });
     });
@@ -178,6 +182,9 @@ function layoutParts(k: Kit): { fan: cool.FanSpec; dock: CaseContent['dock'] } {
   for (const z of [2.2, 2.62]) k.place(7.05, z, 0, () => smd.tantalum(k));
   k.place(-4.2, 1.75, -0.4, () => smd.solidCap(k, 0.32, 0.78, ['561', '6.3V'], 'rgba(74,46,150,0.95)'));
   k.place(-7.9, 1.5, 0.9, () => smd.solidCap(k, 0.32, 0.78, ['561', '6.3V'], 'rgba(74,46,150,0.95)'));
+
+  // Arbeitsspeicher: das Modell gehört zum Hintergrund, im Weg steht er trotzdem
+  for (const x of RAM_X) k.place(x, RAM_Z, 0, () => cool.ramSolid(k));
 
   // Diagnose-LEDs am Netzteilstecker
   const names = ['CPU', 'DRAM', 'VGA', 'BOOT'], cols = [0xff4a3a, 0xffc24a, 0xf4f6f8, 0x62e07a];
@@ -230,7 +237,7 @@ function routeBoard(a: BoardArt) {
   // Super-I/O → Umgebung
   a.bus([[-0.2, 2.55], [0.6, 2.55]], 7, { w: 0.016, gap: 0.022, ends: 'a' });
   a.bus([[-1.35, 1.65], [-1.35, 1.35], [-1.12, 1.12], [-1.12, 0.98]], 4, { w: 0.016, gap: 0.03 });
-  a.bus([[-2.1, 2.9], [-2.75, 2.9], [-3.05, 3.2], [-4.05, 3.2], [-4.9, 4.05], [-4.9, 4.45]], 7, { w: 0.016, gap: 0.022, ends: 'a' });
+  a.bus([[-2.1, 2.9], [-2.75, 2.9], [-3.05, 3.2], [-3.9, 3.2], [-4.62, 3.92], [-4.62, 4.45]], 7, { w: 0.016, gap: 0.022, ends: 'a' });
   // Rest: ruhige lange Linien
   a.bus([[-8.6, -2.35], [-6.9, -2.35], [-6.5, -1.95], [-4.1, -1.95], [-3.85, -1.7], [-3.85, -0.8], [-3.7, -0.65]], 6, { w: 0.016, gap: 0.026, ends: 'b' });
   a.bus([[-8.6, 1.95], [-5.2, 1.95], [-4.75, 1.5], [-4.75, 1.2], [-4.4, 0.85], [-3.75, 0.85], [-3.35, 0.45], [-3.35, 0.1]], 7, { w: 0.016, gap: 0.026 });
@@ -238,7 +245,7 @@ function routeBoard(a: BoardArt) {
   // Kupferflächen der Spannungsversorgung mit Trennfugen
   a.split([[-2.7, -6.9], [-2.7, -4.35], [2.2, -4.35], [2.2, -5.1], [5.1, -5.1], [5.1, -6.9]]);
   a.split([[5.55, 2.72], [7.6, 2.72]]);
-  a.split([[-8.6, 3.12], [-4.5, 3.12], [-4.2, 3.42], [-4.2, 4.3], [-4.45, 4.55], [-4.45, 5.6]], 0.05);
+  a.split([[-8.6, 3.12], [-5.63, 3.12], [-5.33, 3.42], [-5.33, 5.6]], 0.05);
   // Siebdruck
   a.text('KIESELWERK', -2.05, 4.28, 0.24, { weight: 800, align: 'left', spacing: 0.04 });
   a.text('KW-Z770 ATLAS', -7.2, -1.72, 0.2, { weight: 700, align: 'left', spacing: 0.02 });
@@ -248,7 +255,7 @@ function routeBoard(a: BoardArt) {
     drawGlyph(g, 0, 0, 0.16, 3);
   });
   a.line([[-4.5, 5.5], [-4.5, 5.2]], 0.02);
-  a.text('DDR5_A2', 1.02, -4.18, 0.12, { align: 'left' });
+  a.text('DDR5_A2', 0.72, -3.8, 0.12, { align: 'left' });
   a.text('CHIPSATZ-LÜFTER 40 MM', 2.9, 2.98, 0.1, { spacing: 0.03 });
   a.ring(-7.0, -2.75, 0.13);
   a.text('♻', -7.0, -2.75, 0.17);
@@ -289,11 +296,11 @@ function populate(k: Kit) {
     [-0.45, 0.35, 0, 3, 'r', '0603'], [-1.65, 0.95, 0, 2, 'c', '0603'], [-0.45, 1.05, Math.PI / 2, 3, 'c', '0402'],
     [-2.75, -1.0, 0, 2, 'c', '0402'], [-0.95, -0.95, Math.PI / 2, 3, 'c', '0603'], [-0.55, -2.0, 0, 4, 'c', '0402'], [-2.05, -2.1, 0, 3, 'r', '0402'],
     [-3.3, 0.35, Math.PI / 2, 4, 'c', '0402'], [-2.75, -0.35, 0, 3, 'c', '0402'], [-3.95, -0.3, 0, 3, 'r', '0402'],
-    [-0.1, -4.35, Math.PI / 2, 5, 'c', '0805'], [1.0, -4.35, 0, 3, 'c', '0603'], [-2.55, -4.9, 0, 5, 'c', '0805'], [1.75, -5.7, 0, 5, 'c', '0805'],
+    [-0.1, -4.35, Math.PI / 2, 5, 'c', '0805'], [0.28, -4.72, 0, 3, 'c', '0603'], [-2.55, -4.9, 0, 5, 'c', '0805'], [4.75, -5.6, 0, 5, 'c', '0805'],
     [6.05, -3.3, 0, 4, 'r', '0402'], [6.1, -0.45, 0, 4, 'c', '0402'], [6.35, 1.55, Math.PI / 2, 4, 'c', '0402'], [5.05, 3.35, Math.PI / 2, 2, 'q', '0603'],
     [2.05, 3.45, 0, 3, 'c', '0603'], [3.75, 3.35, Math.PI / 2, 5, 'r', '0402'], [2.6, 4.3, 0, 3, 'r', '0603'], [4.1, 4.55, Math.PI / 2, 3, 'c', '0402'],
     [-7.35, 0.55, Math.PI / 2, 5, 'c', '0402'], [-8.05, -0.15, 0, 4, 'r', '0402'], [-6.75, -2.0, Math.PI / 2, 3, 'c', '0603'], [-4.6, -2.3, 0, 3, 'c', '0402'],
-    [-6.9, 4.35, Math.PI / 2, 4, 'r', '0402'], [-5.6, 4.15, Math.PI / 2, 3, 'c', '0603'], [-8.35, 3.6, 0, 4, 'c', '0402'], [-4.6, 3.7, 0, 3, 'c', '0603'],
+    [-6.7, 4.0, Math.PI / 2, 4, 'r', '0402'], [-5.85, 3.6, Math.PI / 2, 3, 'c', '0603'], [-6.85, 3.45, 0, 4, 'c', '0402'], [-5.0, 3.8, 0, 3, 'c', '0603'],
     [-4.05, -4.05, Math.PI / 2, 4, 'c', '0603'], [-7.0, -4.02, Math.PI / 2, 4, 'c', '0402'], [4.7, -3.3, 0, 3, 'c', '0603'], [5.2, -2.85, 0, 2, 'q', '0603'],
   ] as const) row(x, z, rot, n, kind, size);
   // Rest verteilt, aber ausgerichtet
@@ -319,7 +326,7 @@ function populate(k: Kit) {
 
 /** Was man nur unscharf sieht: Arbeitsspeicher, Turmkühler, Gehäuseboden, Wände */
 function buildBackdrop(m: MeshBuilder) {
-  for (let i = 0; i < 4; i++) cool.ramStick(m, 0.95 + i * 0.98, -4.75, SLOT.ram);
+  for (const x of RAM_X) cool.ramStick(m, x, RAM_Z, SLOT.ram);
   cool.towerCooler(m, -7.5, -17);
   cool.finBlock(m, -13.5, -13, 3, 9, 3.6, 7);
   for (let i = 0; i < 6; i++) m.at(-5.2 + i * 1.15, 0, -9.3, () => m.use(S.ferrite).box(1, 0.9, 1, { bevel: 0.08 }));

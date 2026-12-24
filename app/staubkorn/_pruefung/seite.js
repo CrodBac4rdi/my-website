@@ -177,5 +177,46 @@
     };
   };
 
-  window.pruef = { info, lauf, ziel, saugen, zeig, putz, pilot, automatik };
+  /**
+   * Legt eine Karte des Bereichs über das Bild: blau = befahrbar, grün = nur mit dem Arm
+   * erreichbar, rot = bleibt staubig, grau = Oberseiten von Bauteilen. Gitter in cm.
+   */
+  const karte = () => {
+    const g = spiel(), { dust, content } = g.stage, f = dust.field, { rect: r, cell } = f, S = 4;
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = f.nx * S;
+    c.height = f.nz * S;
+    const fahrbar = g.map.roam(content.start.x, content.start.z, 0.46);
+    let offen = 0, alles = 0;
+    for (let k = 0; k < f.h.length; k++) {
+      const h = f.h[k], hell = Math.min(255, 60 + h * 110), da = dust.reachable[k];
+      alles += dust.initial[k];
+      if (!da) offen += dust.initial[k];
+      const farbe = !da ? [190, 50 + h * 20, 50 + h * 20] : h >= 0.13 ? [hell, hell, hell] : fahrbar[k] ? [60, 120, 230] : [70, 170, 90];
+      x.fillStyle = `rgb(${farbe.map(Math.round)})`;
+      x.fillRect((k % f.nx) * S, Math.floor(k / f.nx) * S, S, S);
+    }
+    x.font = '22px sans-serif';
+    x.strokeStyle = 'rgba(255,255,255,0.2)';
+    x.fillStyle = '#fff';
+    x.beginPath();
+    for (let u = Math.ceil(r.x0); u < r.x1; u++) {
+      const a = ((u - r.x0) / cell) * S;
+      x.moveTo(a, 0);
+      x.lineTo(a, c.height);
+      x.fillText(u, a - 6, 20);
+    }
+    for (let v = Math.ceil(r.z0); v < r.z1; v++) {
+      const a = ((v - r.z0) / cell) * S;
+      x.moveTo(0, a);
+      x.lineTo(c.width, a);
+      x.fillText(v, 4, a + 8);
+    }
+    x.stroke();
+    c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000;z-index:9999';
+    document.body.append(c);
+    return { bleibtStaubig: +(offen / alles).toFixed(3) };
+  };
+
+  window.pruef = { info, lauf, ziel, saugen, zeig, putz, pilot, automatik, karte };
 })();

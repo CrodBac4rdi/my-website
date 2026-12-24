@@ -62,6 +62,9 @@ export function fanRotor(labels: LabelAtlas, radius: number, blades: number, fin
   return m.build();
 }
 
+/** Kippt ein Profil aus (Höhe, z) so, dass es sich quer dazu nach −x erstreckt */
+const WEDGE = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1));
+
 /**
  * Chipsatz-Kühler: Platte mit versenktem 40-mm-Lüfter, blanken Fasen, Rillen und
  * geripptem Südhang, über den der Roboter hinauffährt. Ursprung = Lüfterachse.
@@ -105,8 +108,7 @@ export function chipsetCooler(k: Kit, region: number, ringSlot: number): FanSpec
   // Südhang
   const L = foot - south, rise = H - 0.1;
   const W = east - west;
-  const wedge = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1));
-  m.at(east, 0, 0, () => m.with(wedge, () => {
+  m.at(east, 0, 0, () => m.with(WEDGE, () => {
     m.use(S.anodBlack).extrude([[0.05, south - 0.02], [H - 0.02, south - 0.02], [H - 0.02, south + 0.04], [0.09, foot], [0.05, foot]], W, { bevel: 0.02, bottom: true, crease: 12, chamfer: S.aluCut });
   }));
   const ang = Math.atan2(rise + 0.01, L - 0.06);
@@ -131,13 +133,13 @@ export function chipsetCooler(k: Kit, region: number, ringSlot: number): FanSpec
   return { x, z, y: 0.5, radius: R - 0.05, region, dustY };
 }
 
-/** Flacher SSD-Kühler mit Längsrillen */
-export function ssdCooler(k: Kit, len: number, name: string) {
-  const m = k.mesh, W = 2.3, H = 0.42;
-  m.at(-len / 2, 0, 0, () => {
+/** Flacher SSD-Kühler mit Längsrillen. Vorne (+x) läuft er als Rampe aus, darüber kommt der Roboter hinauf. */
+export function ssdCooler(k: Kit, total: number, name: string) {
+  const m = k.mesh, W = 2.3, H = 0.42, ramp = 0.66, len = total - ramp;
+  m.at(-ramp - len / 2, 0, 0, () => {
     m.use(S.plasticBlack).box(len - 0.1, 0.12, 2.16, { bevel: 0.02 });
-    const o = roundRect(len, W, 0.12, 3);
-    m.use(S.anodGrey).extrude(o, H - 0.12, { y: 0.12, bevel: 0.045, chamfer: S.aluCut });
+    const o = roundRect(len, W, 0.05, 2);
+    m.use(S.anodGrey).extrude(o, H - 0.12, { y: 0.12, bevel: 0.03, chamfer: S.aluCut });
     for (let i = 0; i < 9; i++) m.at(-0.55, H, (i - 4) * 0.2, () => m.use(S.anodBlack).box(len - 2.1, 0.006, 0.07, { y: -0.003, bevel: 0.002 }));
     const lab = k.labels.add(200, 360, (g, w, h) => {
       g.translate(w / 2, h / 2);
@@ -158,8 +160,20 @@ export function ssdCooler(k: Kit, len: number, name: string) {
       }, s);
     }
   });
-  k.art.rectLine(-len / 2, 0, len + 0.12, W + 0.12, 0.018);
-  k.solid(len, W, H, { x: -len / 2, round: 0.12, dusty: 1 });
+  // Rampe mit Querrippen
+  m.at(0, 0, 0, () => {
+    m.at(W / 2, 0, 0, () => m.with(WEDGE, () => {
+      m.use(S.anodGrey).extrude([[0.02, -ramp - 0.02], [H - 0.015, -ramp - 0.02], [H - 0.015, -ramp + 0.03], [0.06, 0], [0.02, 0]], W, { bevel: 0.015, bottom: true, crease: 12, chamfer: S.aluCut });
+    }));
+    const ang = Math.atan2(H - 0.075, ramp - 0.03);
+    for (let i = 0; i < 6; i++) {
+      const t = (i + 0.7) / 6.4;
+      m.at(0, H - 0.015 - (H - 0.075) * t, -ramp + 0.03 + (ramp - 0.03) * t, () => m.use(S.anodBlack).box(W - 0.3, 0.024, 0.03, { bevel: 0.009 }), 0, ang);
+    }
+  }, Math.PI / 2);
+  k.art.rectLine(-total / 2, 0, total + 0.12, W + 0.12, 0.018);
+  k.solid(len, W, H, { x: -ramp - len / 2, round: 0.05, dusty: 1 });
+  k.solid(W, ramp, H, { kind: 'ramp', x: -ramp / 2, rot: Math.PI / 2, y0: 0.05, y1: H, dusty: 0.9, cap: true });
 }
 
 /** Turmkühler mit Lamellen im Hintergrund */
@@ -177,10 +191,12 @@ export function towerCooler(m: MeshBuilder, x: number, z: number) {
   });
 }
 
-/** Speicherriegel mit Kühlblech und Lichtleiste, Stirnseite nach Süden */
+const RAM_LENGTH = 13.6;
+
+/** Speicherriegel mit Kühlblech und Lichtleiste, Stirnseite nach Süden; reicht nach hinten aus dem Bereich hinaus */
 export function ramStick(m: MeshBuilder, x: number, z: number, slot: number) {
   m.at(x, 0, z, () => {
-    const L = 13.6;
+    const L = RAM_LENGTH;
     m.at(0, 0, -L / 2, () => {
       m.use(S.plasticBlack).box(0.72, 0.95, L + 0.6, { bevel: 0.03 });
       m.use(S.fr4).box(0.14, 2.9, L, { y: 0.6, bevel: 0.01 });
@@ -194,6 +210,12 @@ export function ramStick(m: MeshBuilder, x: number, z: number, slot: number) {
       m.at(0, 1.45, 0.05, () => m.use(S.plasticGrey).box(0.56, 0.3, 0.62, { bevel: 0.08 }), 0, 0.35);
     });
   });
+}
+
+/** Kollisionsform zu `ramStick`: Riegel und Haltehebel */
+export function ramSolid(k: Kit) {
+  k.solid(0.72, RAM_LENGTH + 0.6, 4.4, { z: -RAM_LENGTH / 2, cap: false, dusty: 0 });
+  k.solid(0.72, 0.75, 1.78, { z: 0.4, cap: false, dusty: 0 });
 }
 
 /** Ein paar Lamellen als Spannungswandler-Kühler (Hintergrund) */

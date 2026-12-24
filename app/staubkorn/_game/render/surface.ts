@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLSL_AO, GLSL_DUST, GLSL_POWER, GLSL_UTIL } from './glsl';
+import { GLSL_AO, GLSL_DUST, GLSL_PEEK, GLSL_POWER, GLSL_UTIL } from './glsl';
 import { GLOW_SLOTS, type Shared } from './shared';
 
 export type SurfaceKind = 'part' | 'robot' | 'pcb';
@@ -106,6 +106,16 @@ vec4 skFilm(vec3 z, vec3 n, float hold){
   float cov = 1.0 - (1.0 - mat) * (1.0 - clamp(veil, 0.0, 0.8));
   vec2 nn = (texture2D(uFeltN, q * 0.55).rg - 0.5) * 1.1;
   return vec4(cov, mix(f.g, g.g, 0.4), nn);
+}
+`;
+
+/** Ausgeschnittene Bauteile zeigen innen eine dunkle Schnittfläche statt eines hohlen Modells. */
+const PEEK = /* glsl */ `
+{
+  vec2 hole = peek(vW);
+  float n = skIgn(gl_FragCoord.xy);
+  if (gl_FrontFacing ? max(hole.x, hole.y) < n : (hole.x >= n || hole.y < 0.5)) discard;
+  if (!gl_FrontFacing) { gl_FragColor = vec4(0.004, 0.004, 0.005, 1.0); return; }
 }
 `;
 
@@ -273,13 +283,15 @@ const GLOW_MAIN = /* glsl */ `
 export function makeSurfaceMaterial(
   shared: Shared,
   kind: SurfaceKind,
-  o: { clearcoat: boolean; art?: PcbArt; transparent?: boolean; opacity?: number; grime?: { value: number }; side?: THREE.Side } ,
+  o: { clearcoat: boolean; art?: PcbArt; transparent?: boolean; opacity?: number; grime?: { value: number }; side?: THREE.Side; peek?: boolean },
 ): THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial {
   const coat = o.clearcoat && kind !== 'part';
   const mat = coat
     ? new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: kind === 'pcb' ? 0.16 : 0.12 })
     : new THREE.MeshStandardMaterial();
-  mat.side = o.side ?? THREE.FrontSide;
+  mat.side = o.side ?? (o.peek ? THREE.DoubleSide : THREE.FrontSide);
+  // Schatten sollen sich beim Umschalten nicht verändern
+  if (o.peek) mat.shadowSide = THREE.BackSide;
   if (o.transparent) {
     mat.transparent = true;
     mat.opacity = o.opacity ?? 0.3;
@@ -300,8 +312,8 @@ export function makeSurfaceMaterial(
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
       .replace('#include <fog_vertex>', `#include <fog_vertex>\n${VERT_MAIN}`);
     s.fragmentShader = defines + s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_PARS}${kind === 'pcb' ? 'uniform mat4 uZone;' : ''}`)
-      .replace('#include <map_fragment>', (kind === 'pcb' ? EVAL_PCB : EVAL_PART) + FILM)
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}${kind === 'pcb' ? 'uniform mat4 uZone;' : ''}${o.peek ? GLSL_PEEK : ''}`)
+      .replace('#include <map_fragment>', (o.peek ? PEEK : '') + (kind === 'pcb' ? EVAL_PCB : EVAL_PART) + FILM)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sMetal;')
       .replace('#include <normal_fragment_maps>', kind === 'pcb' ? NORMAL_PCB : NORMAL_PART)
@@ -317,6 +329,6 @@ export function makeSurfaceMaterial(
       .replace('#include <aomap_fragment>', AO_MAIN)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(26.0));');
   };
-  mat.customProgramCacheKey = () => `sk-${kind}-${coat ? 1 : 0}-${o.transparent ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `sk-${kind}-${coat ? 1 : 0}-${o.transparent ? 1 : 0}-${o.peek ? 1 : 0}`;
   return mat;
 }

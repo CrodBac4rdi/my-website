@@ -87,6 +87,26 @@ float skyAt(vec3 z){
 #endif
 `;
 
+/** Guckloch: Was der Kamera die Sicht auf Roboter und Düse nimmt, wird weich ausgeschnitten. */
+export const GLSL_PEEK = /* glsl */ `
+#ifndef SK_PEEK
+#define SK_PEEK
+uniform vec4 uPeekA;
+uniform vec3 uPeekB;
+// x = 0 im Loch, 1 außerhalb; y = 0 vor dem Roboter, 1 ab seiner Tiefe
+vec2 peek(vec3 w){
+  vec3 p = w - cameraPosition, a = uPeekA.xyz - cameraPosition, b = uPeekB - cameraPosition;
+  float la = length(a);
+  vec3 f = a / la;
+  float lb = dot(b, f), z = dot(p, f);
+  // alles auf die Ebene durch den Roboter projiziert
+  vec3 q = p * (la / max(z, 0.1)) - a, c = b * (la / lb) - a;
+  float t = clamp(dot(q, c) / max(dot(c, c), 1e-4), 0.0, 1.0);
+  return vec2(smoothstep(0.62, 0.98, length(q - c * t) / max(uPeekA.w, 0.01)), smoothstep(-0.6, -0.45, z - mix(la, lb, t)));
+}
+#endif
+`;
+
 /** Hauptlicht mit Schatten, Umgebungslicht und kleine Leuchten für die eigenen Shader. */
 export const GLSL_LIGHT = /* glsl */ `
 #ifndef SK_LIGHT

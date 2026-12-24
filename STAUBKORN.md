@@ -56,10 +56,10 @@ Branch: `claude/awesome-bohr-saf8yg`, nie direkt auf `main`.
 
 ## Etappe 1: Was es gibt
 
-- **Spielfeld:** die rechte untere Ecke eines ATX-Mainboards, 16 × 12,5 cm. PCIe- und M.2-Steckplätze, Arbeitsspeicher, Chipsatz-Kühler mit 40-mm-Lüfter, SATA, Netzteilstecker, Knopfzelle, Taster, Diagnose-LEDs, Pfostenstecker und Hunderte SMD-Teile. Links und hinten begrenzt ein Staubwall das Feld.
+- **Spielfeld:** die rechte untere Ecke eines ATX-Mainboards, 16 × 12,5 cm. PCIe-Steckplätze, SSD-Kühler mit Rampe, Arbeitsspeicher, Chipsatz-Kühler mit 40-mm-Lüfter, SATA, Netzteilstecker, Knopfzelle, Taster, Diagnose-LEDs, Pfostenstecker und Hunderte SMD-Teile. Links und hinten begrenzt ein Staubwall das Feld.
 - **Staub:** dicker Filz mit echter Saugspur, einzelne Haare und Fasern, 14 Wollmäuse, die zur Düse rollen, fliegende Flusen, Teilchen im Licht, Staubfilm auf jedem Bauteil.
 - **Roboter:** Radaufhängung, zweigliedriger Arm mit Glastrichter und Bürstenkranz, Faltenschlauch, Tank mit Zyklon, ein Auge mit Lidern und Stimmungen.
-- **Ablauf:** saugen, vollen Tank am Depot leeren, Bauteile laufen wieder an und geben einen Bonus. Sind 95 % geschafft und der Lüfter läuft, bläst eine Druckwelle den Rest weg. Dauer etwa 6 Minuten.
+- **Ablauf:** saugen, vollen Tank am Depot leeren, Bauteile laufen wieder an und geben einen Bonus. Sind 95 % geschafft und der Lüfter läuft, bläst eine Druckwelle den Rest weg. Dauer 6 bis 7 Minuten.
 - **Vorher/Nachher:** Knopf oder Taste V, die Naht folgt Maus oder Finger.
 
 | | PC | iPhone |
@@ -70,11 +70,11 @@ Branch: `claude/awesome-bohr-saf8yg`, nie direkt auf `main`.
 
 ### Die drei größten Schwächen beim Selbstspielen
 
-1. **Große Teile ließen sich nicht säubern.** Die Düse kletterte an Bauteilkanten hoch und saugte dort nichts, zwei Bauteile versperrten den rechten Gang. Jetzt gleitet sie an Kanten entlang, saugt auch in Spalten, und der Gang ist frei. Der automatische Spieler kam erst auf 6 %, jetzt auf 97 %.
+1. **Große Teile ließen sich nicht säubern.** Die Düse kletterte an Bauteilkanten hoch und saugte dort nichts, zwei Bauteile versperrten den rechten Gang. Jetzt gleitet sie an Kanten entlang, saugt auch in Spalten, und der Gang ist frei. Der automatische Spieler kam erst auf 6 %, jetzt auf 98 %.
 2. **Das Licht war flach und grau.** Jetzt wirft ein unsichtbares Gehäuse Fensterkreuz-Schatten, warmes Hauptlicht trifft auf kühles Umgebungslicht.
 3. **Saugen hatte keine Wucht.** Jetzt heben sich Flusen aus dem Filz und fliegen in die Düse, im Trichter und im Tank kreist ein Wirbel, Wollmäuse beulen den Schlauch aus.
 
-Außerdem behoben: Am Rand verschwand Staub in langen Streifen und die Platinenschrift stand dort gespiegelt; Kleinteile ragten sauber aus dem Filz; die Kamera verlor den Roboter hinter Bauteilen; Anzeigen waren auf hellem Staub schlecht lesbar; Safari meldet höchstens 4 Prozessorkerne, deshalb wäre jedes iPhone auf der unscharfen Sparstufe gelandet.
+Außerdem behoben: Am Rand verschwand Staub in langen Streifen und die Platinenschrift stand dort gespiegelt; Kleinteile ragten sauber aus dem Filz; der Roboter fuhr durch die Speicherriegel; Audio-Ecke und SSD-Kühler waren nicht erreichbar; die Kamera verlor den Roboter hinter Bauteilen; Anzeigen waren auf hellem Staub schlecht lesbar; Safari meldet höchstens 4 Prozessorkerne, deshalb wäre jedes iPhone auf der unscharfen Sparstufe gelandet.
 
 ### Geprüft
 
@@ -88,7 +88,7 @@ Außerdem behoben: Am Rand verschwand Staub in langen Streifen und die Platinens
 - `Game.start()` übersetzt hinter dem Ladebildschirm alle Shader, prüft einmal, ob die Tiefe stimmt, und misst dann, wie schnell das Gerät zeichnet.
 - Danach folgt die Auflösung der Bildrate, nach oben wie nach unten. Reicht das nicht, kommt der Schatten nur in jedem zweiten Bild, dann wird der Filz dünner.
 - Der PC zielt auf 60 Bilder pro Sekunde. Handys, die das nicht schaffen, laufen gleichmäßig mit 30 und zeigen dafür mehr Pixel.
-- Der Regler ist bisher nur mit erdachten Gerätezeiten simuliert. `__staubkorn.stats` (mit `?debug`) zeigt Stufe, Auflösung und Sparmaßnahmen auf dem echten Gerät.
+- Der Regler ist bisher nur mit erdachten Gerätezeiten simuliert. `?fps` in der Adresse zeigt die echten Werte auf jedem Gerät.
 
 ## Loslegen
 
@@ -101,6 +101,7 @@ npm run dev                 # http://localhost:3000/staubkorn
 | --- | --- |
 | `?q=low`, `mid`, `high`, `ultra` | Qualitätsstufe erzwingen |
 | `?debug` | Spiel läuft normal und steht unter `window.__staubkorn` |
+| `?fps` | zeigt oben Bilder pro Sekunde, Stufe, Auflösung und Sparmaßnahmen, auch auf dem iPhone |
 | `?test` | wie `debug`, rechnet und zeichnet aber nur auf Zuruf (`step`, `draw`, `view`) |
 
 Prüfwerkzeuge in `app/staubkorn/_pruefung/` (brauchen das in der Cloud vorinstallierte Playwright und einen laufenden Server):
@@ -108,6 +109,7 @@ Prüfwerkzeuge in `app/staubkorn/_pruefung/` (brauchen das in der Cloud vorinsta
 ```bash
 node app/staubkorn/_pruefung/bild.mjs bild.png "pruef.automatik(40); pruef.zeig()"
 node app/staubkorn/_pruefung/bild.mjs - "pruef.automatik()" --q low --groesse 480x270   # spielt alles durch
+node app/staubkorn/_pruefung/bild.mjs karte.png "pruef.karte()" --q low --groesse 1300x1000  # was ist befahrbar, was bleibt staubig?
 node app/staubkorn/_pruefung/eingabe.mjs pc                                             # auch: touch
 node app/staubkorn/_pruefung/film.mjs clip.mp4 "pruef.lauf(3)" "pruef.ziel(Math.sin(t), 2); pruef.saugen(true)" --sek 4
 ```
@@ -143,6 +145,8 @@ So greift es ineinander:
 - `npm install` mit npm 10 entfernt `libc`-Angaben aus `package-lock.json`. Danach den Diff prüfen, er darf nur ergänzen.
 - Kommentare deutsch, Bezeichner englisch. Oberfläche nach `docs/DESIGN_SYSTEM.md`.
 - Erfundene Marken: Kieselwerk, Platine KW-Z770 Atlas.
+- Neue Bauteile brauchen in `boardPiece.ts` eine Kollisionsform (`k.solid`, `k.disc`), sonst fährt der Roboter hindurch. Danach mit `pruef.karte()` prüfen, ob noch jede Ecke erreichbar ist: Gassen brauchen mindestens 1 cm.
+- Bauteile sollen den linken und hinteren Feldrand nicht genau berühren. Die Höhenkarte setzt sich dort nach außen fort und schneidet den Staubwall ab.
 - Die Seite steht auf `noindex`, bis alles fertig ist (`page.tsx`).
 
 ## Einstieg in Etappe 2
@@ -151,4 +155,4 @@ So greift es ineinander:
 - Spielstand: `DustField.snapshot()` und `restore()` packen die Staubkarte bereits klein, sind aber noch nirgends angeschlossen und ungetestet.
 - Upgrades: Saugkraft, Tank und Tempo stecken als Zahlen in `balance.ts`. Sie werden direkt gelesen und brauchen eine veränderliche Kopie pro Spielstand.
 - Helfer: `Robot` nimmt Eingaben als `RobotInput`. `pilot` in `_pruefung/seite.js` zeigt eine Wegsuche, die funktioniert.
-- Kamera: Hinter hohen Bauteilen wie dem Arbeitsspeicher ist der Roboter kurz verdeckt, bis die Kamera gestiegen ist. Im Tower mit großer Grafikkarte reicht das nicht; dort Bauteile im Blickfeld ausblenden.
+- Kamera: Verdeckt ein Bauteil den Roboter, steigt sie. Überragt es ihn um mehr als 2 cm, bekommt es zusätzlich ein weiches Guckloch (`peek` in `cameraRig.ts`, `GLSL_PEEK` in `glsl.ts`). Das ist für die große Grafikkarte im Tower schon vorbereitet; es wirkt auf alles mit dem Bauteil-Material.

@@ -306,7 +306,8 @@ export class Robot {
     let dir = Math.atan2(-dx, -dz);
     const rel = clamp(wrapAngle(dir - this.yaw), -2.15, 2.15);
     dir = this.yaw + rel;
-    const min = 0.72 + 0.1 * smoothstep(0.3, 0, Math.abs(rel)) + 0.12 * smoothstep(1.2, 2.1, Math.abs(rel));
+    const room = (a: number) => 0.72 + 0.1 * smoothstep(0.3, 0, Math.abs(a)) + 0.12 * smoothstep(1.2, 2.1, Math.abs(a));
+    const min = room(rel);
     d = Math.max(d, min);
     dx = -Math.sin(dir) * d;
     dz = -Math.cos(dir) * d;
@@ -314,13 +315,14 @@ export class Robot {
     // links und hinten steht der Staubwall, dahinter gibt es nichts zu saugen
     const g = { x: Math.max(p.x + dx, f.rect.x0 + 0.3), z: Math.max(p.z + dz, f.rect.z0 + 0.3) };
     this.slide(g, f);
+    const wall = (x: number, z: number, h: number) => f.maxAround(x, z, RIM + 0.015) > p.y + h;
     let gx = g.x, gz = g.z;
     for (let i = 0; i < 14; i++) {
       const top = f.maxAround(gx, gz, 0.17);
       const wy = top + DIM.wrist.y + 0.05 - s.y;
       const reach = Math.sqrt(Math.max(0.05, ARM * ARM - wy * wy));
       const ex = gx - s.x, ez = gz - s.z, e = Math.hypot(ex, ez);
-      const tooHigh = top > p.y + BALANCE.suction.reachUp;
+      const tooHigh = wall(gx, gz, BALANCE.suction.reachUp);
       const lim = Math.min(BALANCE.suction.reach, reach);
       if (e <= lim && !tooHigh) break;
       const k = tooHigh ? Math.max(0.3, (e - 0.09) / e) : lim / e;
@@ -332,16 +334,38 @@ export class Robot {
         break;
       }
     }
-    this.aim.x = damp(this.aim.x, gx, 17, dt);
-    this.aim.z = damp(this.aim.z, gz, 17, dt);
-    const top = f.maxAround(this.aim.x, this.aim.z, RIM);
+    if (wall(gx, gz, BALANCE.suction.reachUp)) {
+      // Kein Platz vor der Wand: seitlich ausweichen, möglichst dort, wo die Düse schon ist
+      const side = wrapAngle(Math.atan2(-(this.aim.x - p.x), -(this.aim.z - p.z)) - this.yaw) - rel;
+      let best = Infinity;
+      for (let i = 1; i <= 28; i++) {
+        const step = Math.ceil(i / 2) * 0.15 * (i % 2 ? 1 : -1), a = rel + step;
+        const x = p.x - Math.sin(this.yaw + a) * room(a), z = p.z - Math.cos(this.yaw + a) * room(a);
+        const cost = Math.abs(step) + (step * side < 0 ? 0.4 : 0);
+        if (Math.abs(a) > 2.15 || cost >= best || !f.inside(x, z, 0.3) || wall(x, z, BALANCE.suction.reachUp)) continue;
+        best = cost;
+        gx = x;
+        gz = z;
+      }
+    }
+    const ox = this.aim.x, oz = this.aim.z;
+    // über Stecker und Hebel hebt er die Düse hinweg, durch höhere Wände darf sie nicht gleiten
+    const over = 1.9;
+    for (let t = 1 - Math.exp(-17 * dt); ; t = Math.min(1, t + 0.2)) {
+      this.aim.x = lerp(ox, gx, t);
+      this.aim.z = lerp(oz, gz, t);
+      if (t >= 1 || !wall(this.aim.x, this.aim.z, over)) break;
+    }
+    const top = Math.min(f.maxAround(this.aim.x, this.aim.z, RIM), p.y + over);
     this.nozzleRest = top;
     const lift = input.suck ? 0.028 : 0.17;
-    // vor Kanten rechtzeitig anheben
-    const ahead = f.maxAround(this.aim.x + (gx - this.aim.x) * 0.6, this.aim.z + (gz - this.aim.z) * 0.6, RIM);
+    // vor Kanten rechtzeitig anheben, auch wenn das Fahrwerk den Arm mitnimmt
+    const soon = this.speed * 0.16;
+    const ahead = f.maxAround(this.aim.x + (gx - this.aim.x) * 0.6 + fw.x * soon, this.aim.z + (gz - this.aim.z) * 0.6 + fw.z * soon, RIM);
     const goal = Math.max(top, Math.min(ahead, p.y + BALANCE.suction.reachUp)) + lift;
     this.aim.y = goal > this.aim.y ? damp(this.aim.y, goal, 24, dt) : damp(this.aim.y, goal, 11, dt);
-    if (this.aim.y < top + 0.02) this.aim.y = top + 0.02;
+    // steigt schnell, aber nie ruckartig
+    if (this.aim.y < top + 0.02) this.aim.y = Math.min(top + 0.02, this.aim.y + 13 * dt);
     this.nozzle.copy(this.aim);
 
     // ---- Kinematik (im Rumpfsystem) ----

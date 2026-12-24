@@ -36,6 +36,9 @@ export function createShared() {
     uNozR: { value: 0.3 },
     /** Roboter: Position (Bereich) + Radius, für den Kontaktschatten */
     uBot: { value: new THREE.Vector4(0, -100, 0, 0.5) },
+    /** Guckloch durch Bauteile vor dem Roboter: xyz = Roboter, w = Öffnung 0..1; B = Düse */
+    uPeekA: { value: new THREE.Vector4(0, -100, 0, 0) },
+    uPeekB: { value: new THREE.Vector3(0, -100, 0) },
     /** Leistung der Leuchtelemente */
     uPower: { value: new Float32Array(POWER_SLOTS) },
     uGlowPos: { value: Array.from({ length: GLOW_SLOTS }, () => new THREE.Vector4(0, -100, 0, 1)) },

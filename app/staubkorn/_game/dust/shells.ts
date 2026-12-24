@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Quality } from '../config/quality';
-import { clamp, smoothstep } from '../core/math';
-import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_UTIL } from '../render/glsl';
+import { clamp, lerp, smoothstep } from '../core/math';
+import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_PEEK, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
 import type { Collider, Heightfield } from '../world/heightfield';
 
@@ -34,11 +34,15 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
       }
     return h;
   };
+  // Zur Platinenkante hin wird der Staub dünner. Der hohe Wall im Umland braucht dafür einen langen Hang
+  const rim = (x: number, z: number) => {
+    const gap = Math.min(rect.x1 - x, rect.z1 - z), short = smoothstep(0, 0.12, gap);
+    return lerp(short, smoothstep(0, 1.5, gap), smoothstep(0, 0.9, Math.max(rect.x0 - x, rect.z0 - z)));
+  };
   for (let j = 0; j <= nz; j++)
     for (let i = 0; i <= nx; i++) {
       const x = rect.x0 + (i / nx) * (rect.x1 - rect.x0), z = rect.z0 + (j / nz) * (rect.z1 - rect.z0);
-      const edge = Math.min(1, smoothstep(0, 0.12, rect.x1 - x), smoothstep(0, 0.12, rect.z1 - z));
-      vert(x, z, -1 - lifted(x, z), edge);
+      vert(x, z, -1 - lifted(x, z), rim(x, z));
     }
   const tall = (x: number, z: number) => field.at(clamp(x, rect.x0, rect.x1), clamp(z, rect.z0, rect.z1)) > 0.22;
   for (let j = 0; j < nz; j++)
@@ -53,7 +57,11 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
     const patch = (x0: number, z0: number, x1: number, z1: number, step: number) => {
       const n = Math.max(1, Math.round((x1 - x0) / step)), m = Math.max(1, Math.round((z1 - z0) / step));
       const b = pos.length / 3;
-      for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) vert(x0 + (i / n) * (x1 - x0), z0 + (j / m) * (z1 - z0), -1, 1);
+      for (let j = 0; j <= m; j++)
+        for (let i = 0; i <= n; i++) {
+          const x = x0 + (i / n) * (x1 - x0), z = z0 + (j / m) * (z1 - z0);
+          vert(x, z, -1, rim(x, z));
+        }
       for (let j = 0; j < m; j++)
         for (let i = 0; i < n; i++) {
           const a = b + j * (n + 1) + i;
@@ -142,12 +150,14 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
     fragmentShader: /* glsl */ `
       varying vec3 vZ; varying vec3 vW; varying float vL; varying float vBase; varying float vEdge; varying float vD; varying vec2 vSl;
       uniform float uTime;
-      ${GLSL_UTIL}${GLSL_DUST}${GLSL_AO}${GLSL_LIGHT}
+      ${GLSL_UTIL}${GLSL_DUST}${GLSL_AO}${GLSL_LIGHT}${GLSL_PEEK}
       const float FS = 0.56;
       void main(){
         vec3 st = dustState(vZ.xz);
         float m = st.x;
         if (m < 0.05 || vD < 0.006 || (vBase < 0.0 ? st.z > 0.24 : abs(st.z - vBase) > 0.09)) discard;
+        // Staub auf ausgeschnittenen Bauteilen verschwindet mit; der Boden bleibt
+        if (uPeekA.w > 0.0 && vBase > 0.0) { vec2 hole = peek(vW); if (max(hole.x, hole.y) < skIgn(gl_FragCoord.xy)) discard; }
         // Sog: Faserspitzen lehnen sich flatternd zur Düse
         vec2 toN = uNoz.xz - vZ.xz;
         float dn = length(toN) + 1e-3;

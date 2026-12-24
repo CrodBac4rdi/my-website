@@ -62,6 +62,7 @@ export class Game {
   private readonly perf = { sum: 0, n: 0, rest: 0, ceil: Infinity, patience: 0 };
   private readonly touch = isTouchDevice();
   private goal = FRAME.fast;
+  private fps = 0;
   private gone = false;
   private css = { w: 1, h: 1 };
   private wow = 0;
@@ -124,7 +125,7 @@ export class Game {
       if (code === 'KeyV' && down) this.toggleWipe();
     };
     this.prevNozzle.copy(this.robot.nozzle);
-    this.rig.snap(this.robot.pos.x, this.robot.pos.y, this.robot.pos.z);
+    this.rig.snap(this.robot.pos.x, this.robot.pos.y, this.robot.pos.z, content.field.rect);
     if (this.calm) this.intro = 99;
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(canvas);
@@ -226,6 +227,7 @@ export class Game {
     p.sum += Math.min(ms, 250);
     if (++p.n < 45 && p.sum < 2000) return;
     const avg = p.sum / p.n;
+    this.fps = 1000 / avg;
     p.sum = p.n = 0;
     if (p.rest > 0) {
       p.rest--;
@@ -313,6 +315,8 @@ export class Game {
     shared.uNoz.value.set(robot.nozzle.x, robot.nozzle.y, robot.nozzle.z, robot.suction * (full ? 0.35 : 1));
     shared.uNozR.value = BALANCE.suction.radius;
     shared.uBot.value.set(robot.pos.x, robot.pos.y, robot.pos.z, 0.56);
+    shared.uPeekA.value.set(robot.pos.x, robot.pos.y + 0.42, robot.pos.z, rig.peek);
+    shared.uPeekB.value.set(robot.nozzle.x, robot.nozzle.y + 0.12, robot.nozzle.z);
     this.lights(dt, full);
     this.publish(dt);
   }
@@ -320,7 +324,9 @@ export class Game {
   private pick(x: number, y: number): { x: number; z: number } | null {
     this.ray.setFromCamera(this.ndc.set(x, y), this.stage.camera);
     const { origin: o, direction: d } = this.ray.ray;
-    const hit = this.stage.content.field.raycast(o.x, o.y, o.z, d.x, d.y, d.z, 40);
+    // durchs Guckloch zielt man auf das, was dahinter liegt
+    const over = this.rig.peek > 0.5 ? this.robot.pos.y + 2 : Infinity;
+    const hit = this.stage.content.field.raycast(o.x, o.y, o.z, d.x, d.y, d.z, 40, over);
     if (hit) return { x: hit.x, z: hit.z };
     if (d.y > -0.02) return null;
     const t = -o.y / d.y;
@@ -582,7 +588,10 @@ export class Game {
     const v = this.mark.set(dock.x, 1.7, dock.z).project(this.stage.camera);
     const behind = v.z > 1 ? -1 : 1;
     const sx = (v.x * behind * 0.5 + 0.5) * w, sy = (0.5 - v.y * behind * 0.5) * h;
-    const x = clamp(sx, 74, w - 74), y = clamp(sy, 90, h - 120);
+    const x = clamp(sx, 74, w - 74);
+    // an den Seiten unterhalb von Tankanzeige und Depotstand bleiben
+    const top = x > 190 && x < w - 170 ? 90 : h > 480 ? 260 : 184;
+    const y = clamp(sy, top, Math.max(top, h - 120));
     const off = Math.hypot(sx - x, sy - y);
     return { x, y, angle: off > 12 || behind < 0 ? Math.atan2(sy - y, sx - x) - Math.PI / 2 : 0 };
   }
@@ -614,7 +623,7 @@ export class Game {
 
   get stats() {
     const i = this.renderer.info;
-    return { calls: i.render.calls, tris: i.render.triangles, quality: this.q.name, scale: this.scale, eased: this.stage.eased, size: this.stage.pipeline.size.toArray(), tank: this.tank, bank: this.bank, cleaned: clamp01(this.stage.dust.cleaned) };
+    return { fps: this.fps, calls: i.render.calls, tris: i.render.triangles, quality: this.q.name, scale: this.scale, eased: this.stage.eased, size: this.stage.pipeline.size.toArray(), tank: this.tank, bank: this.bank, cleaned: clamp01(this.stage.dust.cleaned) };
   }
 
   dispose() {

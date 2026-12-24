@@ -31,6 +31,7 @@ export interface Collider {
   cut?: boolean;
 }
 
+/** Höher reicht die Höhenkarte in der Textur nicht (8 Bit in Schritten von 0,1 mm) */
 export const HEIGHT_MAX = 2.55;
 
 /** Höhenkarte eines Bereichs, Raster in x/z. */
@@ -40,6 +41,8 @@ export class Heightfield {
   readonly h: Float32Array;
   readonly region: Uint8Array;
   readonly dusty: Float32Array;
+  /** höchster Punkt im ganzen Bereich */
+  top = 0;
 
   constructor(readonly rect: Rect, readonly cell: number) {
     this.nx = Math.round((rect.x1 - rect.x0) / cell);
@@ -50,6 +53,7 @@ export class Heightfield {
   }
 
   stamp(c: Collider) {
+    this.top = Math.max(this.top, c.y1);
     const { rect, cell, nx, nz } = this;
     const cos = Math.cos(c.rot), sin = Math.sin(c.rot);
     const hw = c.w / 2, hd = c.kind === 'cyl' ? c.w / 2 : c.d / 2;
@@ -118,14 +122,19 @@ export class Heightfield {
     return m;
   }
 
-  /** Erster Treffer eines Strahls mit der Oberfläche; null = daneben. */
-  raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxT: number): { x: number; y: number; z: number; t: number } | null {
+  /** Erster Treffer eines Strahls mit der Oberfläche; null = daneben. Durch alles, was höher als `over` ist, geht er hindurch. */
+  raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxT: number, over = Infinity): { x: number; y: number; z: number; t: number } | null {
     let t = 0;
-    if (oy > HEIGHT_MAX && dy < 0) t = (HEIGHT_MAX - oy) / dy;
+    if (oy > this.top && dy < 0) t = (this.top - oy) / dy;
     let prev = t;
     while (t < maxT) {
       const y = oy + dy * t;
       const x = ox + dx * t, z = oz + dz * t;
+      if (over < Infinity && this.maxAround(x, z, this.cell * 1.5) > over) {
+        prev = t;
+        t += 0.03;
+        continue;
+      }
       const g = this.at(x, z);
       if (y <= g) {
         let a = prev, b = t;

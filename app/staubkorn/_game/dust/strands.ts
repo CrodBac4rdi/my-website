@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Quality } from '../config/quality';
 import { makeRng, smoothstep } from '../core/math';
-import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_THIN, GLSL_UTIL } from '../render/glsl';
+import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_PEEK, GLSL_THIN, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
 import type { DustField } from './dustField';
 
@@ -106,7 +106,7 @@ export class Strands {
         attribute vec4 aRoot; attribute vec4 aShape; attribute vec4 aLook;
         uniform float uTime; uniform float uPx;
         varying vec3 vCol; varying float vCov;
-        ${GLSL_UTIL}${GLSL_DUST}${GLSL_AO}${GLSL_LIGHT}${GLSL_FIBER_LIGHT}
+        ${GLSL_UTIL}${GLSL_DUST}${GLSL_AO}${GLSL_LIGHT}${GLSL_FIBER_LIGHT}${GLSL_PEEK}
         vec3 curve(float t){
           float s = t * aRoot.w, k = aShape.x, a = aRoot.z;
           vec2 p = abs(k) > 0.02 ? aRoot.xy + vec2(sin(a + k * s) - sin(a), cos(a) - cos(a + k * s)) / k : aRoot.xy + vec2(cos(a), sin(a)) * s;
@@ -144,6 +144,7 @@ export class Strands {
           float px = distance(cameraPosition, w.xyz) * uPx;
           float hw = max(w0, px * 0.62);
           vCov = clamp(w0 / hw, 0.0, 1.0) * (1.0 - gone);
+          if (uPeekA.w > 0.0 && a.y > 0.3) { vec2 hole = peek(w.xyz); vCov *= max(hole.x, hole.y); }
           w.xyz += S * position.y * hw * (1.0 - gone);
           float h = aLook.x;
           vec3 alb = h < 1.0 ? mix(vec3(0.17, 0.16, 0.15), vec3(0.40, 0.365, 0.325), h)

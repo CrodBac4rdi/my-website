@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useSyncExternalStore, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import type { Game } from '../game/game';
 import type { HudState } from '../game/hud';
 import type { Stick } from '../game/input';
@@ -96,7 +96,10 @@ function Overlay({ game, touch, teach }: { game: Game; touch: boolean; teach: bo
       el.style.opacity = m ? '1' : '0';
       if (m) {
         el.style.transform = `translate(${m.x}px, ${m.y}px)`;
-        (el.lastElementChild as HTMLElement).style.transform = `rotate(${m.angle}rad) translate(0, 21px)`;
+        // Pfeil sitzt außen am Schild, egal in welche Richtung er zeigt
+        const sign = el.firstElementChild as HTMLElement;
+        const r = Math.min(sign.offsetWidth / 2 / Math.abs(Math.sin(m.angle)), sign.offsetHeight / 2 / Math.abs(Math.cos(m.angle))) + 4;
+        (el.lastElementChild as HTMLElement).style.transform = `rotate(${m.angle}rad) translate(0, ${r}px)`;
       }
     };
     tick();
@@ -112,6 +115,19 @@ function Overlay({ game, touch, teach }: { game: Game; touch: boolean; teach: bo
       </div>
     </div>
   );
+}
+
+/** `?fps` in der Adresse: Messwerte zum Vergleichen echter Geräte. */
+function Meter({ game }: { game: Game }) {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    const id = setInterval(() => {
+      const { fps, quality, size, eased } = game.stats;
+      setText(`${Math.round(fps)} fps, ${quality}, ${size.join(' × ')}${eased ? `, Sparstufe ${eased}` : ''}`);
+    }, 500);
+    return () => clearInterval(id);
+  }, [game]);
+  return <p className="absolute bottom-0 left-0 whitespace-nowrap bg-[#10111d] pb-[max(2px,env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] pr-2 pt-0.5 text-xs tabular-nums">{text}</p>;
 }
 
 const button =
@@ -132,6 +148,7 @@ export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) 
       <div className="absolute right-0 top-0 h-52 w-80 sm:h-64 sm:w-[30rem]" style={corner('right')} />
       <div className={`absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#07080a]/75 to-transparent transition-opacity duration-500 ${teach || s.wiping ? 'opacity-100' : 'opacity-0'}`} />
       <Overlay game={game} touch={s.touch} teach={teach} />
+      {/[?&]fps\b/.test(window.location.search) && <Meter game={game} />}
       <div
         className="absolute inset-0 flex flex-col justify-between"
         style={{ padding: 'max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))' }}

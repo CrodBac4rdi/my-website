@@ -152,10 +152,12 @@
       fahrt = richtung ? [richtung[0] / l, richtung[1] / l] : [0, 0];
       return true;
     };
+    /** Steuerung wieder an Maus, Tasten und Finger übergeben */
     const stopp = () => {
       saugen(false);
-      fahrt = [0, 0];
-      aim = null;
+      delete g.pick;
+      delete g.input.drive;
+      g.input.cursor = null;
     };
     return { steuern, stopp, stand };
   };

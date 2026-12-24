@@ -50,7 +50,7 @@ export class Tufts {
   private readonly rng = makeRng(99);
   readonly tex: THREE.Texture;
 
-  constructor(shared: Shared, private readonly count: number) {
+  constructor(shared: Shared, readonly count: number) {
     this.tex = makeTuftTexture(512);
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
@@ -151,10 +151,10 @@ export class Tufts {
     }
   }
 
-  /** Einzelne Fluse in Richtung (dx, dz) davonwehen */
+  /** Fetzen in Richtung (dx, dz) davonwehen, groß genug für die Totale */
   fling(x: number, y: number, z: number, dx: number, dz: number, time: number) {
-    const d = this.rng.range(1.6, 4.5);
-    this.put({ x, y, z }, 1, { x: x + dx * d, y: y + this.rng.range(0.4, 2.8), z: z + dz * d }, time, this.rng.range(0.9, 2), this.rng.range(0.04, 0.12));
+    const d = this.rng.range(2, 6), s = this.rng();
+    this.put({ x, y, z }, 1, { x: x + dx * d, y: y + this.rng.range(0.4, 2.8), z: z + dz * d }, time, this.rng.range(0.9, 1.9), 0.06 + 0.24 * s * s);
   }
 
   dispose() {

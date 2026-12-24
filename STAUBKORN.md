@@ -59,8 +59,8 @@ Branch: `claude/awesome-bohr-saf8yg`, nie direkt auf `main`.
 - **Spielfeld:** die rechte untere Ecke eines ATX-Mainboards, 16 × 12,5 cm. PCIe-Steckplätze, SSD-Kühler mit Rampe, Arbeitsspeicher, Chipsatz-Kühler mit 40-mm-Lüfter, SATA, Netzteilstecker, Knopfzelle, Taster, Diagnose-LEDs, Pfostenstecker und Hunderte SMD-Teile. Links und hinten begrenzt ein Staubwall das Feld.
 - **Staub:** dicker Filz mit echter Saugspur, einzelne Haare und Fasern, 14 Wollmäuse, die zur Düse rollen, fliegende Flusen, Teilchen im Licht, Staubfilm auf jedem Bauteil.
 - **Roboter:** Radaufhängung, zweigliedriger Arm mit Glastrichter und Bürstenkranz, Faltenschlauch, Tank mit Zyklon, ein Auge mit Lidern und Stimmungen.
-- **Ablauf:** saugen, vollen Tank am Depot leeren, Bauteile laufen wieder an und geben einen Bonus. Sind 95 % geschafft und der Lüfter läuft, bläst eine Druckwelle den Rest weg. Dauer 6 bis 7 Minuten.
-- **Vorher/Nachher:** Knopf oder Taste V, die Naht folgt Maus oder Finger.
+- **Ablauf:** Die Kamera fliegt über die verstaubte Platine zum Roboter. Saugen, vollen Tank am Depot leeren, Bauteile laufen wieder an und geben einen Bonus. Sind 95 % geschafft und der Lüfter läuft, zieht die Kamera zurück und eine Druckwelle bläst den Rest weg. Dauer 6 bis 7 Minuten.
+- **Vorher/Nachher:** Knopf oder Taste V, die Naht folgt Maus oder Finger. Nach dem Finale vergleicht sie die ganze Platine.
 
 | | PC | iPhone |
 | --- | --- | --- |
@@ -74,11 +74,11 @@ Branch: `claude/awesome-bohr-saf8yg`, nie direkt auf `main`.
 2. **Das Licht war flach und grau.** Jetzt wirft ein unsichtbares Gehäuse Fensterkreuz-Schatten, warmes Hauptlicht trifft auf kühles Umgebungslicht.
 3. **Saugen hatte keine Wucht.** Jetzt heben sich Flusen aus dem Filz und fliegen in die Düse, im Trichter und im Tank kreist ein Wirbel, Wollmäuse beulen den Schlauch aus.
 
-Außerdem behoben: Am Rand verschwand Staub in langen Streifen und die Platinenschrift stand dort gespiegelt; Kleinteile ragten sauber aus dem Filz; der Roboter fuhr durch die Speicherriegel; Audio-Ecke und SSD-Kühler waren nicht erreichbar; die Kamera verlor den Roboter hinter Bauteilen; Anzeigen waren auf hellem Staub schlecht lesbar; Safari meldet höchstens 4 Prozessorkerne, deshalb wäre jedes iPhone auf der unscharfen Sparstufe gelandet.
+Außerdem behoben: Am Rand verschwand Staub in langen Streifen und die Platinenschrift stand dort gespiegelt; Kleinteile ragten sauber aus dem Filz; der Roboter fuhr durch die Speicherriegel; Audio-Ecke und SSD-Kühler waren nicht erreichbar; die Kamera verlor den Roboter hinter Bauteilen; das Finale zeigte nur eine dunkle Ecke statt der sauberen Platine; Anzeigen waren auf hellem Staub schlecht lesbar; Safari meldet höchstens 4 Prozessorkerne, deshalb wäre jedes iPhone auf der unscharfen Sparstufe gelandet.
 
 ### Geprüft
 
-- Echte Eingaben auf dem Produktions-Build: PC 13 von 13, Touch 8 von 8 Prüfungen bestanden, keine Fehler in der Konsole.
+- Echte Eingaben auf dem Produktions-Build: PC 13 von 13, Touch 8 von 8, Einstieg und Finale 7 von 7 Prüfungen bestanden (auch mit reduzierter Bewegung), keine Fehler in der Konsole.
 - Automatischer Spieler schafft das ganze Feld samt Finale.
 - `npx tsc --noEmit`, `npx eslint app/staubkorn` und `npm run build` laufen durch. `npm run lint` meldet weiterhin 83 ältere Probleme außerhalb des Spiels.
 - **Nicht prüfbar in der Cloud:** echte Bildraten und Safari auf einem echten iPhone, hier gibt es nur Software-Grafik.
@@ -110,7 +110,7 @@ Prüfwerkzeuge in `app/staubkorn/_pruefung/` (brauchen das in der Cloud vorinsta
 node app/staubkorn/_pruefung/bild.mjs bild.png "pruef.automatik(40); pruef.zeig()"
 node app/staubkorn/_pruefung/bild.mjs - "pruef.automatik()" --q low --groesse 480x270   # spielt alles durch
 node app/staubkorn/_pruefung/bild.mjs karte.png "pruef.karte()" --q low --groesse 1300x1000  # was ist befahrbar, was bleibt staubig?
-node app/staubkorn/_pruefung/eingabe.mjs pc                                             # auch: touch
+node app/staubkorn/_pruefung/eingabe.mjs pc                                             # auch: touch, finale, finale --ruhig
 node app/staubkorn/_pruefung/film.mjs clip.mp4 "pruef.lauf(3)" "pruef.ziel(Math.sin(t), 2); pruef.saugen(true)" --sek 4
 ```
 
@@ -156,4 +156,5 @@ So greift es ineinander:
 - Spielstand: `DustField.snapshot()` und `restore()` packen die Staubkarte bereits klein, sind aber noch nirgends angeschlossen und ungetestet.
 - Upgrades: Saugkraft, Tank und Tempo stecken als Zahlen in `balance.ts`. Sie werden direkt gelesen und brauchen eine veränderliche Kopie pro Spielstand.
 - Helfer: `Robot` nimmt Eingaben als `RobotInput`. `pilot` in `_pruefung/seite.js` zeigt eine Wegsuche, die funktioniert.
+- Totale: `rig.overview(an, Sekunden)` zeigt den ganzen Bereich, für Einstieg und Finale. Sie rechnet mit einem liegenden Feld; Case 5 (Wand) braucht dort eine eigene Blickrichtung.
 - Kamera: Verdeckt ein Bauteil den Roboter, steigt sie. Überragt es ihn um mehr als 2 cm, bekommt es zusätzlich ein weiches Guckloch (`peek` in `cameraRig.ts`, `GLSL_PEEK` in `glsl.ts`). Das ist für die große Grafikkarte im Tower schon vorbereitet; es wirkt auf alles mit dem Bauteil-Material.

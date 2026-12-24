@@ -16,12 +16,13 @@ export function starte() {
   return chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 }
 
-export async function oeffne(browser, url, { geraet, groesse = geraet ? undefined : '1280x720', dpr } = {}) {
+export async function oeffne(browser, url, { geraet, groesse = geraet ? undefined : '1280x720', dpr, ruhig } = {}) {
   const [width, height] = (groesse ?? '').split('x').map(Number);
   const context = await browser.newContext({
     ...(geraet && devices[geraet]),
     ...(groesse && { viewport: { width, height } }),
     ...(dpr && { deviceScaleFactor: Number(dpr) }),
+    ...(ruhig && { reducedMotion: 'reduce' }),
   });
   const page = await context.newPage();
   const fehler = [];

@@ -2,11 +2,12 @@
  * Echte Eingaben wie von einem Menschen, das Spiel läuft dabei normal:
  *   node app/staubkorn/_pruefung/eingabe.mjs pc
  *   node app/staubkorn/_pruefung/eingabe.mjs touch --url http://localhost:3100
- * Beide dürfen gleichzeitig laufen. Rückgabewert 1, sobald etwas fehlschlägt.
+ *   node app/staubkorn/_pruefung/eingabe.mjs finale          # Zusatz --ruhig: reduzierte Bewegung
+ * Alle dürfen gleichzeitig laufen. Rückgabewert 1, sobald etwas fehlschlägt.
  */
 import { angaben, oeffne, starte } from './browser.mjs';
 
-const { values: o, positionals: [art = 'pc'] } = angaben({ url: { type: 'string', default: 'http://localhost:3000' } });
+const { values: o, positionals: [art = 'pc'] } = angaben({ url: { type: 'string', default: 'http://localhost:3000' }, ruhig: { type: 'boolean', default: false } });
 const browser = await starte();
 let schlecht = 0;
 const pruefe = (name, gut, wert = '') => {
@@ -14,11 +15,11 @@ const pruefe = (name, gut, wert = '') => {
   console.log(`${gut ? 'OK  ' : 'FEHL'} ${name} ${wert}`);
 };
 
-const { page, context, fehler } = await oeffne(browser, `${o.url}/staubkorn?debug&q=low`, art === 'touch' ? { geraet: 'iPhone 13', groesse: '320x480', dpr: 1 } : { groesse: '480x270' });
+const { page, context, fehler } = await oeffne(browser, `${o.url}/staubkorn?debug&q=low`, art === 'touch' ? { geraet: 'iPhone 13', groesse: '320x480', dpr: 1 } : { groesse: '480x270', ruhig: o.ruhig });
 const lies = () =>
   page.evaluate(() => {
     const g = window.__staubkorn;
-    return { x: g.robot.pos.x, z: g.robot.pos.z, dx: g.robot.nozzle.x, dz: g.robot.nozzle.z, yaw: g.rig.yaw, zoom: g.rig.zoom, tank: g.tank, sog: g.robot.suction, t: g.time, tipps: g.hud.state.hints, naht: g.stage.shared.uWipe.value };
+    return { x: g.robot.pos.x, z: g.robot.pos.z, dx: g.robot.nozzle.x, dz: g.robot.nozzle.z, yaw: g.rig.yaw, zoom: g.rig.zoom, tank: g.tank, sog: g.robot.suction, t: g.time, tipps: g.hud.state.hints, naht: g.stage.shared.uWipe.value, weit: g.rig.wide, fertig: g.hud.state.done, sauber: g.stage.dust.cleaned };
   });
 const bis = async (wenn, ms = 12_000) => {
   const ende = Date.now() + ms;
@@ -118,9 +119,42 @@ const touch = async (a) => {
   pruefe('Seite scrollt nicht', (await page.evaluate(() => window.scrollY)) === 0);
 };
 
+const finale = async () => {
+  const { mouse, keyboard } = page;
+  let s = await lies();
+  pruefe(o.ruhig ? 'Einstieg ohne Kamerafahrt' : 'Einstieg beginnt in der Totale', o.ruhig ? s.weit === 0 : s.weit > 0, s.weit.toFixed(2));
+  // im Zeitraffer durchspielen
+  await page.evaluate(() => {
+    window.pruef.automatik(600);
+    for (let i = 0; i < 300; i++) window.__staubkorn.step(1 / 60);
+  });
+  s = await bis((s) => s.weit === 1);
+  pruefe('Finale zeigt die ganze Platine', s.fertig && s.weit === 1 && s.sauber > 0.99, `${(s.sauber * 100).toFixed(1)} % sauber`);
+  await keyboard.down('KeyW');
+  s = await bis((s) => s.weit === 0);
+  await keyboard.up('KeyW');
+  pruefe('Fahren holt die Kamera zurück', s.weit === 0);
+  await page.getByRole('button', { name: 'Vorher zeigen' }).click();
+  s = await bis((s) => s.weit === 1);
+  pruefe('Vergleich zeigt die ganze Platine', s.weit === 1);
+  await mouse.move(330, 133);
+  await page.waitForTimeout(2000);
+  const rechts = await lies();
+  await mouse.move(150, 133);
+  await mouse.down();
+  await mouse.up();
+  s = await bis((s) => s.naht < rechts.naht - 2);
+  pruefe('Naht folgt der Maus, auch nach einem Klick', s.naht < rechts.naht - 2 && s.weit === 1, `${rechts.naht.toFixed(2)} → ${s.naht.toFixed(2)}`);
+  await page.getByRole('button', { name: 'Nachher zeigen' }).click();
+  await page.getByRole('button', { name: 'Neu verstauben' }).click();
+  await page.waitForFunction(() => window.__staubkorn?.ready && !window.__staubkorn.hud.state.done, null, { timeout: 60_000 });
+  s = await lies();
+  pruefe('Neu verstauben beginnt von vorn', s.sauber < 0.01 && s.tank === 0);
+};
+
 try {
-  await bis((s) => s.t > 1.4);
-  await (art === 'touch' ? touch : pc)(await lies());
+  if (art !== 'finale') await bis((s) => s.t > 1.6);
+  await { pc, touch, finale }[art](await lies());
   pruefe('Keine Fehler in der Konsole', fehler.length === 0, fehler.slice(0, 3).join(' | '));
 } finally {
   await browser.close();

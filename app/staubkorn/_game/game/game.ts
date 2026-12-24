@@ -118,7 +118,8 @@ export class Game {
     this.input = new Input(canvas);
     this.input.onAction = (k) => {
       this.started = true;
-      this.showcase = false;
+      // Klicken gehört beim Vergleichen zur Naht, nicht zum Roboter
+      if (k !== 'suck' || !this.wipe.on) this.show(false);
       this.hud.hintDone(k);
     };
     this.input.onKey = (code, down) => {
@@ -126,7 +127,13 @@ export class Game {
     };
     this.prevNozzle.copy(this.robot.nozzle);
     this.rig.snap(this.robot.pos.x, this.robot.pos.y, this.robot.pos.z, content.field.rect);
+    this.rig.still = this.calm;
     if (this.calm) this.intro = 99;
+    else {
+      // Los geht es mit dem Blick auf alles, was zu tun ist
+      this.rig.overview(true, 0);
+      this.rig.overview(false, 3);
+    }
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(canvas);
     this.fit();
@@ -147,10 +154,8 @@ export class Game {
   }
 
   private checkDepth() {
-    const { camera, pipeline } = this.stage, p = this.robot.pos;
-    const v = this.mark.set(p.x, p.y + 0.35, p.z).applyMatrix4(camera.matrixWorldInverse), distance = -v.z;
-    v.applyMatrix4(camera.projectionMatrix);
-    if (pipeline.depthWorks(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, distance)) return;
+    const { camera, pipeline } = this.stage;
+    if (pipeline.depthWorks(0.5, 0.5, camera.position.distanceTo(this.rig.target))) return;
     pipeline.dropMsaa();
     this.stage.shared.uGrain.value = 1;
     this.draw();
@@ -263,18 +268,13 @@ export class Game {
     rig.zoom = clamp(rig.zoom * input.zoom, 0.55, 1.9);
     input.turn = input.tilt = 0;
     input.zoom = 1;
-    if (this.intro < 3) {
-      this.intro += dt;
-      const e = 1 - smoothstep(0.1, 2.6, this.intro);
-      rig.zoom = 1 + 0.9 * e;
-      rig.tilt = 0.38 * e;
-    }
+    if (this.intro < 3) this.intro += dt;
 
     // Eingabe → Weltrichtung
     const d = input.drive();
     const c = Math.cos(rig.yaw), s = Math.sin(rig.yaw);
     const cmd: RobotInput = { moveX: d.x * c - d.y * s, moveZ: -d.x * s - d.y * c, aim: null, suck: false };
-    const awake = this.intro > 1.0;
+    const awake = this.intro > 1.5;
     if (!awake) cmd.moveX = cmd.moveZ = 0;
     else if (input.touch) {
       const r = input.right;
@@ -474,7 +474,7 @@ export class Game {
     } else {
       this.hud.set({ done: true });
       this.finale = 0.001;
-      this.showcase = true;
+      this.show(true);
       content.finaleSlots.forEach((slot, i) => power.turnOn(slot, 0.9, 0.4 + i * 0.5));
       this.hud.toast('Bereich sauber', 250);
       this.bank += 250;
@@ -482,7 +482,14 @@ export class Game {
     }
   }
 
-  /** Finale: Vom Lüfter aus läuft eine Druckwelle über die Platine, danach kreist die Kamera. */
+  /** Totale der ganzen Platine, bis wieder jemand steuert */
+  private show(on: boolean) {
+    if (on === this.showcase) return;
+    this.showcase = on;
+    this.rig.overview(on, on ? 2.6 : 1.2);
+  }
+
+  /** Finale: Die Kamera zieht zurück, vom Lüfter aus läuft eine Druckwelle über die Platine. */
   private celebrate(dt: number) {
     if (this.finale <= 0) return;
     this.finale += dt;
@@ -492,23 +499,19 @@ export class Game {
       this.sweep = 0;
       this.rig.shake(0.03);
     }
+    this.stage.pipeline.exposure = content.grade.exposure * (1 + smoothstep(1, 14, this.sweep) * (0.12 + 0.28 * this.rig.wide));
     if (this.sweep >= 0 && this.sweep < 17) {
       this.sweep += dt * 6.5;
       dust.blowOff(c.x, c.z, this.sweep, Math.exp(-dt * 11));
       strands.clearCircle(c.x, c.z, this.sweep, this.time);
       bunnies.sweep(c.x, c.z, this.sweep);
       this.stage.shared.uOuter.value = 1 - smoothstep(6, 15, this.sweep);
-      this.tuftDebt += dt * 60;
+      this.tuftDebt += dt * tufts.count * 0.8;
       while (this.tuftDebt > 1) {
         this.tuftDebt--;
         const a = this.rng() * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), x = c.x + dx * this.sweep, z = c.z + dz * this.sweep;
         if (content.field.inside(x, z) && dust.initialAt(x, z) > 0.15) tufts.fling(x, content.field.at(x, z) + 0.05, z, dx, dz, this.time);
       }
-    }
-    if (this.showcase && this.finale > 2 && !this.calm) {
-      // langsam hin und her schwenken; ganz herum würde das Fenster im Lack blenden
-      this.rig.yaw -= dt * 0.16 * Math.cos((this.finale - 2) * 0.24);
-      this.rig.zoom = damp(this.rig.zoom, 1.3, 0.8, dt);
     }
   }
 
@@ -518,22 +521,24 @@ export class Game {
     w.from = this.input.pointer;
     this.input.sticks = !w.on;
     if (w.on) this.input.release();
+    // Ist alles geschafft, vergleicht die Naht die ganze Platine
+    if (w.on && this.hud.state.done) this.show(true);
     this.hud.set({ wiping: w.on });
   }
 
   /** Die Naht zwischen Vorher und Nachher folgt Maus oder Finger. */
   private updateWipe(dt: number) {
-    const w = this.wipe, u = this.stage.shared.uWipe, mid = this.rig.target.x;
+    const w = this.wipe, u = this.stage.shared.uWipe, mid = this.rig.target.x, half = 7 + 4 * this.rig.wide;
     if (!w.on && u.value < -900) return;
-    if (u.value < -900) u.value = mid - 7;
+    if (u.value < -900) u.value = mid - half;
     if (!w.on) {
       u.value -= dt * 13;
-      if (u.value < mid - 7) u.value = -1000;
+      if (u.value < mid - half) u.value = -1000;
       return;
     }
     const p = this.input.pointer;
     const goal = p && p !== w.from ? (this.pick(p.x, p.y)?.x ?? mid) : mid;
-    u.value = damp(u.value, clamp(goal, mid - 7, mid + 7), 7, dt);
+    u.value = damp(u.value, clamp(goal, mid - half, mid + half), 7, dt);
   }
 
   private lights(dt: number, full: boolean) {
@@ -547,7 +552,7 @@ export class Game {
     if (this.finale > 0) {
       for (const s of content.finaleSlots) if (power.isOn(s) && this.finale > 2) power.set(s, 0.8 + 0.25 * Math.sin(this.finale * 1.1 + s));
     }
-    const wake = this.intro > 0.9 ? (this.intro < 1.5 && Math.sin(this.intro * 60) > 0.2 ? 0.2 : 1) : 0;
+    const wake = this.intro > 1.7 ? (this.intro < 2.3 && Math.sin(this.intro * 60) > 0.2 ? 0.2 : 1) : 0;
     robot.power(wake, full);
     stage.beginGlows();
     const n = robot.nozzle;
@@ -583,7 +588,7 @@ export class Game {
 
   /** Wegweiser zum Depot in CSS-Pixeln, sobald der Tank fast voll ist */
   dockMarker(): { x: number; y: number; angle: number } | null {
-    if (this.atDock || this.tank < BALANCE.tank.capacity * 0.92) return null;
+    if (this.atDock || this.showcase || this.tank < BALANCE.tank.capacity * 0.92) return null;
     const { dock } = this.stage.content, { w, h } = this.css;
     const v = this.mark.set(dock.x, 1.7, dock.z).project(this.stage.camera);
     const behind = v.z > 1 ? -1 : 1;

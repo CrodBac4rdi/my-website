@@ -8,9 +8,7 @@ import { rgb, S } from '../../build/surfaces';
 import type { CaseFan, CaseMesh, CaseRing } from '../caseTypes';
 import { CARD, CARD_FANS, FRONT_FANS, LAMP, PUMP, REAR_FAN, TOP_FANS, VEIL } from './plan';
 
-const OAK: Surface = { color: 0x6b4a32, rough: 0.52, metal: 0, bump: 0.7, pattern: 'brushed' };
-
-/** Gehäuse, Lüfter, Radiator, Grafikkartenkörper und Tisch: alles, was man sieht, aber nicht befährt */
+/** Gehäuse, Lüfter, Radiator und Grafikkartenkörper: alles, was man sieht, aber nicht befährt */
 export function buildShell(labels: LabelAtlas, fine: boolean): { meshes: CaseMesh[]; fans: CaseFan[]; rings: CaseRing[] } {
   const meshes: CaseMesh[] = [];
   const add = (name: string, m: MeshBuilder, cast = true) => meshes.push({ name, geo: m.build(), kind: 'set', cast });
@@ -77,8 +75,8 @@ export function buildShell(labels: LabelAtlas, fine: boolean): { meshes: CaseMes
     g.textBaseline = 'middle';
     g.font = `800 ${h * 0.24}px "Helvetica Neue", Arial, sans-serif`;
     g.fillText('STROMQUELL', w * 0.23, h * 0.37);
-    g.font = `600 ${h * 0.11}px "Helvetica Neue", Arial, sans-serif`;
-    g.fillText('1000 W  ·  EFFIZIENZ GOLD  ·  VOLLMODULAR', w * 0.065, h * 0.74);
+    g.font = `600 ${h * 0.115}px "Helvetica Neue", Arial, sans-serif`;
+    g.fillText('1000 W  ·  GOLD  ·  VOLLMODULAR', w * 0.065, h * 0.74, w * 0.87);
   });
   box(-2.4, -8.4, 1, 13.6, -1.6, 9.2, S.anodBlack, 0.12);
   m.at(4.6, -7.9, 9.21, () => m.use(S.anodBlack).box(12.4, 5.2, 0.02, { bevel: 0.004, front: psu }));
@@ -118,12 +116,6 @@ export function buildShell(labels: LabelAtlas, fine: boolean): { meshes: CaseMes
   sleeved(c, [v3(2.65, 24.3, -6.2), v3(2.75, 24.3, -4.9), v3(3.8, 24.4, -4.1), v3(5.4, 25.2, -4.9), v3(6.7, 26.2, -7.2), v3(7.2, 26.6, -9.4)], fine,
     { side: [0, 1, 0], cols: 12, rows: 2, colors: [white, dark, white, white, dark], combs: [0.4], steps: fine ? 28 : 16 });
   add('Grafikkarte', c);
-
-  // ---- Tisch -----------------------------------------------------------------
-  const d = new MeshBuilder();
-  d.veil = VEIL.glass;
-  for (let i = 0; i < 6; i++) d.at(4, -15, -34 + i * 15, () => d.use({ ...OAK, color: [0x6b4a32, 0x5f4029, 0x74523a, 0x66462f, 0x6f4d35, 0x5b3d28][i], dust: 0.25 }).box(190, 2.8, 14.96, { bevel: 0.09 }));
-  add('Tischplatte', d, false);
 
   // ---- Rotoren ----------------------------------------------------------------
   const blades = (o: { lamp: number | null; veil: number; radius?: number; blades?: number; rim?: boolean }) =>

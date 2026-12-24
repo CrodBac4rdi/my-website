@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CaseContent } from '../cases/caseTypes';
+import type { CaseContent, V3 } from '../cases/caseTypes';
 import { clamp, damp, dampAngle, lerp, smoothstep, wrapAngle } from '../core/math';
 import type { Heightfield } from '../world/heightfield';
 import type { Level } from '../world/levels';
@@ -13,8 +13,26 @@ const INSET = 0.8;
 /** Mindestabstand der Kamera zu den Wänden */
 const SKIN = 0.35;
 
+/** Näher als dieser Anteil rückt sie vor Bauteilen nicht heran */
+const CLOSE = 0.3;
+
 type Room = Level['room'];
 type Dot = { x: number; y: number; z: number };
+
+/** Strecke p → q gegen einen Quader, rundum um `skin` vergrößert: Anteil bis zum Eintritt, 1 = trifft nicht */
+function enter(p: Dot, q: Dot, lo: V3, hi: V3, skin: number, from = 0) {
+  let a = from, b = 1;
+  for (const [s, e, l, h] of [[p.x, q.x, lo[0], hi[0]], [p.y, q.y, lo[1], hi[1]], [p.z, q.z, lo[2], hi[2]]] as const) {
+    const d = e - s, u = l - skin - s, v = h + skin - s;
+    if (Math.abs(d) < 1e-6) {
+      if (u > 0 || v < 0) return 1;
+      continue;
+    }
+    a = Math.max(a, Math.min(u / d, v / d));
+    b = Math.min(b, Math.max(u / d, v / d));
+  }
+  return a < b ? a : 1;
+}
 
 /** Kamera auf Armlänge hinter dem Roboter, wie ein Makroobjektiv auf dem Schlitten. Rechnet in Weltkoordinaten. */
 export class CameraRig {
@@ -46,6 +64,8 @@ export class CameraRig {
   private liftGoal = 0;
   private blind = 0;
   private dist = 8;
+  /** Anteil des waagerechten Abstands, der vor großen Bauteilen übrig bleibt */
+  private arm = 1;
   private shakeAmp = 0;
   private shakeTime = 0;
   private readonly at = new THREE.Vector3();
@@ -73,6 +93,7 @@ export class CameraRig {
     Object.assign(this.room, level.room);
     this.yawNow = this.yaw;
     this.zoomNow = this.zoom;
+    this.arm = 1;
   }
 
   /** Totale: zeigt den ganzen PC statt nur den Roboter. `seconds` = 0 springt sofort. */
@@ -94,14 +115,29 @@ export class CameraRig {
     return 7.4 + 2.0 * portrait;
   }
 
-  /** Kamerapunkt für diese Neigung. An Wänden rückt sie heran und steigt dafür. */
-  private place(pitch: number, dist: number, out: THREE.Vector3) {
+  /** Wie weit reicht der Blick von der Bildmitte zu diesem Punkt, bis ein großes Bauteil im Weg steht? */
+  private clear(eye: Dot) {
+    let t = 1;
+    for (const [lo, hi] of this.blocks) {
+      const a = enter(this.follow, eye, lo, hi, SKIN);
+      if (a > 0) t = Math.min(t, a);
+    }
+    return Math.max(t, CLOSE);
+  }
+
+  /** Kamerapunkt für diese Neigung. An Wänden und vor großen Bauteilen (`arm` < 1) rückt sie heran und steigt dafür. */
+  private place(pitch: number, dist: number, out: THREE.Vector3, arm?: number) {
     const { room: r, follow: f } = this, cp = Math.cos(pitch) * dist;
     const x = f.x + Math.sin(this.yawNow) * cp, z = f.z + Math.cos(this.yawNow) * cp;
     out.x = clamp(x, r.x0 + SKIN, r.x1 - SKIN);
     out.z = clamp(z, r.z0 + SKIN, r.z1 - SKIN);
     const lost = Math.hypot(x - out.x, z - out.z);
     out.y = Math.min(r.y1, f.y + Math.sin(pitch) * dist + lost * 0.72);
+    const a = arm ?? this.clear(out);
+    if (a < 1) {
+      const hx = out.x - f.x, hz = out.z - f.z;
+      out.set(f.x + hx * a, Math.min(r.y1, out.y + Math.hypot(hx, hz) * (1 - a) * 0.72), f.z + hz * a);
+    }
     return out;
   }
 
@@ -133,7 +169,9 @@ export class CameraRig {
     this.liftGoal = need > this.liftGoal ? need : damp(this.liftGoal, need, 0.9, dt);
     this.lift = damp(this.lift, this.liftGoal, 3.2, dt);
     this.dist = damp(this.dist, base, 8, dt);
-    const eye = this.place(clamp(PITCH + this.tilt + this.lift, 0.12, 1.35), this.dist, this.at);
+    const pitch = clamp(PITCH + this.tilt + this.lift, 0.12, 1.35), free = this.clear(this.place(pitch, this.dist, this.at, 1));
+    this.arm = damp(this.arm, free, free < this.arm ? 13 : 2.4, dt);
+    const eye = this.place(pitch, this.dist, this.at, this.arm);
     // Über niedrige Teile schaut sie hinweg. Was den Roboter überragt, bekommt ein Guckloch
     const tall = bot.y - level.y + 2;
     const masked = !flying && (this.hidden(bot.x, bot.y + 0.4, bot.z, eye, map, tall) || this.hidden(nozzle.x, nozzle.y + 0.2, nozzle.z, eye, map, tall));
@@ -153,12 +191,12 @@ export class CameraRig {
       if (!this.still) this.wideTime += dt;
       const tan = Math.tan((c.fov * Math.PI) / 360);
       const far = Math.max(o.h / 2 / tan, o.w / 2 / (tan * c.aspect)) * 1.07;
-      const pitch = lerp(Math.asin(clamp(dy / dist, -1, 1)), o.pitch + 0.05 * portrait, k);
+      const tip = lerp(Math.asin(clamp(dy / dist, -1, 1)), o.pitch + 0.05 * portrait, k);
       // langsam hin und her schwenken; ganz herum sähe man nur das Rückblech
       const yaw = this.heading + wrapAngle(o.yaw - o.swing * Math.cos(this.wideTime * 0.16) - this.heading) * k;
       dist = Math.exp(lerp(Math.log(dist), Math.log(far), k));
       this.target.lerp(this.want.set(...o.at), k);
-      eye.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(this.target);
+      eye.set(Math.sin(yaw) * Math.cos(tip), Math.sin(tip), Math.cos(yaw) * Math.cos(tip)).multiplyScalar(dist).add(this.target);
     }
     c.position.copy(eye);
     this.shakeTime += dt;
@@ -182,20 +220,7 @@ export class CameraRig {
   /** Steht zwischen Punkt und Kamera etwas im Weg? Auf der Karte zählt nur, was höher als `tall` ist. */
   private hidden(x: number, y: number, z: number, eye: Dot, map: { field: Heightfield; dy: number; dz: number }, tall = 0) {
     const dx = eye.x - x, dy = eye.y - y, dz = eye.z - z, len = Math.hypot(dx, dy, dz);
-    for (const [lo, hi] of this.blocks) {
-      // Strahl gegen Quader
-      let a = 0.02, b = 1;
-      for (const [p, d, l, h] of [[x, dx, lo[0], hi[0]], [y, dy, lo[1], hi[1]], [z, dz, lo[2], hi[2]]] as const) {
-        if (Math.abs(d) < 1e-6) {
-          if (p < l || p > h) a = 2;
-          continue;
-        }
-        const u = (l - p) / d, v = (h - p) / d;
-        a = Math.max(a, Math.min(u, v));
-        b = Math.min(b, Math.max(u, v));
-      }
-      if (a < b) return true;
-    }
+    for (const [lo, hi] of this.blocks) if (enter({ x, y, z }, eye, lo, hi, 0, 0.02) < 1) return true;
     const { field } = map;
     for (let t = 0.5; t < len; t += 0.12) {
       const k = t / len, h = y - map.dy + dy * k;

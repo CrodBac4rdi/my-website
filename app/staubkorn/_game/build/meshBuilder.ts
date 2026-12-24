@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Mikrostruktur-Ebenen in der Detailtextur (siehe render/textures.ts). */
-export const PATTERN = { smooth: 0, grain: 1, brushed: 2, blasted: 3, scratched: 4, braid: 5, rubber: 6, powder: 7 } as const;
+export const PATTERN = { smooth: 0, grain: 1, brushed: 2, blasted: 3, scratched: 4, braid: 5, rubber: 6, powder: 7, wood: 8 } as const;
 export type Pattern = keyof typeof PATTERN;
 
 /** Oberfläche eines Bauteils. Wird pro Vertex gespeichert → ganzer PC in wenigen Draw Calls. */

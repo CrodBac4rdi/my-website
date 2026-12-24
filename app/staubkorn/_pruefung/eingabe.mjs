@@ -2,6 +2,8 @@
  * Echte Eingaben wie von einem Menschen, das Spiel läuft dabei normal:
  *   node app/staubkorn/_pruefung/eingabe.mjs pc
  *   node app/staubkorn/_pruefung/eingabe.mjs touch --url http://localhost:3100
+ *   node app/staubkorn/_pruefung/eingabe.mjs ausbau          # Laden, Kaufen, Seil, Druckluft, Ereignisse
+ *   node app/staubkorn/_pruefung/eingabe.mjs stand           # Spielstand und Ertrag bei geschlossenem Spiel
  *   node app/staubkorn/_pruefung/eingabe.mjs finale          # Zusatz --ruhig: reduzierte Bewegung
  *   node app/staubkorn/_pruefung/eingabe.mjs seite           # steht das Spiel ohne die Website da?
  * Alle dürfen gleichzeitig laufen. Rückgabewert 1, sobald etwas fehlschlägt.
@@ -19,8 +21,12 @@ const pruefe = (name, gut, wert = '') => {
 const { page, context, fehler } = await oeffne(browser, `${o.url}/staubkorn?debug&q=low`, art === 'touch' ? { geraet: 'iPhone 13', groesse: '320x480', dpr: 1 } : { groesse: '480x270', ruhig: o.ruhig });
 const lies = () =>
   page.evaluate(() => {
-    const g = window.__staubkorn;
-    return { x: g.robot.pos.x, z: g.robot.pos.z, dx: g.robot.nozzle.x, dz: g.robot.nozzle.z, yaw: g.rig.yaw, zoom: g.rig.zoom, tank: g.tank, sog: g.robot.suction, t: g.time, tipps: g.hud.state.hints, naht: g.stage.shared.uWipe.value, weit: g.rig.wide, fertig: g.hud.state.done, sauber: g.stage.dust.cleaned };
+    const g = window.__staubkorn, { eco, machines, zones, finds, troubles } = g.play;
+    return {
+      x: g.robot.pos.x, z: g.robot.pos.z, dx: g.robot.nozzle.x, dz: g.robot.nozzle.z, sog: g.robot.suction, fliegt: g.robot.flying, yaw: g.rig.yaw, zoom: g.rig.zoom, weit: g.rig.wide, t: g.time,
+      tank: eco.tank, geld: eco.bank, stufen: { ...eco.level }, laeuft: [...machines.on].sort(), bereiche: [...zones].sort(), funde: finds.found, luft: g.play.air.ready, not: troubles.now?.kind ?? null, dunkel: machines.dark,
+      tipps: g.hud.state.hints, naht: g.stage.shared.uWipe.value, fertig: g.hud.state.done, offen: g.hud.state.open, weg: g.hud.state.away, sauber: g.stage.dust.cleaned,
+    };
   });
 const bis = async (wenn, ms = 12_000) => {
   const ende = Date.now() + ms;
@@ -120,21 +126,127 @@ const touch = async (a) => {
   pruefe('Seite scrollt nicht', (await page.evaluate(() => window.scrollY)) === 0);
 };
 
+/** Spiel ohne Bilder ein Stück vorspulen */
+const spule = (sek) => page.evaluate((n) => {
+  for (let i = 0; i < n * 60; i++) window.__staubkorn.step(1 / 60);
+}, sek);
+
+const ausbau = async () => {
+  const { keyboard } = page, knopf = (name) => page.getByRole('button', { name });
+  await page.evaluate(() => window.pruef.kauf({}, 200));
+  let s = await bis((s) => s.geld >= 200);
+  await keyboard.press('KeyB');
+  s = await bis((s) => s.stufen.suction === 1);
+  pruefe('B kauft die Empfehlung', s.stufen.suction === 1 && s.geld < 200, `${s.geld.toFixed(0)} mg übrig`);
+  await keyboard.press('KeyU');
+  s = await bis((s) => s.offen);
+  pruefe('U öffnet den Ausbau', s.offen && (await page.getByRole('heading', { name: 'Ausbau' }).isVisible()));
+  pruefe('Zu Teures ist gesperrt', await knopf(/^Greifhaken für/).isDisabled());
+  await page.evaluate(() => window.pruef.kauf({}, 5000));
+  await knopf(/^Greifhaken für/).click();
+  await knopf(/^Druckluft für/).click();
+  s = await bis((s) => s.stufen.hook === 1 && s.stufen.air === 1);
+  pruefe('Kaufen im Menü', s.stufen.hook === 1 && s.stufen.air === 1, `${s.geld.toFixed(0)} mg übrig`);
+  await knopf('Von vorn anfangen').click();
+  pruefe('Löschen fragt nach', await knopf('Wirklich alles löschen').isVisible());
+  await knopf('Behalten').click();
+  await keyboard.press('Escape');
+  s = await bis((s) => !s.offen);
+  pruefe('Escape schließt', !s.offen);
+  await keyboard.press('KeyF');
+  s = await bis((s) => s.luft < 0.9, 4000);
+  pruefe('F stößt Luft aus', s.luft < 0.95, `wieder geladen zu ${(s.luft * 100).toFixed(0)} %`);
+  await page.evaluate(() => {
+    const { a } = window.__staubkorn.stage.content.anchors[0];
+    window.pruef.setz(a.x, a.z + 0.3);
+  });
+  await page.getByRole('button', { name: /^Hinauf: / }).waitFor();
+  await keyboard.press('KeyR');
+  s = await bis((s) => s.z > 11 && !s.fliegt, 25_000);
+  pruefe('R zieht am Seil auf die Karte', s.z > 11 && !s.fliegt, `z ${s.z.toFixed(1)}`);
+  await keyboard.press('KeyR');
+  s = await bis((s) => s.z < 10 && !s.fliegt, 25_000);
+  pruefe('R bringt wieder hinunter', s.z < 10 && !s.fliegt, `z ${s.z.toFixed(1)}`);
+  await page.evaluate(() => window.__staubkorn.play.stir('short'));
+  await page.getByText('Kurzschluss').first().waitFor();
+  await spule(28);
+  s = await bis((s) => s.dunkel);
+  pruefe('Kurzschluss führt zum Stromausfall', s.dunkel && (await page.getByText(/Kein Strom/).first().isVisible()));
+  await page.evaluate(() => {
+    const { now } = window.__staubkorn.play.troubles, { dust, content } = window.__staubkorn.stage;
+    for (let a = 0; a < 6.3; a += 0.3)
+      for (let r = 0; r < now.r; r += 0.3) {
+        const x = now.x + Math.cos(a) * r, z = now.z + Math.sin(a) * r;
+        dust.suck(x, z, 0.4, 8, content.field.at(x, z) + 0.05);
+      }
+  });
+  await spule(1);
+  s = await bis((s) => !s.dunkel && !s.not);
+  pruefe('Saubere Stelle bringt den Strom zurück', !s.dunkel && !s.not);
+};
+
+const stand = async () => {
+  const KEY = 'staubkorn-glas-tower';
+  const neuLaden = async () => {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__staubkorn?.ready, null, { timeout: 60_000 });
+    await page.addScriptTag({ path: new URL('seite.js', import.meta.url).pathname });
+  };
+  /** Zeitstempel zurückstellen, als wäre das Spiel so lange zu gewesen */
+  const warte = (stunden) => page.evaluate(([key, h]) => {
+    const g = window.__staubkorn;
+    g.save();
+    const d = JSON.parse(localStorage.getItem(key));
+    d.at -= h * 3.6e6;
+    // Beim Verlassen soll nicht noch einmal gespeichert werden
+    g.save = () => {};
+    localStorage.setItem(key, JSON.stringify(d));
+    return d.rate;
+  }, [KEY, stunden]);
+  await page.evaluate(() => window.pruef.automatik(330));
+  const a = await lies();
+  pruefe('Etwas zum Speichern', a.laeuft.length > 3 && a.sauber > 0.3, `${(a.sauber * 100).toFixed(1)} %, läuft: ${a.laeuft.join(' ')}`);
+  await neuLaden();
+  let s = await lies();
+  const gleich = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  pruefe('Stufen, Teile, Bereiche und Funde bleiben', gleich(s.stufen, a.stufen) && gleich(s.laeuft, a.laeuft) && gleich(s.bereiche, a.bereiche) && s.funde === a.funde);
+  pruefe('Geld und Tank bleiben', Math.abs(s.geld - a.geld) < 60 && Math.abs(s.tank - a.tank) < 60, `${a.geld.toFixed(0)} → ${s.geld.toFixed(0)} mg, Tank ${a.tank.toFixed(0)} → ${s.tank.toFixed(0)}`);
+  pruefe('Der Staub liegt, wo er lag', Math.abs(s.sauber - a.sauber) < 0.01, `${(a.sauber * 100).toFixed(1)} → ${(s.sauber * 100).toFixed(1)} %`);
+  pruefe('Kein Ertrag für ein kurzes Neuladen', s.weg === null);
+  for (const [h, zaehlt] of [[3, 3], [30, 8]]) {
+    const rate = await warte(h);
+    await neuLaden();
+    s = await lies();
+    pruefe(`${h} Stunden weg zahlen ${zaehlt}`, !!s.weg && Math.abs(s.weg.gain - rate * zaehlt * 3600) < 3 * rate + 30, `+${s.weg?.gain} mg`);
+    await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+    s = await bis((s) => s.weg === null);
+  }
+  pruefe('Weiter schließt die Meldung', s.weg === null);
+  await page.evaluate((key) => {
+    window.__staubkorn.save = () => {};
+    localStorage.setItem(key, '{"v":1,"at":"kaputt","level":{"suction":99},"dust":"%%%","bunnies":[null]}');
+  }, KEY);
+  await neuLaden();
+  s = await lies();
+  pruefe('Kaputter Spielstand stürzt nicht ab', s.sauber < 0.02, `Saugkraft ${s.stufen.suction}`);
+};
+
 const finale = async () => {
   const { mouse, keyboard } = page;
   let s = await lies();
   pruefe(o.ruhig ? 'Einstieg ohne Kamerafahrt' : 'Einstieg beginnt in der Totale', o.ruhig ? s.weit === 0 : s.weit > 0, s.weit.toFixed(2));
   // im Zeitraffer durchspielen, am Ende drückt noch jemand auf Fahren und Saugen
-  await page.evaluate(() => {
-    const g = window.__staubkorn;
-    window.pruef.automatik(600);
+  const lauf = await page.evaluate(() => {
+    const g = window.__staubkorn, r = window.pruef.automatik(1200);
     g.input.drive = () => ({ x: 0, y: 0.3 });
     for (let i = 0; i < 170; i++) {
       g.input.onAction('suck');
       g.step(1 / 60);
     }
     delete g.input.drive;
+    return { ...r, wo: [g.robot.pos.x, g.robot.pos.z], ziel: g.play.goal };
   });
+  pruefe('Der automatische Spieler wird fertig', lauf.fertig, lauf.fertig ? `${(lauf.sekunden / 60).toFixed(1)} Minuten` : JSON.stringify(lauf));
   await page.waitForTimeout(300);
   s = await lies();
   const neu = page.getByRole('button', { name: 'Neu verstauben' });
@@ -143,14 +255,14 @@ const finale = async () => {
     for (let i = 0; i < 230; i++) window.__staubkorn.step(1 / 60);
   });
   s = await bis((s) => s.weit === 1);
-  pruefe('Finale zeigt die ganze Platine', s.fertig && s.weit === 1 && s.sauber > 0.99, `${(s.sauber * 100).toFixed(1)} % sauber`);
+  pruefe('Finale zeigt den ganzen PC', s.fertig && s.weit === 1 && s.sauber > 0.99, `${(s.sauber * 100).toFixed(1)} % sauber`);
   await keyboard.down('KeyW');
   s = await bis((s) => s.weit === 0);
   await keyboard.up('KeyW');
   pruefe('Fahren holt die Kamera zurück', s.weit === 0);
   await page.getByRole('button', { name: 'Vorher zeigen' }).click();
   s = await bis((s) => s.weit === 1);
-  pruefe('Vergleich zeigt die ganze Platine', s.weit === 1);
+  pruefe('Vergleich zeigt den ganzen PC', s.weit === 1);
   await mouse.move(330, 133);
   await page.waitForTimeout(2000);
   const rechts = await lies();
@@ -163,7 +275,7 @@ const finale = async () => {
   await neu.click();
   await page.waitForFunction(() => window.__staubkorn?.ready && !window.__staubkorn.hud.state.done, null, { timeout: 60_000 });
   s = await lies();
-  pruefe('Neu verstauben beginnt von vorn', s.sauber < 0.01 && s.tank === 0);
+  pruefe('Neu verstauben: Staub ist zurück, der Ausbau bleibt', s.sauber < 0.01 && s.tank < 5 && s.stufen.hook === 1 && !s.laeuft.length, `${(s.sauber * 100).toFixed(1)} %`);
 };
 
 /** Von der Website darf auf der Spielseite nichts zu sehen, anzutippen oder zu scrollen sein. */
@@ -200,7 +312,7 @@ const seite = async () => {
 
 try {
   if (art !== 'finale') await bis((s) => s.t > 1.6);
-  await { pc, touch, finale, seite }[art](await lies());
+  await { pc, touch, ausbau, stand, finale, seite }[art](await lies());
   pruefe('Keine Fehler in der Konsole', fehler.length === 0, fehler.slice(0, 3).join(' | '));
 } finally {
   await browser.close();

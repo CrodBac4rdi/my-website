@@ -8,6 +8,8 @@ import { Motes } from '../dust/motes';
 import { Felt } from '../dust/shells';
 import { Strands } from '../dust/strands';
 import { Tufts } from '../dust/tufts';
+import { Backdrop } from '../render/backdrop';
+import { makeContacts } from '../render/contacts';
 import { makeEnvironment } from '../render/environment';
 import { makePaneMaterial } from '../render/glass';
 import { Pipeline } from '../render/pipeline';
@@ -87,6 +89,10 @@ export class Stage {
     this.scene.background = env.texture;
     this.scene.backgroundBlurriness = 0.18;
     this.scene.backgroundIntensity = 0.35;
+    const backdrop = new Backdrop(q.name === 'low', rig.keyDir);
+    const contacts = makeContacts(content.contacts);
+    this.scene.add(backdrop.mesh, contacts);
+    this.trash.push(backdrop, contacts.geometry, contacts.material as THREE.Material);
     sh.uEnv.value = env.texture;
     sh.uEnvLod.value = env.maxLod;
     sh.uEnvGain.value = rig.envIntensity;
@@ -96,7 +102,7 @@ export class Stage {
     light.shadow.mapSize.set(q.shadowMap, q.shadowMap);
     light.shadow.camera.near = 0;
     light.shadow.camera.far = this.depth;
-    light.shadow.bias = (-0.0007 * TUNED.depth) / this.depth;
+    light.shadow.bias = (-0.0019 * TUNED.depth) / this.depth;
     this.scene.add(light, light.target);
     sh.uKeyDir.value.copy(rig.keyDir);
     sh.uKeyCol.value.set(rig.keyColor.r, rig.keyColor.g, rig.keyColor.b).multiplyScalar(rig.keyIntensity / Math.PI);
@@ -182,7 +188,7 @@ export class Stage {
     cam.left = cam.bottom = -half;
     cam.right = cam.top = half;
     cam.updateProjectionMatrix();
-    shadow.normalBias = (0.008 * half) / TUNED.half;
+    shadow.normalBias = (0.015 * half) / TUNED.half;
     shadow.radius = (this.depth * Math.tan(this.content.rig.keySoftness)) / half;
     this.shared.uKeyPar.value.set(1 / this.q.shadowMap, (0.0011 * half * TUNED.depth) / (TUNED.half * this.depth), shadow.radius, 0);
   }

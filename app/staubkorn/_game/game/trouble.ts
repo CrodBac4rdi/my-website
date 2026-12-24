@@ -77,7 +77,9 @@ export class Troubles {
     for (const k of kinds) {
       const spots: readonly (Spot & { name?: string })[] = trouble[k].filter((s) => ok(s.x, s.z) && Math.hypot(s.x - near.x, s.z - near.z) > 2.5);
       if (!spots.length) continue;
-      const s = spots[Math.floor(rng() * spots.length)], time = E[k].time;
+      // Lieber in der Nähe: Was man kommen sieht, macht mehr Eindruck
+      const far = (s: Spot) => Math.hypot(s.x - near.x, s.z - near.z) * rng.range(0.5, 1.5);
+      const s = spots.map((s) => ({ s, d: far(s) })).sort((a, b) => a.d - b.d)[0].s, time = E[k].time;
       const t: Trouble = { kind: k, x: s.x, z: s.z, r: k === 'fall' ? E.fall.r : E[k].patch, name: s.name ?? '', phase: k === 'fall' ? 'warnt' : 'läuft', left: k === 'fall' ? E.fall.warn : time, total: time, cleaned: 0 };
       this.last = k;
       this.now = t;
@@ -138,13 +140,13 @@ export class Troubles {
       on.done(t, t.phase === 'läuft');
       return;
     }
+    if (t.left <= (t.kind === 'fall' ? 0 : -E.giveUp)) {
+      this.now = null;
+      this.wait = rng.range(...E.every);
+      on.over(t);
+      return;
+    }
     if (t.phase === 'läuft' && t.left <= 0) {
-      if (t.kind === 'fall') {
-        this.now = null;
-        this.wait = rng.range(...E.every);
-        on.over(t);
-        return;
-      }
       t.phase = 'zuSpaet';
       on.late(t);
     }
@@ -161,11 +163,11 @@ export class Troubles {
       stage.glow(t.x, y + 0.5, z, 3.6, COLOR.short, this.flash * 2.2);
     }
     if (t.kind === 'heat') {
-      this.smoke += dt * 13;
+      this.smoke += dt * 24;
       while (this.smoke > 1) {
         this.smoke--;
         const a = rng() * TAU, r = Math.sqrt(rng()) * t.r * 0.8;
-        puffs.add({ kind: 2, x: t.x + Math.cos(a) * r, y: y + 0.1, z: z + Math.sin(a) * r, vx: rng.range(-0.3, 0.3), vz: rng.range(-0.3, 0.3), vy: rng.range(1.2, 2.6), life: rng.range(1.4, 2.8), size: rng.range(0.2, 0.42), grow: 3.6, drag: 0.35 }, time);
+        puffs.add({ kind: 2, x: t.x + Math.cos(a) * r, y: y + 0.1, z: z + Math.sin(a) * r, vx: rng.range(-0.3, 0.3), vz: rng.range(-0.3, 0.3), vy: rng.range(1.4, 3), life: rng.range(1.4, 3), size: rng.range(0.16, 0.36), grow: 4, drag: 0.35 }, time);
       }
       stage.glow(t.x, y + 0.45, z, 4.2, COLOR.heat, (0.8 + 0.4 * Math.sin(time * 5)) * (t.phase === 'läuft' ? 0.7 + 0.5 * (1 - t.left / t.total) : 1.5));
     }

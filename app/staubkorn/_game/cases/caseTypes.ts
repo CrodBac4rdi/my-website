@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { PowerSpot } from '../build/kit';
+import type { Contact } from '../render/contacts';
 import type { LightRig } from '../render/environment';
 import type { Grade } from '../render/pipeline';
 import type { PcbArt } from '../render/surface';
@@ -117,6 +118,7 @@ export interface CaseContent {
   zones: readonly Zone[];
   labels: THREE.Texture;
   meshes: readonly CaseMesh[];
+  contacts: readonly Contact[];
   fans: readonly CaseFan[];
   rings: readonly CaseRing[];
   /** Farbpaare der Leuchtengruppen (linear, mit Helligkeit) */

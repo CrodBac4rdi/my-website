@@ -35,7 +35,8 @@ export function Overlay({ game, touch, teach, ring }: { game: Game; touch: boole
           const sign = el.firstElementChild as HTMLElement, arrow = el.lastElementChild as HTMLElement;
           if (sign.textContent !== m.text) sign.textContent = m.text;
           el.dataset.tone = m.tone;
-          el.style.transform = `translate(${m.x}px, ${m.y}px)`;
+          const edge = sign.offsetWidth / 2 + 12;
+          el.style.transform = `translate(${Math.min(w - edge, Math.max(edge, m.x))}px, ${m.y}px)`;
           // Pfeil sitzt außen am Schild, egal in welche Richtung er zeigt
           const a = m.angle === null ? 0 : m.angle - Math.PI / 2;
           const r = Math.min(sign.offsetWidth / 2 / Math.max(1e-3, Math.abs(Math.sin(a))), sign.offsetHeight / 2 / Math.max(1e-3, Math.abs(Math.cos(a)))) + 4;
@@ -47,7 +48,7 @@ export function Overlay({ game, touch, teach, ring }: { game: Game; touch: boole
       while (list.length && list[0].t > 1.2) list.shift();
       if (pops.current)
         [...pops.current.children].forEach((c, i) => {
-          const el = c as HTMLElement, p = list[i], at = p && game.screen(p.x, p.y, p.z);
+          const el = c as HTMLElement, p = list[i], at = p && game.rig.wide < 0.4 && game.screen(p.x, p.y, p.z);
           el.style.opacity = at ? String(clamp01((1.2 - p.t) * 3)) : '0';
           if (!at) return;
           if (el.textContent !== p.text) el.textContent = p.text;

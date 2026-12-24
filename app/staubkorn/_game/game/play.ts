@@ -11,6 +11,7 @@ import { DOG_NAME, MiniKit, type MiniGeometry } from '../robot/minis';
 import { ROPE, type RobotGeometry } from '../robot/model';
 import { armReach, RIM, Robot, type RobotInput } from '../robot/robot';
 import { DriveMap } from '../world/driveMap';
+import type { Level } from '../world/levels';
 import { Nav } from '../world/nav';
 import { Air, bunch, bunnyRadius } from './air';
 import { Dog } from './dog';
@@ -23,7 +24,7 @@ import type { HudStore } from './hud';
 import { Machines } from './machines';
 import { PowerBank, showChase, showNumber } from './power';
 import { type Hop, type Ride, Ropes } from './ropes';
-import { packDust, type SaveData, unpackDust } from './save';
+import { dustyAgain, packDust, type SaveData, unpackDust } from './save';
 import type { Stage } from './stage';
 import { type Trouble, type TroubleKind, Troubles } from './trouble';
 import type { Field } from './walker';
@@ -34,10 +35,10 @@ const NOZZLE = [1, 1.1, 1.2, 1.32, 1.44, 1.56];
 const FINALE = 6;
 const GOLD = new THREE.Color(1, 0.78, 0.2);
 
-const TROUBLE: Record<TroubleKind, { start: string; late: string; done: string }> = {
-  short: { start: 'Kurzschluss', late: 'Stromausfall! Saug die Stelle frei', done: 'Kurzschluss behoben' },
-  heat: { start: 'Hitzestau', late: 'Überhitzt! Der Ertrag bricht ein', done: 'Hitze zieht ab' },
-  fall: { start: 'Staublawine', late: '', done: 'Lawine weggeräumt' },
+const TROUBLE: Record<TroubleKind, { late: string; done: string; over: string }> = {
+  short: { late: 'Stromausfall! Saug die Stelle frei', done: 'Kurzschluss behoben', over: 'Der Strom ist wieder da' },
+  heat: { late: 'Überhitzt! Der Ertrag bricht ein', done: 'Hitze zieht ab', over: 'Die Hitze hat sich verzogen' },
+  fall: { late: '', done: 'Lawine weggeräumt', over: 'Die Lawine ist vorbei' },
 };
 
 /** Was das Spiel von Kamera und Bild möchte */
@@ -46,6 +47,14 @@ export interface PlayHost {
   shake: (amount: number) => void;
   /** Kurz den ganzen PC zeigen, Sekunden */
   glance: (seconds: number) => void;
+}
+
+/** Stelle, die noch zu putzen ist; `level`: Etage, von der aus sie gewählt wurde */
+interface Rest {
+  x: number;
+  z: number;
+  k: number;
+  level: Level;
 }
 
 /** Druckwelle, die einen Bereich oder am Ende alles sauber fegt */
@@ -102,6 +111,7 @@ export class Play {
   /** Fegt beim Finale von der Front nach hinten (Welt x), Infinity = ruht */
   private front = Infinity;
   private shot = 0;
+  private spot: Rest | null = null;
   private readonly home = new THREE.Vector3();
   private readonly a = new THREE.Vector3();
   private readonly b = new THREE.Vector3();
@@ -114,7 +124,7 @@ export class Play {
     this.map = new DriveMap(content.field);
     const seeds = [content.start, ...content.anchors.flatMap((a) => [a.a, a.b])];
     dust.setReachable(this.map.reachable(seeds, { radius: BALANCE.robot.radius, rim: RIM, suction: BALANCE.suction.radius, reachUp: BALANCE.suction.reachUp, reach: armReach }));
-    this.nav = new Nav(this.map, HELPER_RADIUS, seeds);
+    this.nav = new Nav(this.map, HELPER_RADIUS, seeds, content.levels);
 
     this.power = new PowerBank(shared.uPower.value);
     for (const [slot, p] of content.always) this.power.set(slot, p);
@@ -159,6 +169,12 @@ export class Play {
   /** mg pro Sekunde, die von selbst hereinkommen */
   get rate() {
     return this.machines.rate * (this.finished ? BALANCE.finishedFactor : 1) * this.troubles.factor;
+  }
+
+  /** mg pro Sekunde, während das Spiel zu ist */
+  get offlineRate() {
+    const O = BALANCE.offline;
+    return this.machines.rate * (this.finished ? BALANCE.finishedFactor * O.finished : O.open);
   }
 
   /** Durchfahrten sind zu, solange dort Wollmäuse klemmen */
@@ -463,7 +479,7 @@ export class Play {
 
   private trouble(dt: number) {
     const { troubles: t, robot, machines } = this;
-    if (this.hold || this.ride || this.finale > 0) return;
+    if (this.hold || this.ride || (this.finale > 0 && this.finale < 30)) return;
     t.update(dt, this.time, robot.pos, {
       next: () => this.stir(null),
       hit: (e) => {
@@ -475,7 +491,10 @@ export class Play {
         if (e.kind === 'short') machines.blackout(true);
       },
       done: (e, inTime) => this.calm(e, inTime),
-      over: () => this.host.hud.toast('Die Lawine ist vorbei'),
+      over: (e) => {
+        if (machines.dark) machines.blackout(false);
+        this.host.hud.toast(TROUBLE[e.kind].over);
+      },
     });
   }
 
@@ -590,28 +609,31 @@ export class Play {
     }
   }
 
-  /** Schmutzigste erreichbare Stelle eines Bereichs, möglichst nah */
+  /** Schmutzigste erreichbare Stelle eines Bereichs, möglichst nah. Bleibt dabei, bis sie sauber ist. */
   dirtiest(zone: number) {
-    const { dust } = this.stage, { field } = this.content, { x, z } = this.robot.pos;
-    let best = 0, at: { x: number; z: number } | null = null;
+    const { dust } = this.stage, { field, levels } = this.content, { x, z } = this.robot.pos, level = levels.at(z);
+    const old = this.spot;
+    if (old && field.zone[old.k] === zone && old.level === level && dust.mass[old.k] >= 0.1) return old;
+    let best = 0, at: Rest | null = null;
     for (let j = 4; j < field.nz; j += 9)
       for (let i = 4; i < field.nx; i += 9) {
         const k = j * field.nx + i;
         if (field.zone[k] !== zone || !dust.reachable[k] || dust.mass[k] < 0.1) continue;
         const px = field.rect.x0 + (i + 0.5) * field.cell, pz = field.rect.z0 + (j + 0.5) * field.cell;
-        const s = dust.mass[k] / (4 + Math.hypot(px - x, pz - z));
+        // Auf einer anderen Etage sagt der Abstand auf der Karte nichts
+        const s = dust.mass[k] / (4 + (levels.at(pz) === level ? Math.hypot(px - x, pz - z) : 12));
         if (s > best) {
           best = s;
-          at = { x: px, z: pz };
+          at = { x: px, z: pz, k, level };
         }
       }
-    return at;
+    return (this.spot = at);
   }
 
   // ---- Spielstand ------------------------------------------------------------------
 
   save(hints: string[]): Omit<SaveData, 'v' | 'at'> {
-    const { eco, stage, machines } = this, O = BALANCE.offline;
+    const { eco, stage, machines } = this;
     return {
       bank: Math.round(eco.bank), tank: Math.round(eco.tank), earned: Math.round(eco.earned), level: { ...eco.level },
       dust: packDust(stage.dust.snapshot()),
@@ -620,7 +642,7 @@ export class Play {
       veil: Array.from(stage.shared.uVeil.value, (v) => Math.round(v * 100) / 100),
       bunnies: stage.bunnies.list.filter((b) => b.alive && !b.off && !b.life).map((b) => ({ x: +b.x.toFixed(2), z: +b.z.toFixed(2), r: +b.r.toFixed(2), ...(b.stuck && { stuck: true }), ...(b.mg && { mg: Math.round(b.mg) }) })),
       finished: this.finished, played: Math.round(this.played),
-      rate: machines.rate * (this.finished ? BALANCE.finishedFactor * O.finished : O.open), hints,
+      rate: this.offlineRate, hints,
     };
   }
 
@@ -630,10 +652,12 @@ export class Play {
     Object.assign(eco, { bank: d.bank, tank: d.tank, earned: d.earned });
     for (const id of UPGRADE_IDS) eco.level[id] = d.level[id];
     eco.tank = Math.min(eco.tank, eco.capacity);
-    if (d.dust) {
-      dust.restore(unpackDust(d.dust));
-      strands.clear((x, z) => dust.massAt(x, z) < dust.initialAt(x, z) * 0.5, 0);
+    if (d.dust === null || !dust.restore(unpackDust(d.dust))) {
+      // Karte beschädigt oder der Case wurde seitdem umgebaut: Fertig bleibt fertig, Angefangenes beginnt von vorn
+      if (d.finished) dust.blowOff(() => true, 0);
+      else d = dustyAgain(d);
     }
+    strands.clear((x, z) => dust.massAt(x, z) < dust.initialAt(x, z) * 0.5, 0);
     if (d.bunnies) {
       bunnies.list.length = 0;
       for (const b of d.bunnies) bunnies.add(b.x, b.z, b.r, { stuck: b.stuck ?? false, mg: b.mg ?? 0 });

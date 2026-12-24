@@ -5,7 +5,7 @@ export type Levels = Record<UpgradeId, number>;
 export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];
 
 /** Vorschlag, was sich als Nächstes lohnt: Reihenfolge der ersten Käufe */
-const ADVICE: readonly UpgradeId[] = ['suction', 'tank', 'suction', 'helper', 'hook', 'air', 'speed', 'suction', 'tank', 'dog', 'helper'];
+const ADVICE: readonly UpgradeId[] = ['suction', 'tank', 'suction', 'hook', 'helper', 'air', 'speed', 'suction', 'tank', 'dog', 'helper'];
 
 /** Geld, Tank und Ausbaustufen samt den Werten, die daraus folgen */
 export class Economy {

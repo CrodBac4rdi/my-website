@@ -6,10 +6,15 @@ import { clamp, clamp01, makeRng, Noise2, smoothstep } from '../core/math';
  * Reihenfolge wie PATTERN in build/meshBuilder.ts.
  */
 export function makeDetailTexture(size: number): THREE.DataArrayTexture {
-  const layers = 8;
+  const layers = 9;
   const n = new Noise2(41);
   const n2 = new Noise2(97);
   const S = size;
+  const wood = (x: number, y: number) => {
+    const ring = Math.sin(Math.PI * 2 * (7 * y + 0.9 * n.get(x * 1.3, y * 4, 4) + 0.35 * n2.get(x * 3, y * 8, 8)));
+    const pore = smoothstep(0.34, 0.7, n2.get(x * 20 + 7, y * 128, 128));
+    return 0.13 * ring * (0.75 + 0.5 * n2.get(x * 2, y * 5, 5)) + 0.24 * n.get(x * 2.2, y * 40, 40) + 0.2 * n2.get(x * 5, y * 110, 110) - 0.34 * pore;
+  };
   const fields: ((x: number, y: number) => number)[] = [
     // 0 glatt: nur ein Hauch Unruhe
     (x, y) => 0.5 + 0.12 * n.fbm(x * 6, y * 6, 3, 6),
@@ -34,6 +39,8 @@ export function makeDetailTexture(size: number): THREE.DataArrayTexture {
     (x, y) => 0.5 + 0.28 * n.fbm(x * 24, y * 24, 4, 24),
     // 7 Pulverlack / Orangenhaut
     (x, y) => 0.5 + 0.5 * n.fbm(x * 14, y * 14, 2, 14),
+    // 8 Holz entlang x: Jahresringe, Fasern, Poren. Zwei Muster überblenden, damit sich die Kachel schließt
+    (x, y) => (wood(x, y) * (1 - x) + wood(x - 1, y) * x) / Math.hypot(1 - x, x) + 0.56,
   ];
   const data = new Uint8Array(S * S * 4 * layers);
   const h = new Float32Array(S * S);

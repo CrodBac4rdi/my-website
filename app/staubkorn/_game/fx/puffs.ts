@@ -98,8 +98,8 @@ export class Puffs {
             vec3 V = normalize(cameraPosition - p);
             float back = pow(clamp(dot(-V, uKeyDir), 0.0, 1.0), 3.0);
             vec3 L = uKeyCol * keyShadow1(p) * (0.42 + back * 1.2) + envDiffuse(vec3(0.0, 1.0, 0.0)) * room.a + glowLight(p, vec3(0.0, 1.0, 0.0), 0.9) + room.rgb;
-            vec3 alb = kind < 0.5 ? vec3(0.36, 0.33, 0.30) : kind < 1.5 ? vec3(0.62, 0.66, 0.70) : vec3(0.19, 0.18, 0.18);
-            float a = kind < 0.5 ? 0.42 : kind < 1.5 ? 0.20 : 0.34;
+            vec3 alb = kind < 0.5 ? vec3(0.36, 0.33, 0.30) : kind < 1.5 ? vec3(0.62, 0.66, 0.70) : vec3(0.50, 0.47, 0.45);
+            float a = kind < 0.5 ? 0.42 : kind < 1.5 ? 0.20 : 0.5;
             vCol = vec4(alb * L, fade * a);
           }
         }`,

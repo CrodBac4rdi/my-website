@@ -1,5 +1,6 @@
 import { clamp } from '../core/math';
 import type { DriveMap } from './driveMap';
+import type { Levels } from './levels';
 
 export interface Dot {
   x: number;
@@ -10,6 +11,8 @@ export interface Dot {
 const STEP = 0.24;
 /** Kosten gerade und schräg */
 const STRAIGHT = 2, DIAGONAL = 3;
+/** So weit sucht `cell` nach der nächsten befahrbaren Zelle: Armlänge */
+const AROUND = 9;
 
 /** Wegsuche für die kleinen Roboter: grobes Raster der befahrbaren Fläche, Entfernungen per Flutung. */
 export class Nav {
@@ -23,7 +26,7 @@ export class Nav {
   private readonly area: Uint8Array;
 
   /** `seeds`: Stellen, von denen aus gefahren wird; die erste liegt in Gebiet 1 */
-  constructor(private readonly map: DriveMap, readonly radius: number, seeds: readonly Dot[]) {
+  constructor(private readonly map: DriveMap, readonly radius: number, seeds: readonly Dot[], private readonly levels: Levels) {
     const { rect } = map.field;
     this.w = Math.floor((rect.x1 - rect.x0) / STEP);
     this.h = Math.floor((rect.z1 - rect.z0) / STEP);
@@ -35,8 +38,9 @@ export class Nav {
     this.area = new Uint8Array(n);
     let next = 1;
     for (const s of seeds) {
-      if (this.area[this.cell(s.x, s.z)]) continue;
-      this.flood(s.x, s.z);
+      const at = this.nearest(s.x, s.z, false);
+      if (this.area[at]) continue;
+      this.floodFrom(at);
       for (let k = 0; k < n; k++) if (this.dist[k] >= 0) this.area[k] = next;
       next++;
     }
@@ -65,17 +69,23 @@ export class Nav {
     return this.dist[k] < 0 ? -1 : this.cm(k);
   }
 
-  /** Nächste freie Zelle zu einem Punkt */
-  cell(x: number, z: number): number {
+  /** Nächste befahrbare Zelle auf derselben Etage. Inseln ohne Zufahrt nur, wenn es nichts anderes gibt. */
+  cell(x: number, z: number) {
+    return this.nearest(x, z, true);
+  }
+
+  private nearest(x: number, z: number, known: boolean): number {
     const { rect } = this.map.field;
     const i = clamp(Math.floor((x - rect.x0) / STEP), 0, this.w - 1), j = clamp(Math.floor((z - rect.z0) / STEP), 0, this.h - 1);
-    const at = j * this.w + i;
-    if (this.free[at]) return at;
+    const at = j * this.w + i, level = this.levels.at(z);
+    if (known ? this.area[at] : this.free[at]) return at;
     let best = at, gap = Infinity;
-    for (let b = -5; b <= 5; b++)
-      for (let a = -5; a <= 5; a++) {
-        const x2 = i + a, z2 = j + b, k = z2 * this.w + x2, d = a * a + b * b;
-        if (x2 < 0 || z2 < 0 || x2 >= this.w || z2 >= this.h || !this.free[k] || d >= gap) continue;
+    for (let b = -AROUND; b <= AROUND; b++)
+      for (let a = -AROUND; a <= AROUND; a++) {
+        const x2 = i + a, z2 = j + b, k = z2 * this.w + x2;
+        if (x2 < 0 || z2 < 0 || x2 >= this.w || z2 >= this.h || !this.free[k]) continue;
+        const d = a * a + b * b + (known && !this.area[k] ? 1e4 : 0);
+        if (d >= gap || this.levels.at(this.z(k)) !== level) continue;
         gap = d;
         best = k;
       }
@@ -84,9 +94,12 @@ export class Nav {
 
   /** Entfernungen von hier zu allen Zellen. `closed` sperrt Zellen zusätzlich (z. B. verstopfte Durchfahrten). */
   flood(x: number, z: number, closed?: (x: number, z: number) => boolean) {
+    this.floodFrom(this.cell(x, z), closed);
+  }
+
+  private floodFrom(start: number, closed?: (x: number, z: number) => boolean) {
     const { w, h, free, dist, from } = this;
     dist.fill(-1);
-    const start = this.cell(x, z);
     // Kosten sind klein und ganzzahlig: vier umlaufende Eimer genügen
     const rounds: number[][] = [[start], [], [], []];
     dist[start] = 0;

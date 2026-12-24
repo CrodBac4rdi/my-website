@@ -420,6 +420,19 @@
   white-space: nowrap;
 }
 
+/* Seil in Sicht, aber der Haken ist noch nicht gekauft */
+.locked {
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.locked small {
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .build {
   position: absolute;
   bottom: calc(var(--bottom) + 216px);
@@ -792,7 +805,7 @@
 }
 
 /* ---- Handy quer ---- */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   .shade {
     height: 150px;
   }
@@ -962,6 +975,29 @@
 
   .scroll {
     padding: 0 24px 24px;
+  }
+}
+
+/* Tablet quer: Unten liegen die Daumen */
+@media (min-width: 900px) and (min-height: 481px) and (pointer: coarse) {
+  .tools {
+    right: 24px;
+    bottom: 240px;
+    left: auto;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+
+  .build {
+    right: auto;
+    bottom: 240px;
+    left: 24px;
+    align-items: flex-start;
+  }
+
+  .tool .key,
+  .build .key {
+    display: none;
   }
 }
 

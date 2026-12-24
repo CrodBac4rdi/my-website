@@ -76,11 +76,11 @@
 
   /**
    * Automatischer Spieler: folgt den Aufträgen, kauft Empfehlungen, kümmert sich um Störungen und bringt volle
-   * Tanks zum Depot. `steuern(dt)` vor jedem Schritt aufrufen. `faul`: rührt nach der ersten Minute nichts mehr an.
+   * Tanks zum Depot. `steuern(dt)` vor jedem Schritt aufrufen.
    */
   const pilot = () => {
     const g = spiel(), p = g.play, { dust, content } = g.stage, f = dust.field, { ropes, eco } = p;
-    const nav = new p.nav.constructor(p.map, 0.46, [content.start, ...content.anchors.flatMap((a) => [a.a, a.b])]);
+    const nav = new p.nav.constructor(p.map, 0.46, [content.start, ...content.anchors.flatMap((a) => [a.a, a.b])], content.levels);
     const zu = (x, z) => g.robot.blockers.some((b) => Math.hypot(b.x - x, b.z - z) < b.r * 0.86 + 0.45);
     const aufgegeben = new Set(), stand = { fuhren: 0, unerreicht: [] };
     let aim = null, fahrt = [0, 0], fleck = null, weg = [], dran = 0, uhr = 0, plan = '', denk = 0, sog = false, kaufIn = 2, klemmt = 0;
@@ -110,7 +110,7 @@
     const hier = () => nav.areaAt(g.robot.pos.x, g.robot.pos.z);
     /** Gibt es in Armreichweite eine Stelle, zu der ein Weg führt? */
     const standplatz = (x, z) => {
-      for (const d of [0.8, 1.1, 1.4])
+      for (const d of [0.8, 1.2, 1.55, 1.8])
         for (let i = 0; i < 12; i++) {
           const a = Math.floor((x + Math.cos(i * 0.524) * d - f.rect.x0) / 0.24), b = Math.floor((z + Math.sin(i * 0.524) * d - f.rect.z0) / 0.24);
           if (a >= 0 && b >= 0 && a < nav.w && b < nav.h && nav.dist[b * nav.w + a] >= 0) return true;
@@ -165,8 +165,9 @@
       return false;
     };
     const putzen = (dt, wo) => {
-      dran += dt;
-      if (fleck && dran > 5) {
+      // Unterwegs läuft die Uhr kaum: Der Weg kann lang sein
+      dran += weg.length ? dt * 0.15 : dt;
+      if (fleck && dran > 4) {
         aufgegeben.add(fleck.k);
         stand.unerreicht.push([+fleck.x.toFixed(1), +fleck.z.toFixed(1)]);
         fleck = null;
@@ -176,7 +177,7 @@
         dran = 0;
         if (!fleck) return false;
         weg = [];
-        if (Math.hypot(fleck.x - g.robot.pos.x, fleck.z - g.robot.pos.z) > 1.45) hin(fleck.x, fleck.z, 0.75, 1.5);
+        if (Math.hypot(fleck.x - g.robot.pos.x, fleck.z - g.robot.pos.z) > 1.45 && !hin(fleck.x, fleck.z, 0.75, 1.5)) hin(fleck.x, fleck.z, 1.4, 1.95);
       }
       sog = true;
       const R = eco.radius * 0.3;
@@ -209,8 +210,10 @@
         reise(dock.x - Math.sin(dock.yaw) * 0.4, dock.z - Math.cos(dock.yaw) * 0.4, 0.5);
       } else if (t && t.phase !== 'warnt') {
         wechsle('alarm');
-        if (reise(t.x, t.z, t.r + 0.9)) {
-          if (t.kind === 'heat' && eco.level.air && p.air.wait <= 0) p.blow();
+        // Auf derselben Etage findet er selbst eine Stelle, von der aus der Arm reicht
+        const da = p.nav.areaAt(q.x, q.z) === p.nav.areaAt(t.x, t.z);
+        if (da || reise(t.x, t.z, t.r + 0.9)) {
+          if (t.kind === 'heat' && eco.level.air && p.air.wait <= 0 && Math.hypot(t.x - q.x, t.z - q.z) < 2.4) p.blow();
           los = putzen(dt, (x, z) => Math.hypot(x - t.x, z - t.z) < t.r);
         }
       } else if (ziel?.id === 'depot') {
@@ -293,6 +296,33 @@
     return { sekunden: Math.round(g.time - t0), sauber: +(dust.cleaned * 100).toFixed(1), fertig: p.finished, verdient: Math.round(p.eco.earned), stufen: { ...p.eco.level }, wollmaeuse: bunnies.list.filter((b) => b.alive).length, verlauf, buch, ...a.stand };
   };
 
+  /** Löst jedes Ereignis an jeder vorgesehenen Stelle aus: Kommt man hin, wird man fertig? Meldet Sekunden oder das Scheitern. */
+  const stoerungen = () => {
+    const g = spiel(), p = g.play, { content, bunnies } = g.stage, alle = { ...content.trouble }, liste = [];
+    kauf({ suction: 1, tank: 4, hook: 1 });
+    putz(0.15);
+    for (const b of bunnies.list) if (b.stuck) b.alive = false;
+    const a = pilot(), oben = (z) => content.levels.at(z).id;
+    for (const art of Object.keys(alle))
+      for (const s of alle[art]) {
+        const start = [content.start, ...content.anchors.map((o) => o.b)].find((o) => oben(o.z) === oben(s.z));
+        setz(start.x, start.z);
+        content.trouble = { short: [], heat: [], fall: [], [art]: [s] };
+        p.troubles.now = null;
+        p.troubles.begin(art, () => true, { x: 1e3, z: 1e3 });
+        const t0 = g.time, t = p.troubles.now;
+        while (p.troubles.now && g.time - t0 < 45) {
+          a.steuern(1 / 30);
+          g.step(1 / 30);
+          p.troubles.wait = 1e9;
+        }
+        liste.push(`${p.troubles.now ? 'FEHL' : 'OK  '} ${art} ${t.name} (${s.x.toFixed(1)}, ${s.z.toFixed(1)}): ${p.troubles.now ? `nur ${Math.round(t.cleaned * 100)} % geschafft` : `${(g.time - t0).toFixed(0)} s`}`);
+      }
+    content.trouble = alle;
+    a.stopp();
+    return liste;
+  };
+
   /**
    * Legt eine Karte des Bereichs über das Bild: blau = befahrbar, grün = nur mit dem Arm
    * erreichbar, rot = bleibt staubig, grau = Oberseiten von Bauteilen. Gitter in cm.
@@ -335,5 +365,5 @@
     return { bleibtStaubig: +(offen / alles).toFixed(3) };
   };
 
-  window.pruef = { info, lauf, ziel, saugen, zeig, setz, putz, kauf, pilot, automatik, karte };
+  window.pruef = { info, lauf, ziel, saugen, zeig, setz, putz, kauf, pilot, automatik, stoerungen, karte };
 })();

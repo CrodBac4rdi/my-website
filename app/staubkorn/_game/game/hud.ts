@@ -49,10 +49,12 @@ export interface HudState {
   /** Druckluft: Stufe (0 = nicht gekauft) */
   air: number;
   /** Seilstation in Reichweite: Beschriftung, und ob der Haken da ist */
-  rope: { label: string; ready: boolean } | null;
+  rope: { label: string; ready: boolean; price: number } | null;
   finds: readonly [number, number];
   atDock: boolean;
   wiping: boolean;
+  /** Blick auf den ganzen PC */
+  wide: boolean;
   done: boolean;
   /** Abschlusstafel: erst nach der Druckwelle, sonst tippt der Daumen versehentlich auf Neustart */
   summary: boolean;
@@ -108,7 +110,7 @@ export class HudStore {
   constructor(touch: boolean) {
     this.state = {
       tank: 0, capacity: 1, bank: 0, rate: 0, cleaned: 0, zones: [], parts: [0, 0], goal: null, alarm: null, shop: [], offer: null, air: 0, rope: null,
-      finds: [0, 0], atDock: false, wiping: false, done: false, summary: false, open: false, away: null, seconds: 0, earned: 0, toasts: [],
+      finds: [0, 0], atDock: false, wiping: false, wide: false, done: false, summary: false, open: false, away: null, seconds: 0, earned: 0, toasts: [],
       hints: { drive: true, suck: true, look: true }, touch, saves: true,
     };
   }

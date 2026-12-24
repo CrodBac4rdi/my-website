@@ -89,7 +89,7 @@ ${GLSL_DUST}
 ${GLSL_AO}
 ${GLSL_ROOM}
 
-const float DET_SCALE[8] = float[8](1.2, 2.6, 2.2, 2.4, 1.1, 5.0, 3.2, 1.6);
+const float DET_SCALE[9] = float[9](1.2, 2.6, 2.2, 2.4, 1.1, 5.0, 3.2, 1.6, 0.056);
 
 // Staubfilm auf festen Flächen. x = Deckung, y = Helligkeit der Fasern, zw = Neigung
 vec4 skFilm(vec3 z, vec3 n, float hold, int veil){
@@ -156,11 +156,14 @@ vec3 sT, sB; vec2 sUv, sDx, sDy;
 vec2 lDx = dFdx(vLuv), lDy = dFdy(vLuv);
 if (sTube) { sUv = vLuv; sDx = lDx; sDy = lDy; }
 float sSc = DET_SCALE[sLayer];
+// Holz: jede Lamelle ist aus einem anderen Brett
+if (sLayer == 8) sUv += floor(fract(vCol.rg * vec2(97.3, 71.9)) * 40.0) * vec2(3.7, 1.9);
 vec4 det = textureGrad(uDetail, vec3(sUv * sSc, float(sLayer)), sDx * sSc, sDy * sSc);
 vec2 sGrad = (det.rg - 0.5019) * 2.0 * vPbr.z;
 float sCav = (det.a - 0.5) * 2.0 * vPbr.z;
 sRough = clamp(sRough + (0.5 - det.b) * 0.34 * (0.35 + vPbr.z), 0.04, 1.0);
 sAlb *= 1.0 + clamp(sCav, -0.6, 0.4) * 0.5;
+if (sLayer == 8) sAlb *= mix(vec3(0.42, 0.36, 0.32), vec3(1.34, 1.36, 1.38), det.b);
 float sHold = vPbr.w;
 vec3 sEmit = vec3(0.0);
 {

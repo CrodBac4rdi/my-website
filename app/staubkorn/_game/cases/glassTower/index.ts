@@ -10,6 +10,7 @@ import { buildWall } from './board';
 import { CARD, DUCT, FLOOR, FRONT_FANS, MAP, PUMP, REGION, SLOT, STRIP_X, TOP_FANS, VEIL, ZONE } from './plan';
 import { buildGround, CONTROL_AT, DRIVE_AT, GRILLE_AT, HUB_AT, ROPE_CARD, ROPE_DRIVE } from './play';
 import { buildShell } from './shell';
+import { workbench } from '../workshop';
 
 /** Punkte auf einem Leuchtring */
 const ringOf = (at: V3, axis: 'x' | 'y' | 'z', r: number, n = 6): V3[] =>
@@ -54,7 +55,7 @@ const TREASURES: readonly (readonly [TreasureKind, string, number, number, numbe
   ['muenze', 'Glücksmünze', 16.0, -4.6, 0.8],
   ['taste', 'Verlorene Taste', 10.6, 8.1, 0.3],
   ['karte', 'Speicherkarte', -2.0, 3.9, 0.5],
-  ['bolzen', 'Abstandsbolzen', -16.9, 12.9, 0.9],
+  ['bolzen', 'Abstandsbolzen', -17.6, 15.2, 0.9],
   ['feder', 'Kugelschreiberfeder', 1.2, 21.6, 0.4],
 ];
 
@@ -71,8 +72,8 @@ const MACHINES: readonly Machine[] = [
 /** Hier hilft nur Druckluft */
 const TARGETS: readonly AirTarget[] = [
   { id: 'pump', name: 'Pumpe', at: [PUMP.x, PUMP.y - 1.5, PUMP.z + 4], from: { x: PUMP.x, z: 12.2 }, reach: 3.6, veil: VEIL.pump },
-  { id: 'ram', name: 'Arbeitsspeicher', at: [-3, 22.5, -4.4], from: { x: -3, z: 12.4 }, reach: 3.2, veil: VEIL.ram },
-  { id: 'vrm', name: 'Spannungswandler', at: [-16, 23, -5.6], from: { x: -16.4, z: 12.4 }, reach: 3.2, veil: VEIL.vrm },
+  { id: 'ram', name: 'Arbeitsspeicher', at: [-3, 22.5, -4.4], from: { x: -3, z: 15.2 }, reach: 3.2, veil: VEIL.ram },
+  { id: 'vrm', name: 'Spannungswandler', at: [-16, 23, -5.6], from: { x: -15.9, z: 13.9 }, reach: 3.2, veil: VEIL.vrm },
   { id: 'front', name: 'Frontlüfter', at: [18.6, 5.2, 1], from: { x: STRIP_X + 2, z: 1 }, reach: 3.4, veil: VEIL.front },
   { id: 'gpu', name: 'Kühler der Grafikkarte', at: [-5, 13, 0], from: { x: -7, z: -2.2 }, reach: 4.6, veil: VEIL.card },
 ];
@@ -102,6 +103,7 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
   labels.detail = 0.5;
   const wall = buildWall(q, labels, maxAnisotropy, seed + 10);
   const shell = buildShell(labels, fine);
+  const bench = workbench(labels, -12.2, fine, VEIL.glass);
   labels.detail = 0.8;
   const treasures = TREASURES.map(([kind, name, x, z, yaw]) => ({ id: kind, name, geo: treasure(kind, labels), x, z, yaw }));
   labels.detail = 1;
@@ -119,7 +121,9 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
       { id: ZONE.floor, name: 'Bodenblech' }, { id: ZONE.front, name: 'Lüfterfront' }, { id: ZONE.drive, name: 'SSD' }, { id: ZONE.card, name: 'Grafikkarte' },
     ],
     labels: labels.texture(maxAnisotropy),
-    meshes: [...ground.meshes, ...wall, ...shell.meshes],
+    meshes: [...ground.meshes, ...wall, ...shell.meshes, ...bench.meshes],
+    // Gehäuse steht auf Füßen: dunkel darunter, weicher Saum davor
+    contacts: [...bench.contacts, { x: 0.6, y: -12.18, z: 0.6, w: 41, d: 19.6, r: 1.2, soft: 5.5, k: 0.8 }],
     fans: shell.fans,
     rings: shell.rings,
     lamps: [
@@ -156,7 +160,7 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
     },
     air: new THREE.Box3(new THREE.Vector3(-20.4, 0, -8.8), new THREE.Vector3(18.4, 35, 10.4)),
     shadow: { play: 7.6, wide: 34, ahead: 52, behind: 15 },
-    overview: { at: [0.8, 14.2, 1.5], w: 47, h: 56, yaw: 0.42, pitch: 0.1, swing: 0.24 },
+    overview: { at: [0.8, 14.2, 1.5], w: 47, h: 62, yaw: 0.42, pitch: 0.1, swing: 0.24 },
     panes: [{ at: [0.7, 15.1, 10.98], w: 41.6, h: 51 }],
     start: { x: -13.7, z: 6.4, yaw: -1.05 },
     dock: ground.dock,
@@ -165,7 +169,7 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
     targets: TARGETS,
     gates: DUCT.gates.map(([a, b]) => ({ x: DUCT.x, z: (a + b) / 2 })),
     trouble: {
-      short: [{ ...HUB_AT, name: 'Lüfterplatine' }, { x: CONTROL_AT.x - 1.2, z: CONTROL_AT.z + 2.5, name: 'Lichtzentrale' }, { x: DRIVE_AT.x + 5.9, z: DRIVE_AT.z + 1.2, name: 'SSD' }, { x: -4.4, z: 17.3, name: 'Grafikkarte' }],
+      short: [{ ...HUB_AT, name: 'Lüfterplatine' }, { x: CONTROL_AT.x - 1.2, z: CONTROL_AT.z + 2.5, name: 'Lichtzentrale' }, { x: DRIVE_AT.x + 5.9, z: DRIVE_AT.z + 1.2, name: 'SSD' }, { x: -1.9, z: 17.2, name: 'Grafikkarte' }],
       heat: [{ x: -12.9, z: -1.7, name: 'Netzteil' }, { x: GRILLE_AT.x, z: GRILLE_AT.z, name: 'Grafikkarte' }, { x: DRIVE_AT.x + 0.5, z: DRIVE_AT.z + 0.3, name: 'SSD' }],
       fall: [{ x: -13.2, z: 2.2 }, { x: -4.6, z: -3.9 }, { x: 4.2, z: 6.9 }, { x: 13.2, z: -1.2 }, { x: -14.2, z: 16.6 }],
     },
@@ -177,7 +181,7 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
       { x: -18.7, z: -5.6, r: 0.62 }, { x: -9.5, z: 4.6, r: 0.42 }, { x: -11.8, z: -6.2, r: 0.5 }, { x: -4.4, z: -3.0, r: 0.4 },
       { x: 5.6, z: -6.6, r: 0.6 }, { x: 5.0, z: 0.6, r: 0.38 }, { x: 0.4, z: 7.2, r: 0.44 }, { x: 14.9, z: -6.4, r: 0.7 },
       { x: 15.6, z: 7.9, r: 0.58 }, { x: 10.2, z: 1.2, r: 0.46 },
-      { x: -18.6, z: 12.6, r: 0.5 }, { x: -9.3, z: 21.0, r: 0.42 }, { x: 0.6, z: 13.2, r: 0.4 }, { x: 9.4, z: 15.4, r: 0.44 },
+      { x: -18.4, z: 14.8, r: 0.5 }, { x: -9.3, z: 21.0, r: 0.42 }, { x: 0.6, z: 13.2, r: 0.4 }, { x: 9.4, z: 15.4, r: 0.44 },
     ],
     seed,
   };

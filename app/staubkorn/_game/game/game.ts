@@ -12,10 +12,12 @@ import { UPGRADE_IDS } from './economy';
 import { HudStore, type Marker, type Offer } from './hud';
 import { Input } from './input';
 import { Play } from './play';
-import { SaveSlot } from './save';
+import { dustyAgain, SaveSlot } from './save';
 import { Stage } from './stage';
 
 const APERTURE = 0.145;
+/** Blende in der Totale: Werkstatt und vordere Tischkante verschwimmen */
+const APERTURE_WIDE = 1.15;
 /** Abstand zwischen zwei Sicherungen in s */
 const SAVE_EVERY = 10;
 /** Abwesenheit unter einer Minute ist keine Meldung wert */
@@ -119,7 +121,7 @@ export class Game {
     if (!d) return;
     this.play.load(d);
     const { hints } = this.hud.state;
-    this.hud.set({ hints: { drive: hints.drive && !d.hints.includes('drive'), suck: hints.suck && !d.hints.includes('suck'), look: hints.look && !d.hints.includes('look') }, summary: d.finished });
+    this.hud.set({ hints: { drive: hints.drive && !d.hints.includes('drive'), suck: hints.suck && !d.hints.includes('suck'), look: hints.look && !d.hints.includes('look') }, summary: this.play.finished });
     this.credit((Date.now() - d.at) / 1000, d.rate);
   }
 
@@ -148,8 +150,7 @@ export class Game {
       this.input.release();
       this.save();
     } else if (this.leftAt) {
-      const { rate } = this.play.save([]);
-      this.credit((Date.now() - this.leftAt) / 1000, rate);
+      this.credit((Date.now() - this.leftAt) / 1000, this.play.offlineRate);
       this.leftAt = 0;
       this.last = 0;
     }
@@ -159,8 +160,7 @@ export class Game {
   renew(all = false) {
     if (all) this.slot.clear();
     else {
-      const d = this.play.save(['drive', 'suck', 'look']);
-      this.slot.store({ ...d, tank: 0, dust: null, parts: [], zones: [], aired: [], finds: [], ropes: [], veil: [], bunnies: null, finished: false, played: 0, rate: 0 });
+      this.slot.store(dustyAgain(this.play.save(['drive', 'suck', 'look'])));
     }
     this.gone = true;
   }
@@ -510,9 +510,9 @@ export class Game {
       goal: play.goal && { text: play.goal.text, progress: play.goal.progress === null ? null : tenth(play.goal.progress), shop: play.goal.shop ?? false },
       alarm: t && { kind: t.kind, phase: t.phase, place: t.name, left: Math.ceil(Math.max(0, t.left)), time: tenth(clamp01(t.left / (t.phase === 'warnt' ? BALANCE.event.fall.warn : t.total))), cleaned: tenth(t.cleaned) },
       shop, offer: offer ? shop.find((o) => o.id === offer)! : null, air: eco.level.air,
-      rope: hop && { label: hop.up ? `Hinauf: ${hop.anchor.name}` : 'Hinunter', ready: eco.level.hook > 0 },
+      rope: hop && { label: hop.up ? `Hinauf: ${hop.anchor.name}` : 'Hinunter', ready: eco.level.hook > 0, price: eco.price('hook') ?? 0 },
       finds: [play.finds.found, play.finds.list.length],
-      seconds: Math.floor(play.played), atDock: play.atDock, done: play.finished, touch: this.input.touch || (hud.state.touch && !this.input.cursor),
+      seconds: Math.floor(play.played), atDock: play.atDock, wide: this.rig.wide > 0.4, done: play.finished, touch: this.input.touch || (hud.state.touch && !this.input.cursor),
     });
   }
 
@@ -524,9 +524,9 @@ export class Game {
       const hop = play.ropes.toward(play.nav.areaAt(robot.pos.x, robot.pos.z), play.nav.areaAt(at.x, at.z), true);
       const to = hop ? (hop.up ? hop.anchor.a : hop.anchor.b) : at;
       if (Math.hypot(to.x - robot.pos.x, to.z - robot.pos.z) < (hop ? 1.2 : hide)) return;
-      out.push({ id, text: hop && tone !== 'alarm' ? 'Zum Seil' : text, tone, ...this.locate(to, 1.5) });
+      out.push({ id, text: hop && id !== 'alarm' ? 'Zum Seil' : text, tone, ...this.locate(to, 1.5) });
     };
-    if (t) add('alarm', t.name || 'Lawine', 'alarm', t, t.r * 0.8);
+    if (t) add('alarm', t.name || 'Lawine', t.kind === 'fall' ? 'dock' : 'alarm', t, t.r * 0.8);
     if (play.eco.full || goal?.id === 'depot') add('depot', 'Depot', 'dock', content.dock, 1.2);
     else if (goal?.at && !t) add('goal', 'Hier lang', 'goal', goal.at, 3.4);
     const p = dog?.pointing;
@@ -552,7 +552,8 @@ export class Game {
 
   draw(target: THREE.WebGLRenderTarget | null = null) {
     this.stage.pipeline.fade = this.calm ? 1 : smoothstep(0, 0.8, this.intro);
-    this.stage.render(this.rig.focus, this.aperture, this.rig.target, this.time, this.rig.wide, target);
+    const { focus, wide } = this.rig;
+    this.stage.render(focus, this.aperture * (APERTURE_WIDE / APERTURE) ** wide, this.rig.target, this.time, wide, target);
   }
 
   // ---- Prüfwerkzeuge ---------------------------------------------------------------

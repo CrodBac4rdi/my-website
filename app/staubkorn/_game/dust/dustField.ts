@@ -405,12 +405,12 @@ export class DustField {
     return Uint8Array.from(out);
   }
 
-  /** Gegenstück zu `snapshot`. Passt die Länge nicht, bleibt alles wie frisch verstaubt. */
-  restore(packed: Uint8Array) {
+  /** Gegenstück zu `snapshot`. false: Die Karte gehört nicht zu diesem Aufbau, alles bleibt wie frisch verstaubt. */
+  restore(packed: Uint8Array): boolean {
     const { nx, nz } = this, sx = Math.ceil(nx / SAVE_STEP), sz = Math.ceil(nz / SAVE_STEP), v = new Float32Array(sx * sz);
     let at = 0;
     for (let i = 0; i + 1 < packed.length; i += 2) for (let r = 0; r < packed[i + 1] && at < v.length; r++) v[at++] = packed[i] / 128;
-    if (at !== v.length) return;
+    if (at !== v.length) return false;
     for (let j = 0; j < nz; j++)
       for (let i = 0; i < nx; i++) {
         const fx = Math.min(sx - 1.001, i / SAVE_STEP), fz = Math.min(sz - 1.001, j / SAVE_STEP), a = fx | 0, b = fz | 0, k0 = b * sx + a, k = j * nx + i;
@@ -421,6 +421,7 @@ export class DustField {
     this.dirty.length = 0;
     this.dirty.push([0, 0, nx - 1, nz - 1]);
     this.recount();
+    return true;
   }
 
   dispose() {

@@ -57,16 +57,16 @@ export const BALANCE = {
   },
   parts: {
     /** Ab diesem Reinigungsgrad läuft ein Bauteil wieder an */
-    reviveAt: 0.88,
+    reviveAt: 0.82,
     /** Ganze Bereiche (Grafikkarte) laufen schon früher an */
     zoneAt: 0.6,
   },
   /** Ab hier gilt ein Bereich als sauber, den Rest erledigt eine Druckwelle. */
-  zoneDoneAt: 0.95,
+  zoneDoneAt: 0.93,
   zoneBonus: 220,
   finaleBonus: 1500,
-  /** Dauerertrag: Anteil, der auch bei geschlossenem Spiel zählt, vor und nach dem Abschluss */
-  offline: { hours: 8, open: 0.35, finished: 1 },
+  /** Dauerertrag bei geschlossenem Spiel: Anteil vor und nach dem Abschluss. Eine Nacht soll einen Schub geben, nicht den ganzen Ausbau. */
+  offline: { hours: 8, open: 0.06, finished: 0.12 },
   finishedFactor: 1.6,
   helper: {
     radius: 0.27,
@@ -80,6 +80,8 @@ export const BALANCE = {
   event: {
     /** Pause zwischen zwei Ereignissen (s) */
     every: [70, 105],
+    /** So lange nach Ablauf der Uhr erholt sich der PC von selbst, ohne Belohnung (s) */
+    giveUp: 75,
     short: { time: 26, gain: 260, patch: 1.05 },
     heat: { time: 34, gain: 300, patch: 1.7 },
     /** Lawine: Vorwarnung, Dauer des doppelten Ertrags, Radius */
@@ -104,12 +106,12 @@ export const AIRED: Record<string, number> = { pump: 80, ram: 110, vrm: 110, fro
  * Ausbau. `price[n]` kostet der Schritt auf Stufe n + 1; Wertelisten beginnen bei Stufe 0.
  */
 export const UPGRADES = {
-  suction: { price: [190, 430, 900, 1900, 3800], radius: [0.4, 0.46, 0.53, 0.6, 0.68, 0.76], power: [3.2, 4, 5, 6.3, 8, 10] },
-  tank: { price: [170, 400, 850, 1800], capacity: [260, 420, 680, 1100, 1800] },
+  suction: { price: [150, 430, 900, 1900, 3800], radius: [0.4, 0.46, 0.53, 0.6, 0.68, 0.76], power: [3.2, 4, 5, 6.3, 8, 10] },
+  tank: { price: [150, 400, 850, 1800], capacity: [260, 420, 680, 1100, 1800] },
   speed: { price: [240, 620, 1500], factor: [1, 1.18, 1.38, 1.6] },
   air: { price: [320, 980, 2400], reach: [0, 3.4, 4.3, 5.4], cooldown: [1, 7, 5.5, 4] },
-  hook: { price: [750] },
-  helper: { price: [620, 1050, 1900, 3400] },
+  hook: { price: [650] },
+  helper: { price: [700, 1100, 1900, 3400] },
   dog: { price: [900] },
 } as const;
 

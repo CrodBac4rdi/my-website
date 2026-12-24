@@ -14,7 +14,7 @@ import type { Quality } from '../../config/quality';
 import { clamp01, makeRng, smoothstep } from '../../core/math';
 import { Heightfield, type Collider } from '../../world/heightfield';
 import type { CaseContent, CaseMesh } from '../caseTypes';
-import { CARD, CARD_FANS, DUCT, LAMP, MAP, REGION, SLOT, STRIP_X, ZONE } from './plan';
+import { CARD, CARD_FANS, DUCT, LAMP, MAP, OVERHANG, REGION, SLOT, STRIP_X, ZONE } from './plan';
 import { insideOf } from './shell';
 
 export const HUB_AT = { x: 0.6, z: -5.2 } as const;
@@ -85,6 +85,10 @@ export function buildGround(q: Quality, labels: LabelAtlas, anisotropy: number, 
       field.dusty[k] = 0;
     }
   });
+  for (const o of OVERHANG)
+    field.each({ x0: o.x0, z0: CARD.rect.z0, x1: o.x1, z1: o.z + zOff }, (k) => {
+      field.cliff[k] = 1;
+    });
   field.each({ x0: -20, z0: -8, x1: 18, z1: 10.4 }, (k, x, z) => {
     field.zone[k] = x > DUCT.x ? ZONE.front : ZONE.floor;
     if (vents.some((s) => Math.abs(x - s[0]) < 0.17 && Math.abs(z - s[1]) < 0.96)) field.dusty[k] *= 0.24;
@@ -213,11 +217,11 @@ function crane(k: Kit, x: number, z: number, tx: number, tz: number, h: number) 
   k.place(x, z, 0, () => {
     m.use(S.anodBlack).extrude(roundRect(0.62, 0.62, 0.1, 4), 0.07, { bevel: 0.02 });
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) m.at(a * 0.21, 0.07, b * 0.21, () => m.use(S.steel).cyl(0.055, 0.035, { seg: 6, bevel: 0.008 }));
-    m.use(yellow).cyl(0.1, h - 0.1, { y: 0.07, seg: 20, bevel: 0.01 });
-    m.use(S.anodBlack).cyl(0.135, 0.16, { y: h - 0.16, seg: 22, bevel: 0.03 });
+    m.use(yellow).cyl(0.075, h - 0.1, { y: 0.07, seg: 20, bevel: 0.01 });
+    m.use(S.anodBlack).cyl(0.11, 0.15, { y: h - 0.15, seg: 22, bevel: 0.03 });
     m.at(0, 0, 0, () => {
-      m.at(L / 2 - 0.14, h - 0.07, 0, () => m.use(yellow).box(L + 0.42, 0.12, 0.12, { bevel: 0.02 }));
-      m.at(L * 0.34, h - 0.52, 0, () => m.use(S.aluCut).box(L * 0.82, 0.05, 0.05, { bevel: 0.01 }), 0, 0, 0.62);
+      m.at(L / 2 - 0.14, h - 0.07, 0, () => m.use(yellow).box(L + 0.42, 0.095, 0.095, { bevel: 0.018 }));
+      m.at(L * 0.34, h - 0.52, 0, () => m.use(S.aluCut).box(L * 0.82, 0.035, 0.035, { bevel: 0.008 }), 0, 0, 0.62);
       // Umlenkrolle
       m.at(L, h - 0.1, 0.05, () => {
         m.use(S.anodBlack).lathe([[0.02, -0.05], [0.13, -0.045], [0.1, -0.02], [0.1, 0.02], [0.13, 0.045], [0.02, 0.05]], 24, { crease: 40 });

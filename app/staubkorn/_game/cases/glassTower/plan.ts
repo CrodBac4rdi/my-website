@@ -15,6 +15,13 @@ export const CARD: Level = {
 };
 export const MAP: Rect = { x0: -20, z0: -8, x1: 18, z1: 24 };
 
+/** Was von der Rückwand bis knapp über die Grafikkarte reicht (Welt, bis z). Der Roboter passt nicht darunter, die Düse schon. */
+export const OVERHANG = [
+  { x0: -4.9, x1: -1.05, z: -3.95 }, // Speicherriegel
+  { x0: -20, x1: -17.35, z: -4.6 }, // Anschlussblock
+  { x0: -17.35, x1: -15, z: -5.35 }, // Spannungswandler
+] as const;
+
 /** Mainboard: linke obere Ecke und Oberfläche */
 export const WALL = { x: -20.9, y: 32.7, z: -8.44, w: 24.4, d: 30.5 } as const;
 export const FRONT_FANS = { x: 19.75, y: [6.2, 18.3, 30.4], z: 1, r: 5.52 } as const;

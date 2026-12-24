@@ -38,8 +38,8 @@ function AlarmStrip({ a }: { a: Alarm }) {
 }
 
 function Job({ s }: { s: HudState }) {
-  if (s.alarm) return <AlarmStrip a={s.alarm} />;
-  if (!s.goal || s.wiping) return null;
+  if (s.alarm && !s.wide) return <AlarmStrip a={s.alarm} />;
+  if (!s.goal || s.wiping || s.wide) return null;
   return (
     <div className={css.job}>
       {s.goal.text}
@@ -51,7 +51,7 @@ function Job({ s }: { s: HudState }) {
 function Hints({ s }: { s: HudState }) {
   const h = s.hints;
   if (s.wiping) return <p className={css.hints}>{s.touch ? 'Wische hin und her zum Vergleichen' : 'Bewege die Maus zum Vergleichen'}</p>;
-  if (s.open || (!h.drive && !h.suck && !h.look)) return null;
+  if (s.open || s.wide || (!h.drive && !h.suck && !h.look)) return null;
   return (
     <ul className={css.hints}>
       {s.touch ? (
@@ -78,11 +78,11 @@ const span = (s: number) => {
 export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) {
   const s = useSyncExternalStore(game.hud.subscribe, game.hud.get, game.hud.get);
   const ring = useRef<SVGCircleElement>(null);
-  const teach = s.hints.drive || s.hints.suck, busy = s.wiping || (s.summary && s.done);
+  const teach = s.hints.drive || s.hints.suck, busy = s.wiping || s.wide || (s.summary && s.done);
   return (
     <div className={css.hud}>
       <div className={css.shade} />
-      <Overlay game={game} touch={s.touch} teach={teach} ring={ring} />
+      <Overlay game={game} touch={s.touch} teach={teach && !s.wide} ring={ring} />
       {/[?&]fps\b/.test(window.location.search) && <Meter game={game} />}
       <div className={css.top}>
         <Link href="/" className={cx(css.btn, css.square, css.back)} aria-label="Spiel verlassen, zurück zur Startseite">
@@ -120,9 +120,9 @@ export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) 
               </Button>
             )}
             {s.rope && (
-              <Button act={() => game.climb()} fast className={css.rope}>
+              <Button act={() => game.climb()} fast className={cx(css.rope, !s.rope.ready && css.locked)}>
                 <Key>R</Key>
-                {s.rope.ready ? s.rope.label : 'Greifhaken fehlt'}
+                {s.rope.ready ? s.rope.label : <span>Greifhaken <small>{mg(s.rope.price)} mg</small></span>}
               </Button>
             )}
           </div>

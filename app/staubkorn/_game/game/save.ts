@@ -39,7 +39,19 @@ const encode = (b: Uint8Array) => {
 const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 export const packDust = encode;
-export const unpackDust = decode;
+/** Unlesbares ergibt eine leere Karte, die zu keinem Case passt */
+export const unpackDust = (s: string) => {
+  try {
+    return decode(s);
+  } catch {
+    return new Uint8Array(0);
+  }
+};
+
+/** Frisch verstaubt: Geld und Ausbau bleiben, alles andere beginnt von vorn */
+export const dustyAgain = <T extends Omit<SaveData, 'v' | 'at'>>(d: T): T => ({
+  ...d, tank: 0, dust: null, parts: [], zones: [], aired: [], finds: [], ropes: [], veil: [], bunnies: null, finished: false, played: 0, rate: 0,
+});
 
 /** Spielstand im Browser. `key` null: nur im Speicher (Testbetrieb). */
 export class SaveSlot {

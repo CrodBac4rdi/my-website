@@ -101,7 +101,7 @@ npm run dev                 # http://localhost:3000/staubkorn
 | --- | --- |
 | `?q=low`, `mid`, `high`, `ultra` | Qualitätsstufe erzwingen |
 | `?debug` | Spiel läuft normal und steht unter `window.__staubkorn` |
-| `?fps` | zeigt oben Bilder pro Sekunde, Stufe, Auflösung und Sparmaßnahmen, auch auf dem iPhone |
+| `?fps` | zeigt unten links Bilder pro Sekunde, Stufe, Auflösung und Sparmaßnahmen, auch auf dem iPhone |
 | `?test` | wie `debug`, rechnet und zeichnet aber nur auf Zuruf (`step`, `draw`, `view`) |
 
 Prüfwerkzeuge in `app/staubkorn/_pruefung/` (brauchen das in der Cloud vorinstallierte Playwright und einen laufenden Server):
@@ -146,6 +146,7 @@ So greift es ineinander:
 - Kommentare deutsch, Bezeichner englisch. Oberfläche nach `docs/DESIGN_SYSTEM.md`.
 - Erfundene Marken: Kieselwerk, Platine KW-Z770 Atlas.
 - Neue Bauteile brauchen in `boardPiece.ts` eine Kollisionsform (`k.solid`, `k.disc`), sonst fährt der Roboter hindurch. Danach mit `pruef.karte()` prüfen, ob noch jede Ecke erreichbar ist: Gassen brauchen mindestens 1 cm.
+- Große Beschriftungen vorher mit `k.block` sperren (Liste direkt nach `routeBoard` in `boardPiece.ts`), sonst setzt `populate` Kleinteile darauf.
 - Bauteile sollen den linken und hinteren Feldrand nicht genau berühren. Die Höhenkarte setzt sich dort nach außen fort und schneidet den Staubwall ab.
 - Die Seite steht auf `noindex`, bis alles fertig ist (`page.tsx`).
 

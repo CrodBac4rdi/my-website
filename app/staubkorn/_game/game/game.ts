@@ -16,6 +16,8 @@ import { PowerBank, showChase, showNumber } from './power';
 import { Stage } from './stage';
 
 const APERTURE = 0.145;
+/** So lange läuft das Finale ungestört, auch wenn noch ein Daumen auf dem Schirm liegt (Sekunden) */
+const FINALE = 6;
 
 /** Spielablauf: Eingabe → Roboter → Staub → Belohnung → Bild. */
 export class Game {
@@ -119,7 +121,7 @@ export class Game {
     this.input.onAction = (k) => {
       this.started = true;
       // Klicken gehört beim Vergleichen zur Naht, nicht zum Roboter
-      if (k !== 'suck' || !this.wipe.on) this.show(false);
+      if (k === 'look' || (k === 'suck' && !this.wipe.on)) this.show(false);
       this.hud.hintDone(k);
     };
     this.input.onKey = (code, down) => {
@@ -272,6 +274,7 @@ export class Game {
 
     // Eingabe → Weltrichtung
     const d = input.drive();
+    if (d.x !== 0 || d.y !== 0) this.show(false);
     const c = Math.cos(rig.yaw), s = Math.sin(rig.yaw);
     const cmd: RobotInput = { moveX: d.x * c - d.y * s, moveZ: -d.x * s - d.y * c, aim: null, suck: false };
     const awake = this.intro > 1.5;
@@ -484,7 +487,7 @@ export class Game {
 
   /** Totale der ganzen Platine, bis wieder jemand steuert */
   private show(on: boolean) {
-    if (on === this.showcase) return;
+    if (on === this.showcase || (!on && this.finale < FINALE)) return;
     this.showcase = on;
     this.rig.overview(on, on ? 2.6 : 1.2);
   }
@@ -493,6 +496,7 @@ export class Game {
   private celebrate(dt: number) {
     if (this.finale <= 0) return;
     this.finale += dt;
+    if (this.finale > FINALE - 1.5) this.hud.set({ summary: true });
     const { dust, strands, tufts, bunnies, content } = this.stage;
     const c = this.fans[0]?.spec ?? this.robot.pos;
     if (this.finale > 1.3 && this.sweep < 0) {

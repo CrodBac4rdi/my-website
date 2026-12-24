@@ -189,7 +189,7 @@ export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) 
               </p>
             ))}
           </div>
-          {s.done && !s.wiping ? (
+          {s.summary && !s.wiping ? (
             <div className="animate-obi-in pointer-events-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[4px] bg-[#ffd23f] px-5 py-4 text-[#10111d]">
               <p className="leading-snug">
                 <span className="font-display text-2xl">Blitzsauber</span>
@@ -202,9 +202,9 @@ export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) 
                 Neu verstauben
               </button>
             </div>
-          ) : (
+          ) : !s.done || s.wiping ? (
             <Hints s={s} />
-          )}
+          ) : null}
         </div>
       </div>
     </div>

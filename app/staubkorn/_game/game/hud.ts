@@ -16,6 +16,8 @@ export interface HudState {
   atDock: boolean;
   wiping: boolean;
   done: boolean;
+  /** Abschlusstafel: erst nach der Druckwelle, sonst tippt der Daumen versehentlich auf Neustart */
+  summary: boolean;
   /** Spielzeit seit der ersten Eingabe, eingefroren sobald alles sauber ist */
   seconds: number;
   toasts: readonly Toast[];
@@ -31,7 +33,7 @@ export class HudStore {
 
   constructor(capacity: number, touch: boolean) {
     this.state = {
-      tank: 0, capacity, bank: 0, cleaned: 0, atDock: false, wiping: false, done: false, seconds: 0, toasts: [],
+      tank: 0, capacity, bank: 0, cleaned: 0, atDock: false, wiping: false, done: false, summary: false, seconds: 0, toasts: [],
       hints: { drive: true, suck: true, look: true, dock: false }, touch,
     };
   }

@@ -123,10 +123,23 @@ const finale = async () => {
   const { mouse, keyboard } = page;
   let s = await lies();
   pruefe(o.ruhig ? 'Einstieg ohne Kamerafahrt' : 'Einstieg beginnt in der Totale', o.ruhig ? s.weit === 0 : s.weit > 0, s.weit.toFixed(2));
-  // im Zeitraffer durchspielen
+  // im Zeitraffer durchspielen, am Ende drückt noch jemand auf Fahren und Saugen
   await page.evaluate(() => {
+    const g = window.__staubkorn;
     window.pruef.automatik(600);
-    for (let i = 0; i < 300; i++) window.__staubkorn.step(1 / 60);
+    g.input.drive = () => ({ x: 0, y: 0.3 });
+    for (let i = 0; i < 170; i++) {
+      g.input.onAction('suck');
+      g.step(1 / 60);
+    }
+    delete g.input.drive;
+  });
+  await page.waitForTimeout(300);
+  s = await lies();
+  const neu = page.getByRole('button', { name: 'Neu verstauben' });
+  pruefe('Finale lässt sich nicht aus Versehen abbrechen', s.weit === 1 && (await neu.count()) === 0);
+  await page.evaluate(() => {
+    for (let i = 0; i < 230; i++) window.__staubkorn.step(1 / 60);
   });
   s = await bis((s) => s.weit === 1);
   pruefe('Finale zeigt die ganze Platine', s.fertig && s.weit === 1 && s.sauber > 0.99, `${(s.sauber * 100).toFixed(1)} % sauber`);
@@ -146,7 +159,7 @@ const finale = async () => {
   s = await bis((s) => s.naht < rechts.naht - 2);
   pruefe('Naht folgt der Maus, auch nach einem Klick', s.naht < rechts.naht - 2 && s.weit === 1, `${rechts.naht.toFixed(2)} → ${s.naht.toFixed(2)}`);
   await page.getByRole('button', { name: 'Nachher zeigen' }).click();
-  await page.getByRole('button', { name: 'Neu verstauben' }).click();
+  await neu.click();
   await page.waitForFunction(() => window.__staubkorn?.ready && !window.__staubkorn.hud.state.done, null, { timeout: 60_000 });
   s = await lies();
   pruefe('Neu verstauben beginnt von vorn', s.sauber < 0.01 && s.tank === 0);

@@ -78,7 +78,7 @@ Außerdem behoben: Am Rand verschwand Staub in langen Streifen und die Platinens
 
 ### Geprüft
 
-- Echte Eingaben auf dem Produktions-Build: PC 13 von 13, Touch 8 von 8, Einstieg und Finale 7 von 7 Prüfungen bestanden (auch mit reduzierter Bewegung), keine Fehler in der Konsole.
+- Echte Eingaben auf dem Produktions-Build: PC 13 von 13, Touch 8 von 8, Einstieg und Finale 8 von 8 Prüfungen bestanden (auch mit reduzierter Bewegung), keine Fehler in der Konsole.
 - Automatischer Spieler schafft das ganze Feld samt Finale.
 - `npx tsc --noEmit`, `npx eslint app/staubkorn` und `npm run build` laufen durch. `npm run lint` meldet weiterhin 83 ältere Probleme außerhalb des Spiels.
 - **Nicht prüfbar in der Cloud:** echte Bildraten und Safari auf einem echten iPhone, hier gibt es nur Software-Grafik.

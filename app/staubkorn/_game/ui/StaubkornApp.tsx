@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Game } from '../game/game';
+import css from './game.module.css';
 import { Hud } from './Hud';
 import { LoadingScreen } from './LoadingScreen';
 
@@ -19,7 +20,7 @@ export default function StaubkornApp() {
 
   useEffect(() => {
     const canvas = document.createElement('canvas');
-    canvas.className = 'block h-full w-full touch-none';
+    canvas.className = css.canvas;
     canvas.style.cursor = CURSOR;
     canvas.setAttribute('aria-label', 'Spielfeld');
     host.current?.append(canvas);
@@ -63,18 +64,18 @@ export default function StaubkornApp() {
   };
 
   return (
-    <div className="fixed inset-0 touch-none overflow-hidden overscroll-none bg-[#07080a] font-sans">
-      <div ref={host} className="absolute inset-0" />
+    <div className={css.app}>
+      <div ref={host} className={css.fill} />
       {trouble ? (
-        <div className="absolute inset-0 grid place-items-center bg-[#07080a] p-6 text-[#f3ede1]" role="alert">
-          <div className="max-w-md text-center">
-            <p className="font-display text-2xl">{trouble === 'lost' ? 'Das Bild ist weg' : 'Das Spiel startet hier nicht'}</p>
-            <p className="mt-3 text-[#cfc9d6]">
+        <div className={css.screen} role="alert">
+          <div>
+            <p className={css.big}>{trouble === 'lost' ? 'Das Bild ist weg' : 'Das Spiel startet hier nicht'}</p>
+            <p>
               {trouble === 'lost'
-                ? 'Der Browser hat dem Spiel die Grafik entzogen, meist weil der Speicher knapp war.'
+                ? 'Der Browser hat dem Spiel die Grafik entzogen, meist weil der Speicher knapp war. Dein Spielstand ist sicher.'
                 : 'Staubkorn braucht WebGL 2. Aktualisiere den Browser oder schalte die Hardwarebeschleunigung ein.'}
             </p>
-            <button type="button" onClick={restart} className="mt-6 h-11 rounded-full bg-[#ffd23f] px-5 font-bold text-[#10111d]">
+            <button type="button" onClick={restart} className={`${css.btn} ${css.yellow}`}>
               Neu starten
             </button>
           </div>

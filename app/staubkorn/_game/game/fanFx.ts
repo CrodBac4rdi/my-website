@@ -61,12 +61,12 @@ export class FanFx {
   }
 
   update(dt: number) {
-    const top = this.fan.speed;
+    const top = Math.abs(this.fan.speed), way = Math.sign(this.fan.speed);
     this.speed = damp(this.speed, this.running ? top : 0, this.running ? 0.75 : 1.2, dt);
     // Sichtbar gedreht wird höchstens so schnell, dass die Blätter nicht rückwärts zu laufen scheinen
-    this.angle += Math.min(this.speed, 11 + (this.speed - 11) * 0.08) * dt;
+    this.angle += Math.min(this.speed, 11 + (this.speed - 11) * 0.08) * dt * way;
     this.rotor.quaternion.copy(this.lay).multiply(this.spin.setFromAxisAngle(UP, this.angle));
-    this.turn.value += this.speed * dt;
+    this.turn.value += this.speed * dt * way;
     this.blur.value = smoothstep(top * 0.17, top * 0.57, this.speed);
     this.disc.visible = this.blur.value > 0.01;
   }

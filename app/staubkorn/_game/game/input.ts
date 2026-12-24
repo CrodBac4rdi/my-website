@@ -11,7 +11,7 @@ export interface Stick {
 }
 
 const STICK = 58;
-const DRIVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyQ', 'KeyE', 'KeyV']);
+const DRIVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyQ', 'KeyE', 'KeyV', 'KeyF', 'KeyR', 'KeyB', 'KeyU']);
 
 /**
  * PC: WASD + Maus. iPhone: linker Daumen fährt, rechter Daumen führt die Düse

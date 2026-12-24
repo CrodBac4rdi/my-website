@@ -5,10 +5,10 @@ import type { Quality } from '../../config/quality';
 import { TAU } from '../../core/math';
 import { Levels } from '../../world/levels';
 import type { Room, RoomBox } from '../../world/roomLight';
-import type { CaseContent, V3 } from '../caseTypes';
+import type { AirTarget, Anchor, CaseContent, Machine, V3 } from '../caseTypes';
 import { buildWall } from './board';
-import { CARD, CARD_FANS, FLOOR, FRONT_FANS, LAMP, MAP, PUMP, SLOT, TOP_FANS, ZONE } from './plan';
-import { buildGround, DRIVE_AT } from './play';
+import { CARD, DUCT, FLOOR, FRONT_FANS, MAP, PUMP, REGION, SLOT, STRIP_X, TOP_FANS, VEIL, ZONE } from './plan';
+import { buildGround, CONTROL_AT, DRIVE_AT, GRILLE_AT, HUB_AT, ROPE_CARD, ROPE_DRIVE } from './play';
 import { buildShell } from './shell';
 
 /** Punkte auf einem Leuchtring */
@@ -58,6 +58,42 @@ const TREASURES: readonly (readonly [TreasureKind, string, number, number, numbe
   ['feder', 'Kugelschreiberfeder', 1.2, 21.6, 0.4],
 ];
 
+/** Reihenfolge = Vorschlag für den nächsten Auftrag */
+const MACHINES: readonly Machine[] = [
+  { id: 'hub', by: { region: REGION.hub }, fans: ['front1'], gates: true, wind: 0.3, at: HUB_AT, goal: 'Saug die Lüfterplatine frei', done: 'Der erste Frontlüfter läuft' },
+  { id: 'control', by: { region: REGION.control }, fans: [], rgb: true, at: CONTROL_AT, goal: 'Mach die Lichtzentrale sauber', done: 'Licht an!' },
+  { id: 'strip', by: { region: REGION.strip }, fans: ['front2', 'front3'], wind: 0.7, at: { x: 16.4, z: 0.9 }, goal: 'Saug den Streifen vor den Frontlüftern', done: 'Alle Frontlüfter laufen, Vorsicht Wind' },
+  { id: 'card', by: { zone: ZONE.card }, fans: ['karte1', 'karte2', 'karte3'], at: { x: -4.4, z: 19.6 }, goal: 'Saug die Grafikkarte ab', done: 'Die Grafikkarte läuft wieder' },
+  { id: 'drive', by: { region: REGION.drive }, fans: [], at: DRIVE_AT, goal: 'Saug die SSD ab', done: 'Die SSD ist wieder da' },
+  { id: 'pump', by: { air: 'pump' }, fans: ['oben1', 'oben2', 'oben3', 'heck'], at: { x: PUMP.x, z: 12.2 }, goal: 'Puste die Pumpe an der Wand frei', done: 'Die Pumpe läuft, oben zieht es kräftig' },
+];
+
+/** Hier hilft nur Druckluft */
+const TARGETS: readonly AirTarget[] = [
+  { id: 'pump', name: 'Pumpe', at: [PUMP.x, PUMP.y - 1.5, PUMP.z + 4], from: { x: PUMP.x, z: 12.2 }, reach: 3.6, veil: VEIL.pump },
+  { id: 'ram', name: 'Arbeitsspeicher', at: [-3, 22.5, -4.4], from: { x: -3, z: 12.4 }, reach: 3.2, veil: VEIL.ram },
+  { id: 'vrm', name: 'Spannungswandler', at: [-16, 23, -5.6], from: { x: -16.4, z: 12.4 }, reach: 3.2, veil: VEIL.vrm },
+  { id: 'front', name: 'Frontlüfter', at: [18.6, 5.2, 1], from: { x: STRIP_X + 2, z: 1 }, reach: 3.4, veil: VEIL.front },
+  { id: 'gpu', name: 'Kühler der Grafikkarte', at: [-5, 13, 0], from: { x: -7, z: -2.2 }, reach: 4.6, veil: VEIL.card },
+];
+
+/** Seile: Weg des Roboters und Verlauf des Seils, in Weltkoordinaten */
+function anchors(): Anchor[] {
+  const c = ROPE_CARD, d = ROPE_DRIVE, bz = c.b.z + CARD.z, top = CARD.y + 0.42;
+  return [
+    {
+      id: 'karte', name: 'Grafikkarte', a: c.a, b: c.b,
+      rope: [[c.a.x, 0.05, c.a.z + 0.62], [c.tip[0], 9, 7.45], [c.tip[0], c.tip[1] - 0.2, c.tip[2] + 0.1]],
+      ride: [[c.a.x, 0, c.a.z], [c.a.x, 5, 7.05], [c.a.x, 17.4, 6.5], [c.a.x, 19.0, 5.9], [c.b.x, 19.1, 4.4], [c.b.x, top, bz]],
+    },
+    {
+      id: 'ssd', name: 'SSD', a: d.a, b: d.b,
+      rope: [[d.a.x - 0.62, 0.05, d.a.z], [-9.1, 1.3, d.tip[2]], [d.tip[0] - 0.08, d.tip[1] - 0.2, d.tip[2]]],
+      ride: [[d.a.x, 0, d.a.z], [-9.5, 0.9, d.a.z], [-8.9, 1.55, d.a.z], [-7.7, 1.45, d.b.z], [d.b.x, 0.86, d.b.z]],
+    },
+  ];
+}
+
 /** Case 2: moderner Glas-Tower mit großer Grafikkarte, viel RGB und starkem Luftstrom */
 export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: (labels: LabelAtlas) => void): CaseContent {
   const seed = 41207, fine = q.name !== 'low';
@@ -96,6 +132,7 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
       { x: 18, z0: 11, z1: 23.6, reach: 30, gain: 0.6 },
     ],
     spots: ground.spots,
+    display: SLOT.display,
     always: [[SLOT.standby, 0.9], [SLOT.dock, 1]],
     rig: {
       keyDir: new THREE.Vector3(0.7, 0.52, 0.5).normalize(),
@@ -123,11 +160,15 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
     panes: [{ at: [0.7, 15.1, 10.98], w: 41.6, h: 51 }],
     start: { x: -13.7, z: 6.4, yaw: -1.05 },
     dock: ground.dock,
-    anchors: [
-      { id: 'karte-mitte', name: 'Grafikkarte', a: { x: -9.6, z: 7.6 }, b: { x: -9.6, z: 22.2 } },
-      { id: 'karte-links', name: 'Grafikkarte', a: { x: 3.4, z: 7.7 }, b: { x: -0.6 + 1.0, z: 22.6 } },
-      { id: 'ssd', name: 'SSD', a: { x: -9.7, z: 2.4 }, b: { x: DRIVE_AT.x - 3.9, z: 2.4 } },
-    ],
+    anchors: anchors(),
+    machines: MACHINES,
+    targets: TARGETS,
+    gates: DUCT.gates.map(([a, b]) => ({ x: DUCT.x, z: (a + b) / 2 })),
+    trouble: {
+      short: [{ ...HUB_AT, name: 'Lüfterplatine' }, { x: CONTROL_AT.x - 1.2, z: CONTROL_AT.z + 2.5, name: 'Lichtzentrale' }, { x: DRIVE_AT.x + 5.9, z: DRIVE_AT.z + 1.2, name: 'SSD' }, { x: -4.4, z: 17.3, name: 'Grafikkarte' }],
+      heat: [{ x: -12.9, z: -1.7, name: 'Netzteil' }, { x: GRILLE_AT.x, z: GRILLE_AT.z, name: 'Grafikkarte' }, { x: DRIVE_AT.x + 0.5, z: DRIVE_AT.z + 0.3, name: 'SSD' }],
+      fall: [{ x: -13.2, z: 2.2 }, { x: -4.6, z: -3.9 }, { x: 4.2, z: 6.9 }, { x: 13.2, z: -1.2 }, { x: -14.2, z: 16.6 }],
+    },
     treasures,
     bunnies: [
       // Die beiden Durchfahrten sind zugestopft
@@ -141,7 +182,3 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
     seed,
   };
 }
-
-/** Mitte der Kartenlüfter, für die Anzeige bei Hitzestau */
-export const CARD_CENTER = { x: CARD_FANS.x[1], z: CARD_FANS.z - CARD.z } as const;
-export { LAMP };

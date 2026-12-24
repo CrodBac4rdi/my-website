@@ -145,6 +145,18 @@ export class DustField {
     this.recount();
   }
 
+  /** Kleiner Hügel schon vor Spielbeginn: Darunter liegt etwas. */
+  heap(x: number, z: number, r: number, amount: number) {
+    this.each(x, z, r, (k, d) => {
+      if (this.field.dusty[k] <= 0) return;
+      this.mass[k] = Math.min(1, this.mass[k] + amount * smoothstep(r, r * 0.3, d));
+      this.initial[k] = this.mass[k];
+      this.data[k * 4 + 2] = Math.round(this.mass[k] * 255);
+      this.write(k);
+    });
+    this.recount();
+  }
+
   private write(k: number) {
     this.data[k * 4] = Math.round(this.mass[k] * 255);
     this.data[k * 4 + 1] = Math.round(this.pressed[k] * 255);
@@ -283,9 +295,9 @@ export class DustField {
     return sum * this.field.cell * this.field.cell * BALANCE.dust.mgPerCm2;
   }
 
-  /** Druckwelle beim Finale: Alles, was `reached` meldet, verliert seinen Staub, auch unerreichbare Ecken. */
-  blowOff(reached: (x: number, z: number) => boolean, factor: number) {
-    const { rect, cell } = this.field, { nx, nz } = this;
+  /** Druckwelle: Alles, was `reached` meldet, verliert seinen Staub, auch unerreichbare Ecken. `zone` 0 = überall */
+  blowOff(reached: (x: number, z: number) => boolean, factor: number, zone = 0) {
+    const { rect, cell, zone: zones } = this.field, { nx, nz } = this;
     for (let t = 0; t < this.tileMass.length; t++) {
       if (this.tileMass[t] <= 1e-3) continue;
       const n = Math.round(TILE / cell), i0 = (t % this.tilesX) * n, j0 = Math.floor(t / this.tilesX) * n;
@@ -294,7 +306,7 @@ export class DustField {
       for (let j = j0; j < j1; j++)
         for (let i = i0; i < i1; i++) {
           const k = j * nx + i, m = this.mass[k];
-          if (m === 0 || !reached(rect.x0 + (i + 0.5) * cell, rect.z0 + (j + 0.5) * cell)) continue;
+          if (m === 0 || (zone && zones[k] !== zone) || !reached(rect.x0 + (i + 0.5) * cell, rect.z0 + (j + 0.5) * cell)) continue;
           this.put(k, m * factor < 0.02 ? 0 : m * factor);
           hit = true;
         }

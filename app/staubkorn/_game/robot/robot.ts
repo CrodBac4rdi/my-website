@@ -24,6 +24,7 @@ export interface RobotInput {
 export type Mood = 'normal' | 'busy' | 'wow' | 'full' | 'happy';
 
 const R = BALANCE.robot;
+const T = DIM.tank;
 /** Reichweite ab Schulter; etwas weniger als die gestreckte Armlänge */
 const ARM = DIM.upper + DIM.lower - 0.05;
 /** Halber Platzbedarf des Trichters über Bauteilen */
@@ -54,6 +55,14 @@ export class Robot {
   /** Höhe, auf der die Düse aufsetzen kann, ohne anzustoßen */
   nozzleRest = 0;
   bump = 0;
+  /** Hängt am Seil: Das Spiel führt `pos` und `yaw`, gefahren wird nicht */
+  flying = false;
+  /** Neigung am Seil */
+  swing = 0;
+  /** Höchstgeschwindigkeit in cm/s, wächst mit dem Ausbau */
+  top: number = R.speed;
+  /** Gegenwind 0..1 */
+  wind = 0;
   /** Was sonst noch im Weg steht (festsitzende Wollmäuse) */
   blockers: readonly { x: number; z: number; r: number }[] = [];
   /** Standpunkt des Zuschauers (Karte): im Leerlauf schaut der Roboter gern dorthin */
@@ -70,6 +79,10 @@ export class Robot {
   private readonly tool = new THREE.Group();
   private readonly brush: THREE.Mesh;
   private readonly fillMesh: THREE.Mesh;
+  /** Tank samt Deckel, wächst mit dem Ausbau */
+  private readonly pot = new THREE.Group();
+  private readonly extras: { bottle: THREE.Mesh; bottle2: THREE.Mesh; winch: THREE.Mesh; hook: THREE.Mesh; sport: THREE.Mesh };
+  private readonly size = { tool: 1, r: 1, h: 1, toolTo: 1, rTo: 1, hTo: 1 };
   private readonly funnel: Swirl;
   private readonly cyclone: Swirl;
   /** Wie viel Staub gerade durch den Trichter geht, 0..1 */
@@ -126,12 +139,27 @@ export class Robot {
     lens.scale.setScalar(0.95);
     lens.renderOrder = 6;
     this.body.add(this.head);
-    const tank = mesh(g.tank, this.body, glass, false);
+    this.pot.position.set(T.x, T.y, T.z);
+    this.body.add(this.pot);
+    mesh(g.pot, this.pot);
+    const tank = mesh(g.tank, this.pot, glass, false);
     tank.renderOrder = 5;
     const fill = new JarFill(shared, 1.7);
     this.fillMesh = fill.mesh;
-    this.body.add(this.fillMesh);
-    this.fillMesh.position.set(DIM.tank.x, DIM.tank.y + 0.012, DIM.tank.z);
+    this.pot.add(this.fillMesh);
+    this.fillMesh.position.y = 0.012;
+    const extra = (geo: THREE.BufferGeometry, x: number, y: number, z: number) => {
+      const o = mesh(geo, this.body);
+      o.position.set(x, y, z);
+      o.visible = false;
+      return o;
+    };
+    const { x: wx, y: wy, z: wz } = DIM.winch;
+    this.extras = {
+      bottle: extra(g.bottle, 0.292, 0.575, 0.1), bottle2: extra(g.bottle, -0.292, 0.575, 0.1),
+      winch: extra(g.winch, wx, wy, wz), hook: extra(g.hook, wx, wy + 0.05, wz + 0.05), sport: extra(g.sport, 0, 0, 0),
+    };
+    this.extras.bottle2.scale.x = -1;
 
     this.turret.position.copy(DIM.shoulder);
     this.body.add(this.turret);
@@ -146,10 +174,8 @@ export class Robot {
 
     this.funnel = new Swirl(shared, tuft, o.fine ? 46 : 26, { r0: 0.225, r1: 0.05, y0: 0.0, y1: 0.24, bend: 0.62, spin: 2.6, rise: 2.4, size: 0.03 }, 5);
     this.tool.add(this.funnel.mesh);
-    const T = DIM.tank;
-    this.cyclone = new Swirl(shared, tuft, o.fine ? 40 : 22, { r0: T.r * 0.92, r1: T.r * 0.92, y0: T.y + 0.02, y1: T.y + T.h * 0.94, bend: 1, spin: 2.2, rise: -1.3, size: 0.026 }, 9);
-    this.cyclone.mesh.position.set(T.x, 0, T.z);
-    this.body.add(this.cyclone.mesh);
+    this.cyclone = new Swirl(shared, tuft, o.fine ? 40 : 22, { r0: T.r * 0.92, r1: T.r * 0.92, y0: 0.02, y1: T.h * 0.94, bend: 1, spin: 2.2, rise: -1.3, size: 0.026 }, 9);
+    this.pot.add(this.cyclone.mesh);
 
     this.hose = new DynTube(o.fine ? 170 : 96, o.fine ? 9 : 7, { color: 0x34363a, rough: 0.46, metal: 0, bump: 0.25, pattern: 'smooth', dust: 0.8 }, 0.042, 2.2);
     this.antenna = new DynTube(10, 5, { color: 0xb9bcbf, rough: 0.3, metal: 1, bump: 0.1 }, 0.004, 0.5);
@@ -171,6 +197,50 @@ export class Robot {
     this.aim.copy(this.nozzle);
   }
 
+  /** Ausbaustufen sichtbar machen. `now` ohne Wachstums-Animation (Spielstand geladen) */
+  equip(l: { nozzle: number; tank: number; speed: number; air: number; hook: number }, now = false) {
+    const s = this.size;
+    s.toolTo = l.nozzle;
+    s.rTo = 1 + 0.045 * l.tank;
+    s.hTo = 1 + 0.17 * l.tank;
+    if (now) Object.assign(s, { tool: s.toolTo, r: s.rTo, h: s.hTo });
+    const e = this.extras;
+    e.bottle.visible = l.air > 0;
+    e.bottle2.visible = l.air > 1;
+    e.winch.visible = e.hook.visible = l.hook > 0;
+    e.sport.visible = l.speed > 0;
+  }
+
+  /** Greifer liegt auf der Winde (nicht unterwegs) */
+  set hookHome(on: boolean) {
+    this.extras.hook.visible = on && this.extras.winch.visible;
+  }
+
+  /** Seilanfang in Kartenkoordinaten */
+  ropeStart(out: THREE.Vector3) {
+    out.copy(DIM.winch);
+    out.y += 0.04;
+    this.body.updateWorldMatrix(true, false);
+    return this.body.localToWorld(out).sub(this.root.position);
+  }
+
+  /** Auf eine andere Etage der Karte versetzen, ohne dass sich im Bild etwas bewegt */
+  shift(dy: number, dz: number) {
+    for (const v of [this.pos, this.nozzle, this.aim]) {
+      v.y += dy;
+      v.z += dz;
+    }
+    this.bob.y += dy;
+  }
+
+  /** Nach dem Seil: aufsetzen und einfedern */
+  land() {
+    this.flying = false;
+    this.swing = 0;
+    this.speed = 0;
+    this.bob.vy = -2.2;
+  }
+
   forward(yaw = this.yaw) {
     return { x: -Math.sin(yaw), z: -Math.cos(yaw) };
   }
@@ -181,12 +251,71 @@ export class Robot {
   }
 
   update(dt: number, time: number, input: RobotInput, map: DriveMap, dust: DustField) {
-    const f = map.field;
-    const p = this.pos;
     this.clock = time;
     this.root.position.set(0, 0, 0);
     this.root.updateMatrixWorld(true);
-    // ---- Fahren ----
+    const s = this.size;
+    s.tool = damp(s.tool, s.toolTo, 5, dt);
+    s.r = damp(s.r, s.rTo, 5, dt);
+    s.h = damp(s.h, s.hTo, 5, dt);
+    this.tool.scale.set(s.tool, 1 + (s.tool - 1) * 0.3, s.tool);
+    this.pot.scale.set(s.r, s.h, s.r);
+    const a = this.flying ? this.hang(dt) : this.drive(dt, time, input, map, dust);
+    this.group.updateMatrixWorld(true);
+
+    // ---- Arm ----
+    this.updateArm(dt, input, map);
+    const target = input.suck ? 1 : 0;
+    this.suction = damp(this.suction, target, 1 / (target ? BALANCE.suction.spinUp * 0.5 : 0.14), dt);
+    if (this.suction < 0.003) this.suction = 0;
+    this.spin += dt * (this.suction * 17 + 0.0);
+    this.brush.rotation.y = this.spin;
+
+    this.updateHose(dt);
+    this.updateFace(dt, input);
+    this.updateAntenna(dt, a);
+
+    // ---- Tank ----
+    const fl = clamp01(this.fill);
+    this.fillMesh.visible = fl > 0.004;
+    const wob = 1 + this.suction * 0.025 * Math.sin(time * 23);
+    this.fillMesh.scale.set(T.r * 0.93, Math.max(0.01, fl * T.h * 0.86) * wob, T.r * 0.93);
+    this.fillMesh.rotation.y -= this.suction * dt * 9;
+    this.funnel.flow.value = this.flow;
+    this.cyclone.flow.value = this.flow * 0.9;
+    this.cyclone.floor.value = 0.02 + fl * T.h * 0.86;
+    // Staub setzt sich auf dem Roboter ab
+    const dirt = dust.massAt(this.pos.x, this.pos.z) * Math.abs(this.speed) * 0.0032 - 0.0009;
+    this.grime.value = clamp(this.grime.value + dirt * dt, 0.05, 0.22);
+    this.root.position.copy(this.lift);
+  }
+
+  /** Frei am Seil: Räder hängen durch, der Rumpf pendelt */
+  private hang(dt: number) {
+    const p = this.pos, b = this.bob;
+    this.speed = damp(this.speed, 0, 5, dt);
+    this.yawRate = damp(this.yawRate, 0, 5, dt);
+    this.idle = this.bump = 0;
+    b.y = p.y;
+    b.vy = 0;
+    [b.px, b.vpx] = spring(b.px, b.vpx, this.swing, 2.2, 0.25, dt);
+    [b.rz, b.vrz] = spring(b.rz, b.vrz, 0.06 * Math.sin(this.clock * 7), 2.2, 0.3, dt);
+    this.group.position.set(p.x, 0, p.z);
+    this.group.rotation.y = this.yaw;
+    this.body.position.y = b.y;
+    this.body.rotation.set(b.px, 0, b.rz, 'YXZ');
+    this.wheels.forEach((w, i) => {
+      w.position.y = damp(w.position.y, p.y + DIM.wheelR - 0.05, 30, dt);
+      this.wheelSpin[i % 2] += dt * 0.9;
+      this.spinners[i].rotation.x = -this.wheelSpin[i % 2];
+    });
+    return 0;
+  }
+
+  /** Fahren und Fahrwerk. Gibt die Beschleunigung für die Antenne zurück. */
+  private drive(dt: number, time: number, input: RobotInput, map: DriveMap, dust: DustField) {
+    const f = map.field;
+    const p = this.pos;
     const mag = clamp01(Math.hypot(input.moveX, input.moveZ));
     let want = 0;
     const yaw0 = this.yaw;
@@ -196,7 +325,7 @@ export class Robot {
       const rate = R.turnRate * (0.35 + 0.65 * mag);
       this.yaw += clamp(diff * 9, -rate, rate) * dt;
       // erst drehen, dann Gas
-      want = R.speed * mag * Math.pow(Math.max(0, Math.cos(diff)), 1.4);
+      want = this.top * mag * Math.pow(Math.max(0, Math.cos(diff)), 1.4);
       this.idle = 0;
     } else {
       this.idle += dt;
@@ -216,7 +345,8 @@ export class Robot {
     const acc = want > this.speed ? R.accel : R.accel * 1.5;
     this.speed += clamp(want * drag - this.speed, -acc * dt, acc * dt);
     const fw = this.forward();
-    p.x += fw.x * this.speed * dt;
+    // Der Luftstrom schiebt, am meisten auf offener Fläche
+    p.x += (fw.x * this.speed - this.wind * R.windPush) * dt;
     p.z += fw.z * this.speed * dt;
     for (const b of this.blockers) {
       const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), gap = b.r * 0.86 + R.radius * 0.9;
@@ -229,7 +359,7 @@ export class Robot {
     if (hit) {
       const into = -(fw.x * hit.nx + fw.z * hit.nz);
       if (into > 0.2 && this.speed > 1.6 && this.bump < 0.05) {
-        this.bump = clamp01(this.speed / R.speed) * into;
+        this.bump = clamp01(this.speed / this.top) * into;
         this.bob.vpx += this.bump * 2.4;
       }
       if (into > 0) this.speed *= 1 - into * 0.75;
@@ -269,33 +399,7 @@ export class Robot {
       w.position.y = damp(w.position.y, h[i] + DIM.wheelR - 0.004, 30, dt);
       this.spinners[i].rotation.x = -this.wheelSpin[i % 2];
     });
-    this.group.updateMatrixWorld(true);
-
-    // ---- Arm ----
-    this.updateArm(dt, input, map);
-    const target = input.suck ? 1 : 0;
-    this.suction = damp(this.suction, target, 1 / (target ? BALANCE.suction.spinUp * 0.5 : 0.14), dt);
-    if (this.suction < 0.003) this.suction = 0;
-    this.spin += dt * (this.suction * 17 + 0.0);
-    this.brush.rotation.y = this.spin;
-
-    this.updateHose(dt);
-    this.updateFace(dt, input);
-    this.updateAntenna(dt, a);
-
-    // ---- Tank ----
-    const fl = clamp01(this.fill);
-    this.fillMesh.visible = fl > 0.004;
-    const wob = 1 + this.suction * 0.025 * Math.sin(time * 23);
-    this.fillMesh.scale.set(DIM.tank.r * 0.93, Math.max(0.01, fl * DIM.tank.h * 0.86) * wob, DIM.tank.r * 0.93);
-    this.fillMesh.rotation.y -= this.suction * dt * 9;
-    this.funnel.flow.value = this.flow;
-    this.cyclone.flow.value = this.flow * 0.9;
-    this.cyclone.floor.value = DIM.tank.y + 0.02 + fl * DIM.tank.h * 0.86;
-    // Staub setzt sich auf dem Roboter ab
-    const dirt = dust.massAt(p.x, p.z) * Math.abs(this.speed) * 0.0032 - 0.0009;
-    this.grime.value = clamp(this.grime.value + dirt * dt, 0.05, 0.22);
-    this.root.position.copy(this.lift);
+    return a;
   }
 
   private readonly s = new THREE.Vector3();
@@ -305,6 +409,18 @@ export class Robot {
     const f = map.field, p = this.pos;
     const s = this.s.copy(DIM.shoulder);
     this.body.localToWorld(s);
+    if (this.flying) {
+      // Arm angelegt
+      const fw = this.forward();
+      const k = 1 - Math.exp(-14 * dt);
+      this.aim.x += (p.x + fw.x * 0.85 - this.aim.x) * k;
+      this.aim.z += (p.z + fw.z * 0.85 - this.aim.z) * k;
+      this.aim.y += (p.y + 0.42 - this.aim.y) * k;
+      this.nozzle.copy(this.aim);
+      this.nozzleRest = p.y - 9;
+      this.solveArm(dt, s);
+      return;
+    }
     // Wunschpunkt: Mauszeiger/Stick, sonst locker vor dem Bug
     let ax: number, az: number;
     const fw = this.forward();
@@ -383,14 +499,17 @@ export class Robot {
     // steigt schnell, aber nie ruckartig
     if (this.aim.y < top + 0.02) this.aim.y = Math.min(top + 0.02, this.aim.y + 13 * dt);
     this.nozzle.copy(this.aim);
+    this.solveArm(dt, s);
+  }
 
-    // ---- Kinematik (im Rumpfsystem) ----
+  /** Kinematik im Rumpfsystem: Schulter `s` und Düse sind gegeben */
+  private solveArm(dt: number, s: THREE.Vector3) {
     const w = this.w.copy(this.nozzle);
     this.armYaw = dampAngle(this.armYaw, Math.atan2(-(w.x - s.x), -(w.z - s.z)), 30, dt);
     const back = DIM.wrist.z;
     w.x += Math.sin(this.armYaw) * back;
     w.z += Math.cos(this.armYaw) * back;
-    w.y += DIM.wrist.y;
+    w.y += DIM.wrist.y * this.tool.scale.y;
     this.tool.position.set(0, 0, 0);
     this.group.worldToLocal(this.tool.position.copy(this.nozzle));
     this.tool.rotation.y = wrapAngle(this.armYaw - this.yaw);
@@ -459,8 +578,8 @@ export class Robot {
   private updateHose(dt: number) {
     const { h0, h1, h2, h3 } = this;
     this.group.updateMatrixWorld(true);
-    h0.copy(DIM.hoseFrom);
-    h1.set(DIM.hoseFrom.x + 0.16, DIM.hoseFrom.y + 0.42, DIM.hoseFrom.z - 0.16);
+    h0.copy(DIM.hoseFrom).multiply(this.pot.scale).add(this.pot.position);
+    h1.set(h0.x + 0.16, h0.y + 0.42, h0.z - 0.16);
     this.body.localToWorld(h0);
     this.body.localToWorld(h1);
     h3.set(0, DIM.hoseTo, 0);

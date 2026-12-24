@@ -7,7 +7,7 @@
 
   const info = () => {
     const g = spiel(), r = (v) => +v.toFixed(2);
-    return { ...g.stats, ort: g.robot.pos.toArray().map(r), duese: g.robot.nozzle.toArray().map(r), zeit: r(g.time), laeuft: [...g.done] };
+    return { ...g.stats, ort: g.robot.pos.toArray().map(r), duese: g.robot.nozzle.toArray().map(r), zeit: r(g.time), laeuft: [...g.play.machines.on] };
   };
 
   /** Spielzeit vorspulen, ohne zu zeichnen. `proBild(t)` läuft vor jedem Schritt. */
@@ -20,9 +20,10 @@
     return info();
   };
 
-  /** Maus auf einen Punkt der Platine stellen (Angaben in cm). */
+  /** Maus auf einen Punkt der Karte stellen (Angaben in cm). */
   const ziel = (x, z) => {
-    const g = spiel(), v = g.robot.pos.clone().set(x, g.stage.content.field.at(x, z), z).project(g.stage.camera);
+    const g = spiel(), { field, levels } = g.stage.content;
+    const v = levels.toWorld(g.robot.pos.clone().set(x, field.at(x, z), z)).project(g.stage.camera);
     g.input.cursor = { x: v.x, y: v.y };
   };
 
@@ -38,119 +39,220 @@
     return info();
   };
 
-  /** Staub überall auf einen Rest setzen (0.1 = 10 % bleiben liegen). */
-  const putz = (rest = 0) => {
+  /** Roboter umsetzen, Kamera gleich mit. `dreh` = Blickrichtung der Kamera */
+  const setz = (x, z, yaw = 0, dreh = 0.3) => {
+    const g = spiel(), { field, levels } = g.stage.content, l = levels.at(z);
+    g.robot.place(x, z, yaw, field.at(x, z));
+    g.robot.lift.set(0, l.y, l.z);
+    g.rig.overview(false, 0);
+    g.rig.yaw = dreh;
+    g.rig.snap({ x, y: field.at(x, z) + l.y, z: z + l.z }, l);
+    g.intro = 9;
+  };
+
+  /** Staub auf einen Rest setzen (0.1 = 10 % bleiben liegen), überall oder nur in einem Bereich. */
+  const putz = (rest = 0, zone = 0) => {
     const d = spiel().stage.dust;
     for (let k = 0; k < d.mass.length; k++) {
+      if (zone && d.field.zone[k] !== zone) continue;
       d.mass[k] = d.mass[k] * rest < 0.012 ? 0 : d.mass[k] * rest;
       d.write(k);
     }
-    d.dirty = [0, 0, d.nx - 1, d.nz - 1];
+    d.dirty.push([0, 0, d.nx - 1, d.nz - 1]);
     d.recount();
+    spiel().stage.strands.clear((x, z) => d.massAt(x, z) < d.initialAt(x, z) * 0.5, 0);
+  };
+
+  /** Guthaben setzen und bis zur gewünschten Stufe kaufen: kauf({ suction: 2, air: 1 }) */
+  const kauf = (stufen, guthaben = 0) => {
+    const p = spiel().play;
+    for (const [id, n] of Object.entries(stufen))
+      while (p.eco.level[id] < n) {
+        p.eco.bank = 1e6;
+        if (!p.buy(id)) break;
+      }
+    p.eco.bank = guthaben;
   };
 
   /**
-   * Automatischer Spieler: sucht den nächsten schmutzigen Fleck, fährt per Wegsuche hin,
-   * saugt ihn weg und bringt volle Tanks zum Depot. `steuern(dt)` vor jedem Schritt
-   * aufrufen, `false` heißt: nichts mehr zu tun.
+   * Automatischer Spieler: folgt den Aufträgen, kauft Empfehlungen, kümmert sich um Störungen und bringt volle
+   * Tanks zum Depot. `steuern(dt)` vor jedem Schritt aufrufen. `faul`: rührt nach der ersten Minute nichts mehr an.
    */
   const pilot = () => {
-    const g = spiel(), { dust, content } = g.stage, f = dust.field, r = f.rect;
-    const RADIUS = 0.45, C = 0.12;
-    const W = Math.ceil((r.x1 - r.x0) / C), H = Math.ceil((r.z1 - r.z0) / C);
-    const cx = (i) => r.x0 + (i + 0.5) * C, cz = (j) => r.z0 + (j + 0.5) * C;
-    const frei = Array.from({ length: W * H }, (_, k) => g.map.clearance(cx(k % W), cz(Math.floor(k / W))) >= RADIUS);
-    // Schritte jeder Zelle bis zum Ziel (Breitensuche)
-    const karte = (istZiel) => {
-      const weg = new Int32Array(W * H).fill(-1), offen = [];
-      for (let k = 0; k < frei.length; k++)
-        if (frei[k] && istZiel(cx(k % W), cz(Math.floor(k / W)))) {
-          weg[k] = 0;
-          offen.push(k);
-        }
-      for (let a = 0; a < offen.length; a++) {
-        const k = offen[a], i = k % W, j = Math.floor(k / W);
-        for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const n = (j + y) * W + i + x;
-          if (i + x < 0 || i + x >= W || j + y < 0 || j + y >= H || !frei[n] || weg[n] >= 0) continue;
-          weg[n] = weg[k] + 1;
-          offen.push(n);
+    const g = spiel(), p = g.play, { dust, content } = g.stage, f = dust.field, { ropes, eco } = p;
+    const nav = new p.nav.constructor(p.map, 0.46, [content.start, ...content.anchors.flatMap((a) => [a.a, a.b])]);
+    const zu = (x, z) => g.robot.blockers.some((b) => Math.hypot(b.x - x, b.z - z) < b.r * 0.86 + 0.45);
+    const aufgegeben = new Set(), stand = { fuhren: 0, unerreicht: [] };
+    let aim = null, fahrt = [0, 0], fleck = null, weg = [], dran = 0, uhr = 0, plan = '', denk = 0, sog = false, kaufIn = 2, klemmt = 0;
+    g.pick = () => aim;
+    g.input.cursor = { x: 0, y: 0 };
+    g.input.drive = () => {
+      const c = Math.cos(g.rig.heading), s = Math.sin(g.rig.heading);
+      return { x: fahrt[0] * c - fahrt[1] * s, y: -fahrt[0] * s - fahrt[1] * c };
+    };
+    /** Weg zu einer Stelle; `von`, `bis`: gewünschter Abstand dazu */
+    const hin = (x, z, von, bis) => {
+      nav.flood(g.robot.pos.x, g.robot.pos.z, zu);
+      let best = -1, kosten = Infinity;
+      for (let k = 0; k < nav.dist.length; k++) {
+        if (nav.dist[k] < 0) continue;
+        const d = Math.hypot(nav.x(k) - x, nav.z(k) - z);
+        if (d > bis || d < von) continue;
+        const c = nav.cm(k) + 1.5 * Math.abs(d - (von + bis) / 2);
+        if (c < kosten) {
+          kosten = c;
+          best = k;
         }
       }
-      return weg;
+      weg = best < 0 ? [] : nav.path(best);
+      return best >= 0;
     };
-    const nah = (x, z, d) => (a, b) => Math.hypot(a - x, b - z) < d;
-    const { start } = content;
-    const heim = karte(nah(start.x, start.z, 0.3));
-    const aufgegeben = new Set(), stand = { fuhren: 0, unerreicht: [] };
-    const naechster = () => {
-      const n = g.robot.nozzle, p = g.robot.pos;
+    const hier = () => nav.areaAt(g.robot.pos.x, g.robot.pos.z);
+    /** Gibt es in Armreichweite eine Stelle, zu der ein Weg führt? */
+    const standplatz = (x, z) => {
+      for (const d of [0.8, 1.1, 1.4])
+        for (let i = 0; i < 12; i++) {
+          const a = Math.floor((x + Math.cos(i * 0.524) * d - f.rect.x0) / 0.24), b = Math.floor((z + Math.sin(i * 0.524) * d - f.rect.z0) / 0.24);
+          if (a >= 0 && b >= 0 && a < nav.w && b < nav.h && nav.dist[b * nav.w + a] >= 0) return true;
+        }
+      return false;
+    };
+    /** Schmutziger Fleck, der `wo` erfüllt: nah und viel */
+    const suche = (wo) => {
+      const n = g.robot.nozzle, q = g.robot.pos, r = f.rect;
+      nav.flood(q.x, q.z, zu);
       let best = null, kosten = Infinity;
       for (let j = 2; j < f.nz; j += 7)
         for (let i = 2; i < f.nx; i += 7) {
           const k = j * f.nx + i;
           if (!dust.reachable[k] || dust.mass[k] <= 0.13 || aufgegeben.has(k)) continue;
           const x = r.x0 + (i + 0.5) * f.cell, z = r.z0 + (j + 0.5) * f.cell;
-          const c = Math.hypot(x - n.x, z - n.z) + 0.25 * Math.hypot(x - p.x, z - p.z);
-          if (c < kosten) {
-            kosten = c;
-            best = { k, x, z };
-          }
+          if (!wo(x, z, k)) continue;
+          const c = Math.hypot(x - n.x, z - n.z) + 0.25 * Math.hypot(x - q.x, z - q.z) - 0.8 * dust.mass[k];
+          if (c >= kosten) continue;
+          // Wohin kein Weg führt, braucht er nicht zu wollen
+          if (Math.hypot(x - q.x, z - q.z) > 1.6 && !standplatz(x, z)) continue;
+          kosten = c;
+          best = { k, x, z };
         }
       return best;
     };
-
-    let aim = null, fahrt = [0, 0], fleck = null, weg = heim, zumDepot = false, dran = 0, uhr = 0;
-    g.pick = () => aim;
-    g.input.cursor = { x: 0, y: 0 };
-    g.input.drive = () => {
-      const c = Math.cos(g.rig.yaw), s = Math.sin(g.rig.yaw);
-      return { x: fahrt[0] * c - fahrt[1] * s, y: -fahrt[0] * s - fahrt[1] * c };
+    const wechsle = (neu) => {
+      if (plan === neu) return;
+      plan = neu;
+      weg = [];
+      fleck = null;
+      dran = 0;
     };
-    const steuern = (dt) => {
-      const p = g.robot.pos;
-      uhr += dt;
-      if (!zumDepot && g.tank >= 259) {
-        zumDepot = true;
-        weg = karte(nah(start.x - 0.25, start.z, 0.45));
-        stand.fuhren++;
-      } else if (zumDepot && g.tank <= 0) {
-        zumDepot = false;
+    /** Zu einer Stelle fahren, notfalls übers Seil. true = da */
+    const reise = (x, z, nah, fernst = nah) => {
+      const hop = ropes.toward(p.nav.areaAt(g.robot.pos.x, g.robot.pos.z), p.nav.areaAt(x, z), true);
+      if (hop) {
+        const a = hop.up ? hop.anchor.a : hop.anchor.b;
+        if (Math.hypot(a.x - g.robot.pos.x, a.z - g.robot.pos.z) < 0.9) {
+          if (eco.level.hook) p.climb();
+          return false;
+        }
+        x = a.x;
+        z = a.z;
+        fernst = 0.7;
+      }
+      if (Math.hypot(x - g.robot.pos.x, z - g.robot.pos.z) <= fernst && !hop) return true;
+      if (!weg.length && denk <= 0) {
+        denk = 0.4;
+        hin(x, z, 0, fernst * 0.8);
+      }
+      return false;
+    };
+    const putzen = (dt, wo) => {
+      dran += dt;
+      if (fleck && dran > 5) {
+        aufgegeben.add(fleck.k);
+        stand.unerreicht.push([+fleck.x.toFixed(1), +fleck.z.toFixed(1)]);
         fleck = null;
       }
-      if (!zumDepot) {
-        dran += dt;
-        if (fleck && dran > 4) {
-          aufgegeben.add(fleck.k);
-          stand.unerreicht.push([+fleck.x.toFixed(1), +fleck.z.toFixed(1)]);
-          fleck = null;
+      if (!fleck || dust.mass[fleck.k] < 0.08) {
+        fleck = suche(wo);
+        dran = 0;
+        if (!fleck) return false;
+        weg = [];
+        if (Math.hypot(fleck.x - g.robot.pos.x, fleck.z - g.robot.pos.z) > 1.45) hin(fleck.x, fleck.z, 0.75, 1.5);
+      }
+      sog = true;
+      const R = eco.radius * 0.3;
+      aim = { x: fleck.x + R * Math.sin(uhr * 15), z: fleck.z + R * Math.cos(uhr * 15) };
+      return true;
+    };
+    const steuern = (dt) => {
+      const q = g.robot.pos, t = p.troubles.now, ziel = p.goal;
+      uhr += dt;
+      denk -= dt;
+      sog = false;
+      aim = null;
+      fahrt = [0, 0];
+      kaufIn -= dt;
+      if (kaufIn <= 0 && eco.offer) {
+        p.buy(eco.offer);
+        kaufIn = 2.5;
+      }
+      if (p.ride) {
+        weg = [];
+        fleck = null;
+        return true;
+      }
+      const inZone = (z) => (x, y, k) => f.zone[k] === z;
+      let los = true;
+      if (eco.full || (plan === 'depot' && eco.tank > 1)) {
+        if (plan !== 'depot') stand.fuhren++;
+        wechsle('depot');
+        const { dock } = content;
+        reise(dock.x - Math.sin(dock.yaw) * 0.4, dock.z - Math.cos(dock.yaw) * 0.4, 0.5);
+      } else if (t && t.phase !== 'warnt') {
+        wechsle('alarm');
+        if (reise(t.x, t.z, t.r + 0.9)) {
+          if (t.kind === 'heat' && eco.level.air && p.air.wait <= 0) p.blow();
+          los = putzen(dt, (x, z) => Math.hypot(x - t.x, z - t.z) < t.r);
         }
-        if (!fleck || dust.mass[fleck.k] < 0.08) {
-          fleck = naechster();
-          dran = 0;
-          if (!fleck) return false;
-          let d = Infinity;
-          for (let k = 0; k < heim.length; k++) if (heim[k] >= 0) d = Math.min(d, Math.hypot(cx(k % W) - fleck.x, cz(Math.floor(k / W)) - fleck.z));
-          const { x, z } = fleck, weit = Math.max(1.4, d + 0.12);
-          weg = karte((a, b) => Math.hypot(a - x, b - z) < weit && Math.hypot(a - x, b - z) > 0.9);
+      } else if (ziel?.id === 'depot') {
+        wechsle('depot');
+        const { dock } = content;
+        reise(dock.x - Math.sin(dock.yaw) * 0.4, dock.z - Math.cos(dock.yaw) * 0.4, 0.5);
+      } else if (ziel?.id.endsWith('-seil')) {
+        wechsle('seil');
+        if (reise(ziel.at.x, ziel.at.z, 0.7)) p.climb();
+      } else {
+        const m = p.machines.list.find((o) => o.id === ziel?.id);
+        if (m && 'air' in m.by) {
+          wechsle('luft');
+          if (reise(m.at.x, m.at.z, 1.4) && p.air.wait <= 0) p.blow();
+        } else if (m) {
+          wechsle(m.id);
+          const wo = 'region' in m.by ? (x, z, k) => f.region[k] === m.by.region : inZone(m.by.zone);
+          if (!putzen(dt, wo)) los = putzen(dt, () => true);
+        } else if (ziel?.id.startsWith('rest-')) {
+          wechsle(ziel.id);
+          const zone = +ziel.id.slice(5);
+          if (!putzen(dt, inZone(zone))) los = putzen(dt, () => true);
+        } else {
+          wechsle('frei');
+          los = putzen(dt, () => true);
         }
       }
-      aim = zumDepot ? null : { x: fleck.x + 0.12 * Math.sin(uhr * 15), z: fleck.z + 0.12 * Math.cos(uhr * 15) };
-      saugen(!zumDepot);
-      // zur Nachbarzelle mit dem kürzesten Restweg
-      const ci = Math.min(W - 1, Math.max(0, Math.floor((p.x - r.x0) / C))), cj = Math.min(H - 1, Math.max(0, Math.floor((p.z - r.z0) / C)));
-      let best = weg[cj * W + ci] < 0 ? Infinity : weg[cj * W + ci], richtung = null;
-      if (best > 0)
-        for (let y = Math.max(0, cj - 3); y <= Math.min(H - 1, cj + 3); y++)
-          for (let x = Math.max(0, ci - 3); x <= Math.min(W - 1, ci + 3); x++) {
-            const v = weg[y * W + x];
-            if (v < 0 || v >= best) continue;
-            best = v;
-            richtung = [cx(x) - p.x, cz(y) - p.z];
-          }
-      const l = richtung ? Math.hypot(...richtung) || 1 : 1;
-      fahrt = richtung ? [richtung[0] / l, richtung[1] / l] : [0, 0];
-      return true;
+      if (sog && eco.level.air && p.air.wait <= 0 && fleck && dust.mass[fleck.k] > 0.4 && Math.hypot(fleck.x - q.x, fleck.z - q.z) < 1.5) p.blow();
+      saugen(sog);
+      while (weg.length && Math.hypot(weg[0].x - q.x, weg[0].z - q.z) < 0.28) weg.shift();
+      if (weg.length) {
+        const dx = weg[0].x - q.x, dz = weg[0].z - q.z, l = Math.hypot(dx, dz) || 1;
+        fahrt = [dx / l, dz / l];
+        // festgefahren: neu planen
+        klemmt = Math.abs(g.robot.speed) < 0.4 ? klemmt + dt : 0;
+        if (klemmt > 1) {
+          weg = [];
+          dran += 2;
+          klemmt = 0;
+        }
+      }
+      return los || !!t || !!p.ride || hier() > 1;
     };
     /** Steuerung wieder an Maus, Tasten und Finger übergeben */
     const stopp = () => {
@@ -163,20 +265,32 @@
   };
 
   /**
-   * Lässt den Piloten ohne Bilder durchspielen. `unerreicht` nennt Stellen, an denen er
-   * scheitert; die kann meist auch ein Mensch nicht säubern.
+   * Spielt ohne Bilder durch und schreibt mit. `unerreicht` nennt Stellen, an denen er scheitert; die kann meist
+   * auch ein Mensch nicht säubern. `bis(g)` beendet früher.
    */
-  const automatik = (maxSek = 480) => {
-    const g = spiel(), { dust, bunnies } = g.stage, p = pilot(), t0 = g.time, verlauf = [];
-    for (let n = 0; n < maxSek * 30 && !g.hud.state.done && p.steuern(1 / 30); n++) {
-      g.step(1 / 30);
-      if (n % 600 === 0) verlauf.push(`${Math.round(g.time - t0)} s: ${(dust.cleaned * 100).toFixed(0)} %`);
-    }
-    p.stopp();
-    return {
-      sekunden: Math.round(g.time - t0), sauber: +(dust.cleaned * 100).toFixed(1), fertig: g.hud.state.done, depot: Math.round(g.bank), tank: Math.round(g.tank),
-      laeuft: [...g.done], wollmaeuse: bunnies.list.filter((b) => b.alive).length, verlauf, ...p.stand,
+  const automatik = (maxSek = 1500, { bis = (g) => g.play.finished, takt = 30 } = {}) => {
+    const g = spiel(), p = g.play, { dust, bunnies } = g.stage, a = pilot(), t0 = g.time, buch = [], verlauf = [], uhr = () => `${Math.floor((g.time - t0) / 60)}:${String(Math.floor((g.time - t0) % 60)).padStart(2, '0')}`;
+    const { toast } = g.hud, kaufe = p.buy;
+    g.hud.toast = (text, gain) => buch.push(`${uhr()} ${text}${gain ? ` +${Math.round(gain)}` : ''}`);
+    p.buy = (id) => {
+      const ok = kaufe.call(p, id);
+      if (ok) buch.push(`${uhr()} KAUF ${id} ${p.eco.level[id]}`);
+      return ok;
     };
+    let auftrag = '';
+    for (let n = 0; n < maxSek * takt && !bis(g); n++) {
+      a.steuern(1 / takt);
+      g.step(1 / takt);
+      if (p.goal && p.goal.id !== auftrag) {
+        auftrag = p.goal.id;
+        buch.push(`${uhr()} > ${p.goal.text}`);
+      }
+      if (n % (60 * takt) === 0) verlauf.push(`${uhr()} ${(dust.cleaned * 100).toFixed(0)} % · ${Math.round(p.eco.earned)} mg · ${p.rate.toFixed(2)}/s`);
+    }
+    a.stopp();
+    g.hud.toast = toast;
+    delete p.buy;
+    return { sekunden: Math.round(g.time - t0), sauber: +(dust.cleaned * 100).toFixed(1), fertig: p.finished, verdient: Math.round(p.eco.earned), stufen: { ...p.eco.level }, wollmaeuse: bunnies.list.filter((b) => b.alive).length, verlauf, buch, ...a.stand };
   };
 
   /**
@@ -188,7 +302,7 @@
     const c = document.createElement('canvas'), x = c.getContext('2d');
     c.width = f.nx * S;
     c.height = f.nz * S;
-    const fahrbar = g.map.roam(content.start.x, content.start.z, 0.46);
+    const fahrbar = g.play.map.roam([content.start, ...content.anchors.flatMap((a) => [a.a, a.b])], 0.46);
     let offen = 0, alles = 0;
     for (let k = 0; k < f.h.length; k++) {
       const h = f.h[k], hell = Math.min(255, 60 + h * 110), da = dust.reachable[k];
@@ -216,9 +330,10 @@
     }
     x.stroke();
     c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000;z-index:9999';
-    document.body.append(c);
+    // Außerhalb von <main> blendet die Seite alles aus
+    document.querySelector('main').append(c);
     return { bleibtStaubig: +(offen / alles).toFixed(3) };
   };
 
-  window.pruef = { info, lauf, ziel, saugen, zeig, putz, pilot, automatik, karte };
+  window.pruef = { info, lauf, ziel, saugen, zeig, setz, putz, kauf, pilot, automatik, karte };
 })();

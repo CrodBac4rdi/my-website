@@ -55,9 +55,11 @@ export function buildShell(labels: LabelAtlas, fine: boolean): { meshes: CaseMes
     const holes = FRONT_FANS.y.map((y) => circle(FRONT_FANS.r + 0.42, fine ? 56 : 36, y, FRONT_FANS.z));
     m.use(STEEL).extrude([[-0.2, -8.9], [40.4, -8.9], [40.4, 9.5], [-0.2, 9.5]], 0.16, { bevel: 0.03, holes, bottom: true });
   });
-  // Front aus senkrechten Lamellen
-  const slats = 26;
-  for (let i = 0; i < slats; i++) m.at(22.5, -10.6, -9 + (i + 0.5) * (19.6 / slats), () => m.use(S.anodBlack).box(1.1, 51.4, 0.26, { bevel: 0.06 }), 0.32);
+  // Front aus senkrechten Lamellen. Eigenes Netz ohne Schatten: Zwischen ihnen fällt die Sonne durch den Lüfter
+  const front = new MeshBuilder(), slats = 26;
+  front.veil = VEIL.wall;
+  for (let i = 0; i < slats; i++) front.at(22.5, -10.6, -9 + (i + 0.5) * (19.6 / slats), () => front.use(S.anodBlack).box(1.1, 51.4, 0.26, { bevel: 0.06 }), 0.32);
+  add('Front', front, false);
   for (const y of [-11, 40.2]) box(21.2, y, -9.6, 23.2, y + 1, 11, S.anodBlack, 0.2);
   // Dach mit Schlitzen, Boden, Standfüße
   box(-20.8, 40.5, -9.6, 22, 40.75, -8.2);
@@ -76,7 +78,7 @@ export function buildShell(labels: LabelAtlas, fine: boolean): { meshes: CaseMes
     g.font = `800 ${h * 0.24}px "Helvetica Neue", Arial, sans-serif`;
     g.fillText('STROMQUELL', w * 0.23, h * 0.37);
     g.font = `600 ${h * 0.11}px "Helvetica Neue", Arial, sans-serif`;
-    g.fillText('1000 W  ·  80 PLUS GOLD  ·  VOLLMODULAR', w * 0.065, h * 0.74);
+    g.fillText('1000 W  ·  EFFIZIENZ GOLD  ·  VOLLMODULAR', w * 0.065, h * 0.74);
   });
   box(-2.4, -8.4, 1, 13.6, -1.6, 9.2, S.anodBlack, 0.12);
   m.at(4.6, -7.9, 9.21, () => m.use(S.anodBlack).box(12.4, 5.2, 0.02, { bevel: 0.004, front: psu }));
@@ -136,7 +138,7 @@ export function buildShell(labels: LabelAtlas, fine: boolean): { meshes: CaseMes
     ...FRONT_FANS.y.map((y, i): CaseFan => ({ id: `front${i + 1}`, rotor: blades({ lamp: LAMP.front + i, veil: VEIL.front }), at: [FRONT_FANS.x, y, FRONT_FANS.z], axis: [-1, 0, 0], radius: FRONT_FANS.r, speed: 24 })),
     ...TOP_FANS.x.map((x, i): CaseFan => ({ id: `oben${i + 1}`, rotor: top, at: [x, TOP_FANS.y, TOP_FANS.z], axis: [0, 1, 0], radius: FRONT_FANS.r, speed: 22 })),
     { id: 'heck', rotor: rear, at: REAR_FAN, axis: [-1, 0, 0], radius: FRONT_FANS.r, speed: 22 },
-    ...CARD_FANS.x.map((x, i): CaseFan => ({ id: `karte${i + 1}`, rotor: cardRotor, at: [x, CARD_FANS.y, CARD_FANS.z], axis: [0, i === 1 ? -1 : 1, 0], radius: CARD_FANS.r, speed: 26 })),
+    ...CARD_FANS.x.map((x, i): CaseFan => ({ id: `karte${i + 1}`, rotor: cardRotor, at: [x, CARD_FANS.y, CARD_FANS.z], axis: [0, 1, 0], radius: CARD_FANS.r, speed: i === 1 ? -26 : 26 })),
   ];
   const rings: CaseRing[] = [
     ...FRONT_FANS.y.map((y, i): CaseRing => ({ at: [18.45, y, FRONT_FANS.z], axis: [-1, 0, 0], radius: 5.8, width: 0.16, lamp: LAMP.front + i })),

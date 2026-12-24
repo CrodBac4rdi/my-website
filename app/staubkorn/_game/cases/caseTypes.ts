@@ -27,7 +27,7 @@ export interface CaseFan {
   at: V3;
   axis: V3;
   radius: number;
-  /** Drehzahl in rad/s */
+  /** Drehzahl in rad/s, negativ = gegenläufig */
   speed: number;
 }
 
@@ -40,12 +40,53 @@ export interface CaseRing {
   lamp: number;
 }
 
+export interface Spot {
+  x: number;
+  z: number;
+}
+
 /** Zwei Stellen (Karte), zwischen denen sich der Roboter am Seil bewegt */
 export interface Anchor {
   id: string;
+  /** Wohin es hinauf geht */
   name: string;
-  a: { x: number; z: number };
-  b: { x: number; z: number };
+  a: Spot;
+  b: Spot;
+  /** Seil und Fahrweg (Welt), beide von a nach b */
+  rope: readonly V3[];
+  ride: readonly V3[];
+}
+
+/** Bauteil, das nach der Reinigung wieder läuft. Bonus und Dauerertrag stehen unter `id` in balance.ts. */
+export interface Machine {
+  id: string;
+  /** Auslöser: Staubregion, ganzer Bereich oder mit Druckluft freigepustetes Ziel */
+  by: { region: number } | { zone: number } | { air: string };
+  /** Lüfter, die dann anlaufen */
+  fans: readonly string[];
+  /** Schaltet die Beleuchtung ein */
+  rgb?: boolean;
+  /** Pustet die verstopften Durchfahrten frei */
+  gates?: boolean;
+  /** Windstärke 0..1, die dazukommt */
+  wind?: number;
+  /** Auftrag vorher und Meldung danach */
+  goal: string;
+  done: string;
+  /** Ort für den Wegweiser (Karte) */
+  at: Spot;
+}
+
+/** Teil der Kulisse, das nur Druckluft sauber bekommt */
+export interface AirTarget {
+  id: string;
+  name: string;
+  /** Mitte (Welt) */
+  at: V3;
+  /** Von hier aus trifft man es (Karte) */
+  from: Spot;
+  reach: number;
+  veil: number;
 }
 
 /** Ein Bereich mit eigenem Fortschritt; `id` = Nummer in `field.zone` */
@@ -83,6 +124,8 @@ export interface CaseContent {
   room: Room;
   wind: readonly WindSource[];
   spots: readonly PowerSpot[];
+  /** Erstes von 14 Leuchtsegmenten der Anzeige */
+  display: number;
   /** Dauerhaft an: [Slot, Leistung] */
   always: readonly (readonly [number, number])[];
   rig: LightRig;
@@ -98,6 +141,12 @@ export interface CaseContent {
   start: { x: number; z: number; yaw: number };
   dock: { x: number; z: number; yaw: number; jar: { x: number; y: number; z: number; r: number; h: number } };
   anchors: readonly Anchor[];
+  machines: readonly Machine[];
+  targets: readonly AirTarget[];
+  /** Verstopfte Durchfahrten (Karte) */
+  gates: readonly Spot[];
+  /** Wo Ereignisse zuschlagen können (Karte) */
+  trouble: { short: readonly (Spot & { name: string })[]; heat: readonly (Spot & { name: string })[]; fall: readonly Spot[] };
   treasures: readonly Treasure[];
   /** x, z, Radius; `stuck` = klemmt fest, bis ein Luftstoß sie löst */
   bunnies: readonly { x: number; z: number; r: number; stuck?: boolean; y?: number }[];

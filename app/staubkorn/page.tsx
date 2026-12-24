@@ -40,10 +40,14 @@ body > main { position: static; padding: 0; }
 body > :not(main, nextjs-portal) { display: none !important; }
 `;
 
+/** Nur für Vorleseprogramme */
+const HIDDEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' } as const;
+
 export default function StaubkornPage() {
   return (
     <>
       <style>{STANDALONE}</style>
+      <h1 style={HIDDEN}>{title}</h1>
       <StaubkornLoader />
     </>
   );

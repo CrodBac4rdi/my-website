@@ -5,7 +5,7 @@ import { bezier, circle, MeshBuilder, roundRect, type Surface } from '../build/m
 import { glow, S } from '../build/surfaces';
 
 /** Slots in uPower, die dem Roboter gehören */
-export const BOT = { eye: 40, head: 41, nozzle: 42, tail: 43, antenna: 44, eyeWarm: 45 } as const;
+export const BOT = { eye: 40, head: 41, nozzle: 42, tail: 43, antenna: 44, eyeWarm: 45, helper: 46, dog: 47 } as const;
 
 export const DIM = {
   wheelR: 0.165,
@@ -20,18 +20,22 @@ export const DIM = {
   /** Hier geht der Schlauch in die Düse */
   hoseTo: 0.375,
   head: new THREE.Vector3(-0.085, 0.655, -0.2),
+  /** Glas mit Zyklon; wächst mit dem Ausbau um diesen Fußpunkt */
   tank: { x: 0, y: 0.5, z: 0.205, r: 0.152, h: 0.36 },
-  hoseFrom: new THREE.Vector3(0.09, 0.965, 0.2),
+  /** Schlauchabgang am Deckel, vom Fußpunkt des Glases aus */
+  hoseFrom: new THREE.Vector3(0.09, 0.465, -0.005),
+  /** Seilwinde am Heck */
+  winch: new THREE.Vector3(0, 0.345, 0.5),
 } as const;
 
-const PAINT: Surface = { color: 0xf3b512, rough: 0.4, metal: 0, bump: 0.1, pattern: 'powder', coat: 1, dust: 1 };
-const PAINT_DARK: Surface = { ...PAINT, color: 0x2b2d31, coat: 0.6 };
-const FRAME: Surface = { color: 0x2a2c30, rough: 0.52, metal: 0.1, bump: 0.14, pattern: 'grain', dust: 1.1 };
-const ALU: Surface = { color: 0xc4c8cc, rough: 0.28, metal: 1, bump: 0.12, pattern: 'brushed', dust: 0.8 };
+export const PAINT: Surface = { color: 0xf3b512, rough: 0.4, metal: 0, bump: 0.1, pattern: 'powder', coat: 1, dust: 1 };
+export const PAINT_DARK: Surface = { ...PAINT, color: 0x2b2d31, coat: 0.6 };
+export const FRAME: Surface = { color: 0x2a2c30, rough: 0.52, metal: 0.1, bump: 0.14, pattern: 'grain', dust: 1.1 };
+export const ALU: Surface = { color: 0xc4c8cc, rough: 0.28, metal: 1, bump: 0.12, pattern: 'brushed', dust: 0.8 };
 const BOLT: Surface = { ...S.steel, dust: 0.5 };
-const TYRE: Surface = { ...S.rubber, dust: 1.5 };
+export const TYRE: Surface = { ...S.rubber, dust: 1.5 };
 
-const bolt = (m: MeshBuilder, r: number) => {
+export const bolt = (m: MeshBuilder, r: number) => {
   m.use(BOLT).cyl(r, r * 0.7, { seg: 12, bevel: r * 0.25 });
   m.use(S.icDark).extrude(circle(r * 0.5, 6), 0.001, { y: r * 0.7, bevel: 0.0004 });
 };
@@ -49,6 +53,13 @@ export interface RobotGeometry {
   brush: THREE.BufferGeometry;
   cone: THREE.BufferGeometry;
   tank: THREE.BufferGeometry;
+  /** Fassung, Kegel und Deckel des Tanks */
+  pot: THREE.BufferGeometry;
+  /** Ausbauteile: Druckflasche (für beide Seiten), Winde, Spoiler */
+  bottle: THREE.BufferGeometry;
+  winch: THREE.BufferGeometry;
+  hook: THREE.BufferGeometry;
+  sport: THREE.BufferGeometry;
 }
 
 /** Baut alle Einzelteile. Vorne ist −z, Boden bei y = 0. */
@@ -138,20 +149,6 @@ export function buildRobot(labels: LabelAtlas, fine: boolean): RobotGeometry {
     for (const s of [-1, 1]) m.at(s * 0.08, 0.02, 0.016, () => m.use(S.gold).box(0.05, 0.03, 0.006, { bevel: 0.002 }));
   });
   for (const s of [-1, 1]) m.at(s * 0.2, 0.415, 0.372, () => m.use(glow(0xff3a22, BOT.tail, 2)).box(0.06, 0.028, 0.012, { bevel: 0.005 }));
-  // Tankfassung mit Bügel
-  const T = DIM.tank;
-  m.at(T.x, 0, T.z, () => {
-    m.use(FRAME).lathe([[T.r + 0.004, 0.5], [T.r + 0.034, 0.5], [T.r + 0.036, 0.54], [T.r + 0.028, 0.57], [T.r + 0.006, 0.572], [T.r + 0.004, 0.55]], rs, { crease: 50 });
-    m.use(FRAME).cyl(T.r, 0.02, { y: 0.49, seg: rs, bevel: 0.004 });
-    // Zyklonkegel und Steigrohr im Glas
-    m.use({ ...FRAME, dust: 0.3 }).lathe([[0.028, 0.6], [0.075, 0.73], [0.092, 0.78], [0.092, T.y + T.h]], 18, { crease: 60 });
-    // Deckel
-    const y = T.y + T.h;
-    m.use(PAINT).lathe([[T.r - 0.004, y], [T.r + 0.012, y], [T.r + 0.018, y + 0.012], [T.r + 0.018, y + 0.04], [T.r + 0.006, y + 0.06], [0.1, y + 0.072], [0, y + 0.074]], rs, { crease: 44 });
-    m.use(FRAME).cyl(0.075, 0.022, { y: y + 0.072, seg: 20, bevel: 0.008 });
-    m.at(0.09, y + 0.05, 0, () => m.use(FRAME).cyl(0.05, 0.05, { seg: 16, bevel: 0.01 }));
-    for (const s of [-1, 1]) m.at(s * (T.r + 0.012), 0.55, 0, () => m.use(ALU).box(0.012, 0.36, 0.035, { bevel: 0.004 }));
-  });
   // Antennenfuß
   m.at(-0.2, 0.52, 0.25, () => {
     m.use(FRAME).cyl(0.026, 0.045, { seg: 14, bevel: 0.008 });
@@ -165,6 +162,18 @@ export function buildRobot(labels: LabelAtlas, fine: boolean): RobotGeometry {
       bezier(new THREE.Vector3(0.24 + dx * 0.4, 0.47, -0.02 + dx), new THREE.Vector3(0.31, 0.62, -0.04 + dx), new THREE.Vector3(0.27, 0.66, -0.17), new THREE.Vector3(0.19, 0.62, -0.21), 14), 0.0095, 7, { caps: false });
   }
   const body = m.build();
+
+  // ---- Tankfassung mit Bügel, Ursprung am Fuß des Glases ----
+  const T = DIM.tank, j = new MeshBuilder();
+  j.use(FRAME).lathe([[T.r + 0.004, 0], [T.r + 0.034, 0], [T.r + 0.036, 0.04], [T.r + 0.028, 0.07], [T.r + 0.006, 0.072], [T.r + 0.004, 0.05]], rs, { crease: 50 });
+  j.use(FRAME).cyl(T.r, 0.02, { y: -0.01, seg: rs, bevel: 0.004 });
+  // Zyklonkegel und Steigrohr im Glas
+  j.use({ ...FRAME, dust: 0.3 }).lathe([[0.028, 0.1], [0.075, 0.23], [0.092, 0.28], [0.092, T.h]], 18, { crease: 60 });
+  j.use(PAINT).lathe([[T.r - 0.004, T.h], [T.r + 0.012, T.h], [T.r + 0.018, T.h + 0.012], [T.r + 0.018, T.h + 0.04], [T.r + 0.006, T.h + 0.06], [0.1, T.h + 0.072], [0, T.h + 0.074]], rs, { crease: 44 });
+  j.use(FRAME).cyl(0.075, 0.022, { y: T.h + 0.072, seg: 20, bevel: 0.008 });
+  j.at(0.09, T.h + 0.05, 0, () => j.use(FRAME).cyl(0.05, 0.05, { seg: 16, bevel: 0.01 }));
+  for (const s of [-1, 1]) j.at(s * (T.r + 0.012), 0.05, 0, () => j.use(ALU).box(0.012, 0.36, 0.035, { bevel: 0.004 }));
+  const pot = j.build();
 
   // ---- Rad: Stollenreifen, Alufelge ----
   const w = new MeshBuilder();
@@ -300,7 +309,63 @@ export function buildRobot(labels: LabelAtlas, fine: boolean): RobotGeometry {
   }
   const brush = br.build();
   const cone = new THREE.LatheGeometry([[0.238, 0.05], [0.2, 0.085], [0.135, 0.13], [0.095, 0.17], [0.078, 0.215]].map((p) => new THREE.Vector2(p[0], p[1])), rs + 10);
-  const tank = new THREE.LatheGeometry([[T.r, T.y + 0.06], [T.r, T.y + T.h]].map((p) => new THREE.Vector2(p[0], p[1])), rs + 6);
-  tank.translate(T.x, 0, T.z);
-  return { body, wheel, head, lid, lens, turret, upper, lower, nozzle, brush, cone, tank };
+  const tank = new THREE.LatheGeometry([[T.r, 0.06], [T.r, T.h]].map((p) => new THREE.Vector2(p[0], p[1])), rs + 6);
+  return { body, wheel, head, lid, lens, turret, upper, lower, nozzle, brush, cone, tank, pot, ...upgradeParts(labels, rs) };
 }
+
+/** Teile, die erst mit dem Ausbau an den Roboter kommen */
+function upgradeParts(labels: LabelAtlas, rs: number) {
+  // Druckflasche: liegt längs auf der Flanke, Ventil vorn
+  const b = new MeshBuilder();
+  const tag = labels.add(200, 70, (g, w, h) => {
+    g.fillStyle = 'rgba(245,246,248,0.95)';
+    g.textAlign = 'center';
+    g.font = `800 ${h * 0.62}px "Helvetica Neue", Arial, sans-serif`;
+    g.fillText('LUFT', w / 2, h * 0.54);
+  });
+  const BLUE: Surface = { ...PAINT, color: 0x2673c9 };
+  b.at(0, 0, 0.2, () => {
+    b.use(BLUE).lathe([[0, 0], [0.034, 0.004], [0.056, 0.02], [0.064, 0.048], [0.064, 0.3], [0.056, 0.336], [0.034, 0.36], [0.026, 0.366]], rs, { crease: 40 });
+    b.use(ALU).lathe([[0.03, 0.36], [0.034, 0.37], [0.034, 0.395], [0.024, 0.4], [0.02, 0.43], [0, 0.43]], 16, { crease: 40 });
+    for (const y of [0.09, 0.27]) b.use(FRAME).lathe([[0.065, y], [0.069, y], [0.069, y + 0.022], [0.065, y + 0.022]], rs, { crease: 40 });
+  }, 0, -Math.PI / 2);
+  b.at(0, 0.0655, 0.02, () => b.use(BLUE).box(0.05, 0.002, 0.13, { bevel: 0.0008, top: tag }));
+  // Manometer
+  b.at(0, 0.03, -0.205, () => {
+    b.use(ALU).cyl(0.03, 0.018, { seg: 20, bevel: 0.005 });
+    b.use({ ...S.plasticWhite, rough: 0.2 }).cyl(0.024, 0.003, { y: 0.018, seg: 20, bevel: 0.001 });
+    b.at(0.004, 0.0215, -0.004, () => b.use({ color: 0xc93a2c, rough: 0.4, metal: 0, bump: 0 }).box(0.004, 0.002, 0.026, { bevel: 0.0006 }), -0.7);
+  });
+  b.use({ color: 0x1b1c1e, rough: 0.45, metal: 0, bump: 0.2 }).tube(bezier(new THREE.Vector3(0, 0, -0.23), new THREE.Vector3(0, -0.01, -0.34), new THREE.Vector3(-0.03, -0.09, -0.3), new THREE.Vector3(-0.05, -0.17, -0.37), 12), 0.011, 7, { caps: false });
+  const bottle = b.build();
+
+  // Winde: Trommel mit Seil zwischen zwei Wangen
+  const w = new MeshBuilder();
+  for (const s of [-1, 1]) w.at(s * 0.105, 0, 0, () => {
+    w.use(PAINT_DARK).extrude(circle(0.062, 22), 0.014, { y: -0.007, bevel: 0.003, bottom: true });
+    w.at(0, s * 0.007, 0, () => bolt(w, 0.02), 0, s > 0 ? 0 : Math.PI);
+  }, 0, 0, Math.PI / 2);
+  w.at(0.1, 0, 0, () => {
+    w.use(FRAME).cyl(0.03, 0.2, { seg: 14, bevel: 0.002 });
+    for (let i = 0; i < 11; i++) w.use(ROPE).lathe([[0.034, 0.008 + i * 0.0165], [0.044, 0.0162 + i * 0.0165], [0.034, 0.0245 + i * 0.0165]], 18, { crease: 20 });
+  }, 0, 0, Math.PI / 2);
+  w.at(0, -0.075, -0.05, () => w.use(FRAME).box(0.2, 0.03, 0.12, { bevel: 0.008 }));
+  const winch = w.build();
+  // Greifer: vier Krallen, Öffnung nach oben
+  const h = new MeshBuilder();
+  h.use(ALU).cyl(0.026, 0.07, { seg: 14, bevel: 0.006, bottom: true });
+  for (let i = 0; i < 4; i++) h.at(0, 0, 0, () => h.use(ALU).tube([new THREE.Vector3(0.014, 0.05, 0), new THREE.Vector3(0.055, 0.085, 0), new THREE.Vector3(0.085, 0.06, 0), new THREE.Vector3(0.088, 0.02, 0)], (f) => 0.0125 * (1 - 0.6 * f), 7), (i / 4) * TAU);
+  const hook = h.build();
+
+  // Spoiler auf zwei Stützen
+  const p = new MeshBuilder();
+  for (const s of [-1, 1]) {
+    p.at(s * 0.21, 0.5, 0.345, () => p.use(FRAME).box(0.016, 0.2, 0.06, { bevel: 0.005 }), 0, 0.3);
+    p.at(s * 0.31, 0.665, 0.42, () => p.use(PAINT_DARK).box(0.012, 0.08, 0.15, { bevel: 0.005 }), 0, 0.14);
+  }
+  p.at(0, 0.69, 0.42, () => p.use(PAINT).pillow(0.62, 0.02, 0.125, { rc: 0.01, rt: 0.008, rb: 0.008, seg: 3, steps: 2 }), 0, 0.2);
+  const sport = p.build();
+  return { bottle, winch, hook, sport };
+}
+
+export const ROPE: Surface = { color: 0xd8772a, rough: 0.8, metal: 0, bump: 0.6, pattern: 'braid', dust: 0.4 };

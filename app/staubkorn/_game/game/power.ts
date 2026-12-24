@@ -4,6 +4,8 @@ import { makeRng } from '../core/math';
 export class PowerBank {
   private readonly on = new Map<number, { t: number; power: number; delay: number }>();
   private readonly rng = makeRng(17);
+  /** Gesamthelligkeit, 0 = Stromausfall */
+  dim = 1;
 
   constructor(private readonly out: Float32Array) {}
 
@@ -36,7 +38,7 @@ export class PowerBank {
         const p = s.t / 0.9;
         v = this.rng() < 0.55 * (1 - p) ? 0.08 : 0.4 + 0.6 * p;
       }
-      this.out[slot] = s.power * v;
+      this.out[slot] = s.power * v * this.dim;
     }
   }
 }

@@ -4,7 +4,7 @@
  */
 export const BALANCE = {
   robot: {
-    /** Höchstgeschwindigkeit in cm/s */
+    /** Höchstgeschwindigkeit in cm/s ohne Ausbau */
     speed: 4.6,
     accel: 22,
     turnRate: 9,
@@ -13,12 +13,12 @@ export const BALANCE = {
     stepHeight: 0.13,
     /** Steigung, die er noch schafft (Höhe pro Strecke). */
     maxSlope: 0.95,
+    /** So weit schiebt ihn voller Gegenwind (cm/s) */
+    windPush: 1.5,
   },
   suction: {
-    /** Radius des Saugflecks in cm */
+    /** Radius des Saugflecks in cm ohne Ausbau */
     radius: 0.4,
-    /** Abtrag im Zentrum: Schichtdicke (0..1) pro Sekunde */
-    power: 3.2,
     /** Reichweite des Arms ab Robotermitte */
     reach: 1.85,
     /** Bis zu dieser Höhe über den Rädern kommt die Düse */
@@ -43,21 +43,74 @@ export const BALANCE = {
     wind: 16,
     /** So lange dauert es, bis eine mittlere Wollmaus eingesaugt ist */
     eatTime: 0.85,
+    /** Frisch hereingewehte: alle so viele Sekunden, Ertrag gegenüber alten, Lebenszeit */
+    freshEvery: [9, 16],
+    freshFactor: 2.2,
+    freshLife: 16,
   },
   tank: {
-    capacity: 260,
     /** Saugkraft, wenn der Tank voll ist */
     fullPenalty: 0.12,
-    /** Entleeren an der Station: mg pro Sekunde */
-    unloadRate: 190,
+    /** Entleeren an der Station dauert höchstens so lange (s) */
+    unloadTime: 1.5,
+    unloadMin: 160,
   },
   parts: {
     /** Ab diesem Reinigungsgrad läuft ein Bauteil wieder an */
     reviveAt: 0.88,
-    /** Bonus beim Wiederanlaufen */
-    fanBonus: 120,
-    ledBonus: 15,
+    /** Ganze Bereiche (Grafikkarte) laufen schon früher an */
+    zoneAt: 0.6,
   },
-  /** Ab hier gilt ein Bereich als sauber (Rest zählt als Restschmutz). */
-  areaDoneAt: 0.95,
+  /** Ab hier gilt ein Bereich als sauber, den Rest erledigt eine Druckwelle. */
+  zoneDoneAt: 0.95,
+  zoneBonus: 220,
+  finaleBonus: 1500,
+  /** Dauerertrag: Anteil, der auch bei geschlossenem Spiel zählt, vor und nach dem Abschluss */
+  offline: { hours: 8, open: 0.35, finished: 1 },
+  finishedFactor: 1.6,
+  helper: {
+    radius: 0.27,
+    power: 2.1,
+    tank: 70,
+    speed: 2.5,
+    /** größte Wollmaus, die sie schaffen */
+    maxBunny: 0.36,
+  },
+  find: { gain: 180, dogGain: 260 },
+  event: {
+    /** Pause zwischen zwei Ereignissen (s) */
+    every: [70, 105],
+    short: { time: 26, gain: 260, patch: 1.05 },
+    heat: { time: 34, gain: 300, patch: 1.7 },
+    /** Lawine: Vorwarnung, Dauer des doppelten Ertrags, Radius */
+    fall: { warn: 4, time: 34, gain: 200, r: 3.1 },
+  },
 } as const;
+
+/** Laufende Teile je Case: Bonus beim Anlaufen, danach Dauerertrag in mg pro Sekunde */
+export const MACHINES: Record<string, { gain: number; rate: number }> = {
+  hub: { gain: 130, rate: 0.3 },
+  control: { gain: 220, rate: 0.4 },
+  strip: { gain: 280, rate: 0.5 },
+  drive: { gain: 180, rate: 0.35 },
+  card: { gain: 360, rate: 0.6 },
+  pump: { gain: 340, rate: 0.6 },
+};
+
+/** Bonus für mit Druckluft freigepustete Teile */
+export const AIRED: Record<string, number> = { pump: 80, ram: 110, vrm: 110, front: 130, gpu: 130 };
+
+/**
+ * Ausbau. `price[n]` kostet der Schritt auf Stufe n + 1; Wertelisten beginnen bei Stufe 0.
+ */
+export const UPGRADES = {
+  suction: { price: [190, 430, 900, 1900, 3800], radius: [0.4, 0.46, 0.53, 0.6, 0.68, 0.76], power: [3.2, 4, 5, 6.3, 8, 10] },
+  tank: { price: [170, 400, 850, 1800], capacity: [260, 420, 680, 1100, 1800] },
+  speed: { price: [240, 620, 1500], factor: [1, 1.18, 1.38, 1.6] },
+  air: { price: [320, 980, 2400], reach: [0, 3.4, 4.3, 5.4], cooldown: [1, 7, 5.5, 4] },
+  hook: { price: [750] },
+  helper: { price: [620, 1050, 1900, 3400] },
+  dog: { price: [900] },
+} as const;
+
+export type UpgradeId = keyof typeof UPGRADES;

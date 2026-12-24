@@ -109,6 +109,9 @@ export class Stage {
     this.dust = new DustField(field, content.seed);
     this.dust.preclean(content.start.x, content.start.z, 0.62, 0.55);
     this.dust.preclean(content.dock.x, content.dock.z, 0.75, 0.4);
+    // Landeplätze der Seilstationen sollen von Anfang an auffallen
+    for (const a of content.anchors) for (const s of [a.a, a.b]) this.dust.preclean(s.x, s.z, 0.66, 0.3);
+    for (const t of content.treasures) this.dust.heap(t.x, t.z, 0.5, 0.7);
     sh.uDust.value = this.dust.texture;
     renderer.initTexture(this.dust.texture);
     const ao = bakeSkyVisibility(renderer, this.dust.texture, sh.uRect.value, Math.round(field.nx / 2), Math.round(field.nz / 2));

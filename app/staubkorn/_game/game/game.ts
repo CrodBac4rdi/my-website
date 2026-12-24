@@ -1,61 +1,51 @@
 import * as THREE from 'three';
 import { buildGlassTower } from '../cases/glassTower';
-import { BALANCE } from '../config/balance';
+import type { Spot } from '../cases/caseTypes';
+import { BALANCE, UPGRADES, type UpgradeId } from '../config/balance';
 import { FRAME, isTouchDevice, pickQuality, type Quality } from '../config/quality';
-import { clamp, clamp01, damp, makeRng, smoothstep } from '../core/math';
-import { makeGlassMaterial } from '../render/glass';
-import { JarFill } from '../dust/jarFill';
+import { clamp, clamp01, damp, smoothstep } from '../core/math';
+import { buildMinis, type MiniGeometry } from '../robot/minis';
 import { buildRobot, type RobotGeometry } from '../robot/model';
-import { armReach, RIM, Robot, type RobotInput } from '../robot/robot';
-import { DriveMap } from '../world/driveMap';
+import type { Robot, RobotInput } from '../robot/robot';
 import { CameraRig } from './cameraRig';
-import { FanFx } from './fanFx';
-import { HudStore } from './hud';
+import { UPGRADE_IDS } from './economy';
+import { HudStore, type Marker, type Offer } from './hud';
 import { Input } from './input';
-import { PowerBank, showChase, showNumber } from './power';
+import { Play } from './play';
+import { SaveSlot } from './save';
 import { Stage } from './stage';
 
 const APERTURE = 0.145;
-/** So lange läuft das Finale ungestört, auch wenn noch ein Daumen auf dem Schirm liegt (Sekunden) */
-const FINALE = 6;
+/** Abstand zwischen zwei Sicherungen in s */
+const SAVE_EVERY = 10;
+/** Abwesenheit unter einer Minute ist keine Meldung wert */
+const AWAY_MIN = 60;
 
-/** Spielablauf: Eingabe → Roboter → Staub → Belohnung → Bild. */
+/** Fenster, Eingabe, Kamera, Bild und Speichern. Die Spielregeln stehen in play.ts. */
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly stage: Stage;
   readonly q: Quality;
   readonly hud: HudStore;
+  readonly play: Play;
   readonly robot: Robot;
   readonly rig: CameraRig;
   readonly input: Input;
-  readonly map: DriveMap;
-  readonly power: PowerBank;
-  readonly fans: FanFx[] = [];
+  slot: SaveSlot;
   time = 0;
-  /** im Tank, noch nicht im Depot */
-  tank = 0;
-  bank = 0;
   /** Testbetrieb: Bilder nur auf Zuruf */
   auto = true;
   ready = false;
   aperture = APERTURE;
   private readonly ray = new THREE.Raycaster();
   private readonly ndc = new THREE.Vector2();
-  private readonly rng = makeRng(4711);
-  private readonly prevNozzle = new THREE.Vector3();
-  private readonly jar: THREE.Mesh;
-  private readonly trash: { dispose(): void }[] = [];
-  private readonly done = new Set<string>();
   private readonly col = new THREE.Color();
-  private tuftDebt = 0;
-  private slow = 0;
   private wipe = { on: false, from: null as { x: number; y: number } | null };
-  /** Radius der Reinigungswelle beim Finale, -1 = ruht */
-  private sweep = -1;
+  /** Totale, bis wieder jemand steuert */
   private showcase = false;
+  /** Kurzer Blick auf alles, Rest in Sekunden */
+  private glance = 0;
   private intro = 0;
-  private played = 0;
-  private started = false;
   private raf = 0;
   private last = 0;
   private scale = 1;
@@ -66,12 +56,15 @@ export class Game {
   private fps = 0;
   private gone = false;
   private css = { w: 1, h: 1 };
-  private wow = 0;
-  private happy = 0;
-  private nudged = false;
-  private finale = 0;
   private readonly resize: ResizeObserver;
   private readonly calm: boolean;
+  private saveIn = SAVE_EVERY;
+  private leftAt = 0;
+  private pub = 0;
+  private readonly botW = new THREE.Vector3();
+  private readonly nozW = new THREE.Vector3();
+  private readonly mark = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3();
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' });
@@ -79,54 +72,28 @@ export class Game {
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     this.q = pickQuality(ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '');
     this.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.auto = !new URLSearchParams(window.location.search).has('test');
-    this.hud = new HudStore(BALANCE.tank.capacity, this.touch);
+    const query = new URLSearchParams(window.location.search);
+    this.auto = !query.has('test');
+    this.hud = new HudStore(this.touch);
     const fine = this.q.name !== 'low';
-    let geo!: RobotGeometry;
+    let robot!: RobotGeometry, minis!: MiniGeometry;
     const content = buildGlassTower(this.q, this.renderer.capabilities.getMaxAnisotropy(), (labels) => {
-      geo = buildRobot(labels, fine);
+      robot = buildRobot(labels, fine);
+      minis = buildMinis(labels, fine);
     });
-    const stage = (this.stage = new Stage(this.renderer, content, this.q));
-    this.robot = new Robot(stage.shared, geo, stage.tufts.tex, { clearcoat: this.q.clearcoat, fine });
-    stage.scene.add(this.robot.root);
-    this.map = new DriveMap(content.field);
-    stage.dust.setReachable(
-      this.map.reachable([content.start, ...content.anchors.flatMap((a) => [a.a, a.b])], { radius: BALANCE.robot.radius, rim: RIM, suction: BALANCE.suction.radius, reachUp: BALANCE.suction.reachUp, reach: armReach }),
-    );
-    this.robot.place(content.start.x, content.start.z, content.start.yaw, content.field.at(content.start.x, content.start.z));
-
-    this.power = new PowerBank(stage.shared.uPower.value);
-    for (const [slot, p] of content.always) this.power.set(slot, p);
-    content.fans.forEach((f, i) => {
-      const fx = new FanFx(stage.shared, f, stage.rotors[i]);
-      this.fans.push(fx);
-      stage.scene.add(fx.disc);
-    });
-
-    // Glas am Depot
-    const j = content.dock.jar;
-    const glass = makeGlassMaterial(stage.shared, { tint: new THREE.Color(0.82, 0.92, 0.96), density: 0.06 });
-    const shell = new THREE.Mesh(new THREE.CylinderGeometry(j.r, j.r, j.h, 48, 1, true), glass);
-    shell.position.set(j.x, j.y + j.h / 2, j.z);
-    shell.renderOrder = 5;
-    const fill = new JarFill(stage.shared, 4.3);
-    this.jar = fill.mesh;
-    this.jar.position.set(j.x, j.y + 0.03, j.z);
-    stage.scene.add(shell, this.jar);
-    this.trash.push(glass, shell.geometry, fill);
-
-    this.rig = new CameraRig(stage.camera, content);
+    this.stage = new Stage(this.renderer, content, this.q);
+    this.play = new Play(this.stage, { hud: this.hud, shake: (a) => this.rig.shake(a), glance: (s) => this.look(s) }, { robot, minis });
+    this.robot = this.play.robot;
+    this.rig = new CameraRig(this.stage.camera, content);
     this.input = new Input(canvas);
     this.input.onAction = (k) => {
-      this.started = true;
       // Klicken gehört beim Vergleichen zur Naht, nicht zum Roboter
       if (k === 'look' || (k === 'suck' && !this.wipe.on)) this.show(false);
       this.hud.hintDone(k);
     };
     this.input.onKey = (code, down) => {
-      if (code === 'KeyV' && down) this.toggleWipe();
+      if (down) this.key(code);
     };
-    this.prevNozzle.copy(this.robot.nozzle);
     this.rig.yaw = 0.5;
     this.rig.snap(this.robot.pos, content.levels.list[0]);
     this.rig.still = this.calm;
@@ -136,10 +103,69 @@ export class Game {
       this.rig.overview(true, 0);
       this.rig.overview(false, 3);
     }
+    this.slot = new SaveSlot(this.auto || query.has('stand') ? `staubkorn-${content.id}` : null);
+    this.resume();
+    document.addEventListener('visibilitychange', this.onVisible);
+    window.addEventListener('pagehide', this.onLeave);
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(canvas);
     this.fit();
   }
+
+  // ---- Spielstand ------------------------------------------------------------------
+
+  private resume() {
+    const d = this.slot.load();
+    if (!d) return;
+    this.play.load(d);
+    const { hints } = this.hud.state;
+    this.hud.set({ hints: { drive: hints.drive && !d.hints.includes('drive'), suck: hints.suck && !d.hints.includes('suck'), look: hints.look && !d.hints.includes('look') }, summary: d.finished });
+    this.credit((Date.now() - d.at) / 1000, d.rate);
+  }
+
+  /** Dauerertrag für die Zeit, in der das Spiel zu war */
+  private credit(seconds: number, rate: number) {
+    const time = Math.min(seconds, BALANCE.offline.hours * 3600), gain = Math.floor(time * rate);
+    if (!(seconds > AWAY_MIN) || gain < 10) return;
+    this.play.eco.earn(gain);
+    this.hud.set({ away: { gain, seconds: Math.round(time) } });
+  }
+
+  save() {
+    if (this.gone) return;
+    const { hints } = this.hud.state;
+    const ok = this.slot.store(this.play.save((['drive', 'suck', 'look'] as const).filter((k) => !hints[k])));
+    if (!ok && this.hud.state.saves) this.hud.toast('Dein Browser speichert den Spielstand nicht');
+    this.hud.set({ saves: ok });
+    this.saveIn = SAVE_EVERY;
+  }
+
+  private readonly onLeave = () => this.save();
+
+  private readonly onVisible = () => {
+    if (document.hidden) {
+      this.leftAt = Date.now();
+      this.input.release();
+      this.save();
+    } else if (this.leftAt) {
+      const { rate } = this.play.save([]);
+      this.credit((Date.now() - this.leftAt) / 1000, rate);
+      this.leftAt = 0;
+      this.last = 0;
+    }
+  };
+
+  /** Neu verstauben: Geld und Ausbau bleiben. `all`: ganz von vorn. Danach muss das Spiel neu aufgebaut werden. */
+  renew(all = false) {
+    if (all) this.slot.clear();
+    else {
+      const d = this.play.save(['drive', 'suck', 'look']);
+      this.slot.store({ ...d, tank: 0, dust: null, parts: [], zones: [], aired: [], finds: [], ropes: [], veil: [], bunnies: null, finished: false, played: 0, rate: 0 });
+    }
+    this.gone = true;
+  }
+
+  // ---- Bild und Tempo --------------------------------------------------------------
 
   /** Hinter dem Ladebildschirm: Shader übersetzen, erstes Bild rechnen, Tempo messen. Dann loslaufen. */
   async start() {
@@ -260,9 +286,13 @@ export class Game {
 
   step(dt: number) {
     this.time += dt;
-    const { stage, robot, input, rig } = this;
-    const { dust, content, shared } = stage;
+    const { stage, robot, input, rig, play } = this, { shared, content } = stage;
     shared.uTime.value = this.time;
+    if (this.intro < 3) this.intro += dt;
+    if (this.glance > 0) {
+      this.glance -= dt;
+      if (this.glance <= 0 && !this.showcase) rig.overview(false, 1.3);
+    }
 
     // Kamera
     rig.yaw += input.turn + input.turnKeys * 1.9 * dt;
@@ -270,16 +300,44 @@ export class Game {
     rig.zoom = clamp(rig.zoom * input.zoom, 0.55, 1.9);
     input.turn = input.tilt = 0;
     input.zoom = 1;
-    if (this.intro < 3) this.intro += dt;
 
-    // Eingabe → Weltrichtung
+    const cmd = this.command(dt);
+    robot.viewer.copy(stage.camera.position).sub(robot.lift);
+    stage.beginGlows();
+    this.lamps();
+    play.step(dt, this.time, cmd);
+    this.updateWipe(dt);
+
+    const f = robot.forward(), { level } = play;
+    const bot = this.botW.copy(robot.pos).add(robot.lift), nozzle = this.nozW.copy(robot.nozzle).add(robot.lift);
+    rig.update(dt, bot, nozzle, { x: f.x * robot.speed, z: f.z * robot.speed }, level, robot.flying);
+    stage.aimLight(rig.target, rig.wide);
+    shared.uNoz.value.set(robot.nozzle.x, robot.nozzle.y, robot.nozzle.z, robot.flying ? 0 : robot.suction * (play.eco.full ? 0.35 : 1));
+    shared.uNozR.value = play.eco.radius;
+    shared.uSink.value[0].copy(robot.nozzle);
+    shared.uBot.value.set(robot.pos.x, robot.pos.y, robot.pos.z, 0.56);
+    shared.uPeekA.value.set(bot.x, bot.y + 0.42, bot.z, rig.peek);
+    shared.uPeekB.value.set(nozzle.x, nozzle.y + 0.12, nozzle.z);
+    this.spots(dt);
+    stage.pipeline.exposure = content.grade.exposure * (1 + smoothstep(1.2, 4, play.finale) * smoothstep(24, 16, play.finale) * (0.1 + 0.25 * rig.wide));
+    if (play.finale > 4.5 && play.finale < 5) this.hud.set({ summary: true });
+    if (play.finale > 0 && play.finale < 0.1) this.show(true);
+    this.publish(dt);
+    this.saveIn -= dt;
+    if (this.saveIn <= 0) this.save();
+  }
+
+  /** Eingabe → Fahrt und Düse in Weltrichtungen */
+  private command(dt: number): RobotInput {
+    const { input, rig, robot } = this;
+    const cmd: RobotInput = { moveX: 0, moveZ: 0, aim: null, suck: false };
     const d = input.drive();
     if (d.x !== 0 || d.y !== 0) this.show(false);
+    if (this.intro <= 1.5 || this.glance > 0 || this.play.showtime) return cmd;
     const c = Math.cos(rig.heading), s = Math.sin(rig.heading);
-    const cmd: RobotInput = { moveX: d.x * c - d.y * s, moveZ: -d.x * s - d.y * c, aim: null, suck: false };
-    const awake = this.intro > 1.5;
-    if (!awake) cmd.moveX = cmd.moveZ = 0;
-    else if (input.touch) {
+    cmd.moveX = d.x * c - d.y * s;
+    cmd.moveZ = -d.x * s - d.y * c;
+    if (input.touch) {
       const r = input.right;
       if (r.active) {
         cmd.suck = true;
@@ -296,36 +354,55 @@ export class Game {
       cmd.suck = input.suckHeld || input.space;
       if (input.cursor && !input.space) cmd.aim = this.pick(input.cursor.x, input.cursor.y);
     }
-    robot.fill = this.tank / BALANCE.tank.capacity;
-    const full = this.tank >= BALANCE.tank.capacity;
-    this.wow = Math.max(0, this.wow - dt);
-    this.happy = Math.max(0, this.happy - dt);
-    robot.mood = this.wow > 0 ? 'wow' : this.happy > 0 ? 'happy' : full ? 'full' : cmd.suck ? 'busy' : 'normal';
-    robot.viewer.copy(stage.camera.position).sub(robot.lift);
-    robot.update(dt, this.time, cmd, this.map, dust);
-    if (robot.bump > 0.85) rig.shake(0.02 * robot.bump);
+    return cmd;
+  }
 
-    this.vacuum(dt, full);
-    this.dock(dt, cmd);
-    this.revive(dt);
-    this.celebrate(dt);
-    this.updateWipe(dt);
-    for (const f of this.fans) f.update(dt);
+  private key(code: string) {
+    if (code === 'KeyV') this.toggleWipe();
+    if (code === 'KeyF') this.blow();
+    if (code === 'KeyR') this.climb();
+    if (code === 'KeyU') this.shop(!this.hud.state.open);
+    if (code === 'KeyB' && this.hud.state.offer) this.buy(this.hud.state.offer.id);
+    if (code === 'Escape') {
+      if (this.hud.state.open) this.shop(false);
+      else if (this.wipe.on) this.toggleWipe();
+    }
+  }
 
-    const f = robot.forward(), level = content.levels.at(robot.pos.z);
-    robot.lift.set(0, level.y, level.z);
-    const bot = this.botW.copy(robot.pos).add(robot.lift), nozzle = this.nozW.copy(robot.nozzle).add(robot.lift);
-    rig.update(dt, bot, nozzle, { x: f.x * robot.speed, z: f.z * robot.speed }, level);
-    stage.aimLight(rig.target, rig.wide);
-    stage.wind.update(dt);
-    shared.uNoz.value.set(robot.nozzle.x, robot.nozzle.y, robot.nozzle.z, robot.suction * (full ? 0.35 : 1));
-    shared.uNozR.value = BALANCE.suction.radius;
-    shared.uSink.value[0].copy(robot.nozzle);
-    shared.uBot.value.set(robot.pos.x, robot.pos.y, robot.pos.z, 0.56);
-    shared.uPeekA.value.set(bot.x, bot.y + 0.42, bot.z, rig.peek);
-    shared.uPeekB.value.set(nozzle.x, nozzle.y + 0.12, nozzle.z);
-    this.lights(dt, full);
-    this.publish(dt);
+  private get free() {
+    return this.intro > 1.5 && this.glance <= 0 && !this.play.showtime && !this.wipe.on;
+  }
+
+  blow() {
+    if (!this.free) return;
+    this.show(false);
+    this.play.blow();
+  }
+
+  climb() {
+    if (!this.free) return;
+    this.show(false);
+    if (!this.play.climb() && this.play.station()) this.shop(true);
+  }
+
+  buy(id: UpgradeId) {
+    if (!this.play.buy(id)) return;
+    this.pub = 1;
+    this.saveIn = Math.min(this.saveIn, 1);
+  }
+
+  shop(open: boolean) {
+    this.play.hold = open;
+    this.hud.set({ open });
+  }
+
+  closeAway() {
+    this.hud.set({ away: null });
+  }
+
+  closeSummary() {
+    this.hud.set({ summary: false });
+    this.show(false);
   }
 
   private pick(x: number, y: number): { x: number; z: number } | null {
@@ -341,167 +418,18 @@ export class Game {
     return { x: o.x + d.x * t, z: o.z + d.z * t };
   }
 
-  private vacuum(dt: number, full: boolean) {
-    const { stage, robot } = this;
-    const { dust, strands, tufts, bunnies } = stage;
-    const S = BALANCE.suction;
-    const n = robot.nozzle, p = this.prevNozzle;
-    const pull = robot.suction * (full ? BALANCE.tank.fullPenalty : 1);
-    let gained = 0;
-    if (robot.suction > 0.05) {
-      // Trichterrand: solange die Düse in der Luft schwebt, kommt unten kaum etwas an
-      const lift = Math.max(0, n.y - robot.nozzleRest);
-      const near = smoothstep(0.3, 0.06, lift), y = n.y + lift * 2;
-      const len = Math.hypot(n.x - p.x, n.z - p.z);
-      const steps = Math.max(1, Math.min(8, Math.ceil(len / (S.radius * 0.35))));
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps, x = p.x + (n.x - p.x) * t, z = p.z + (n.z - p.z) * t;
-        gained += dust.suck(x, z, S.radius, (S.power * pull * near * dt) / steps, y).mg;
-      }
-      if (!full) strands.suck(n.x, n.z, S.radius * near, this.time);
-      // Flusen fliegen sichtbar aus dem Randbereich in den Trichter
-      this.tuftDebt += dt * 85 * pull * near;
-      while (this.tuftDebt > 1) {
-        this.tuftDebt--;
-        const a = this.rng() * Math.PI * 2, r = S.radius * this.rng.range(0.7, 2.3);
-        const x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r, m = dust.massAt(x, z), y = stage.content.field.at(x, z);
-        if (this.rng() < m * 1.5 && Math.abs(y - robot.nozzleRest) < 0.6) tufts.toNozzle(x, y + dust.depthAt(x, z) * 0.7, z, this.time, 0.022 + 0.05 * m * this.rng.range(0.4, 1.3));
-      }
-    }
-    robot.flow = damp(robot.flow, clamp01((gained / Math.max(dt, 1e-3)) * 0.13), 7, dt);
-    p.copy(n);
-    this.collect(gained);
-    bunnies.update(dt, [{ x: n.x, y: n.y, z: n.z, suction: full ? robot.suction * 0.25 : robot.suction, maxR: 9 }], { x: robot.pos.x, y: robot.pos.y, z: robot.pos.z, r: 0.42 }, stage.wind, {
-      grab: () => {
-        this.wow = 0.9;
-        this.rig.shake(0.012);
-      },
-      eaten: (b, mg) => {
-        this.collect(mg);
-        robot.gulp(0.022 + b.r * 0.05);
-        this.happy = 1.1;
-        this.wow = 0;
-        this.rig.shake(0.02);
-        this.hud.toast('Wollmaus erwischt', mg);
-      },
-    });
-  }
-
-  private collect(mg: number) {
-    const cap = BALANCE.tank.capacity;
-    const before = this.tank;
-    this.tank = Math.min(cap, this.tank + mg);
-    if (before < cap && this.tank >= cap) {
-      this.hud.toast('Tank voll. Zurück zum Depot!');
-      this.hud.set({ hints: { ...this.hud.state.hints, dock: true } });
-    }
-  }
-
-  private atDock = false;
-  rgb = 1;
-  private readonly botW = new THREE.Vector3();
-  private readonly nozW = new THREE.Vector3();
-
-  private dock(dt: number, cmd: RobotInput) {
-    const { robot, stage } = this;
-    const { dock } = stage.content;
-    const dx = robot.pos.x - (dock.x - Math.sin(dock.yaw) * 0.2), dz = robot.pos.z - (dock.z - Math.cos(dock.yaw) * 0.2);
-    this.atDock = Math.hypot(dx, dz) < 0.75;
-    if (this.atDock && this.tank > 0 && !cmd.suck) {
-      const m = Math.min(this.tank, BALANCE.tank.unloadRate * dt);
-      this.tank -= m;
-      this.bank += m;
-      if (this.rng() < dt * 9) robot.gulp(0.012);
-      if (this.tank <= 0) {
-        this.happy = 1.4;
-        this.hud.hintDone('dock');
-      }
-    }
-    // Glas füllt sich, bleibt aber auch nach vielen Fuhren lesbar
-    const level = 1 - Math.exp(-this.bank / 900);
-    const j = dock.jar;
-    const y = this.jar.scale.y / (j.h * 0.93);
-    const next = damp(y, Math.max(0.004, level), 6, dt);
-    this.jar.visible = this.bank > 0.5;
-    this.jar.scale.set(j.r * 0.95, next * j.h * 0.93, j.r * 0.95);
-  }
-
-  /** Saubere Bauteile laufen wieder an. */
-  private revive(dt: number) {
-    const { stage, power } = this;
-    const { dust, content } = stage;
-    this.slow += dt;
-    if (this.slow < 0.2) return;
-    this.slow = 0;
-    for (const s of content.spots) {
-      if (this.done.has(s.id)) continue;
-      let clean: number;
-      if (s.region) clean = dust.regionCleaned(s.region);
-      else {
-        let a = 0, n = 0;
-        for (let i = 0; i < 16; i++) {
-          const r = s.r * Math.sqrt((i + 0.5) / 16), t = i * 2.4;
-          a += dust.massAt(s.x + Math.cos(t) * r, s.z + Math.sin(t) * r);
-          n++;
-        }
-        clean = 1 - a / n / 0.45;
-      }
-      if (clean < BALANCE.parts.reviveAt) continue;
-      this.done.add(s.id);
-      s.slots.forEach((slot, i) => power.turnOn(slot, s.power, 0.15 + i * 0.1 + (s.region ? 0.5 : 0)));
-      const gain = s.region ? BALANCE.parts.fanBonus : BALANCE.parts.ledBonus;
-      this.bank += gain;
-      if (s.region) {
-        this.happy = 2.2;
-        this.hud.toast('Lüfter läuft wieder', gain);
-      } else this.hud.toast(`${s.id} leuchtet wieder`, gain);
-    }
-    if (this.hud.state.done || dust.cleaned < BALANCE.areaDoneAt) return;
-    // Der Lüfter ist der Höhepunkt: Ohne ihn gibt es kein Finale
-    if (content.spots.some((s) => s.region && !this.done.has(s.id))) {
-      if (!this.nudged) this.hud.toast('Fast fertig. Nur der Lüfter steht noch.');
-      this.nudged = true;
-    } else {
-      this.hud.set({ done: true });
-      this.finale = 0.001;
-      this.show(true);
-      this.hud.toast('Bereich sauber', 250);
-      this.bank += 250;
-      this.happy = 4;
-    }
-  }
-
-  /** Totale der ganzen Platine, bis wieder jemand steuert */
+  /** Totale des ganzen PCs, bis wieder jemand steuert */
   private show(on: boolean) {
-    if (on === this.showcase || (!on && this.finale < FINALE)) return;
+    if (on === this.showcase || (!on && this.play.showtime)) return;
     this.showcase = on;
     this.rig.overview(on, on ? 2.6 : 1.2);
   }
 
-  /** Finale: Die Kamera zieht zurück, vom Lüfter aus läuft eine Druckwelle über die Platine. */
-  private celebrate(dt: number) {
-    if (this.finale <= 0) return;
-    this.finale += dt;
-    if (this.finale > FINALE - 1.5) this.hud.set({ summary: true });
-    const { dust, strands, tufts, bunnies, content } = this.stage;
-    const c = this.robot.pos;
-    if (this.finale > 1.3 && this.sweep < 0) {
-      this.sweep = 0;
-      this.rig.shake(0.03);
-    }
-    this.stage.pipeline.exposure = content.grade.exposure * (1 + smoothstep(1, 14, this.sweep) * (0.12 + 0.28 * this.rig.wide));
-    if (this.sweep >= 0 && this.sweep < 17) {
-      this.sweep += dt * 6.5;
-      dust.blowOff((x, z) => Math.hypot(x - c.x, z - c.z) < this.sweep, Math.exp(-dt * 11));
-      strands.clear((x, z) => Math.hypot(x - c.x, z - c.z) < this.sweep, this.time);
-      bunnies.sweep(c.x, c.z, (x, z) => Math.hypot(x - c.x, z - c.z) < this.sweep);
-      this.tuftDebt += dt * tufts.count * 0.8;
-      while (this.tuftDebt > 1) {
-        this.tuftDebt--;
-        const a = this.rng() * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), x = c.x + dx * this.sweep, z = c.z + dz * this.sweep;
-        if (content.field.inside(x, z) && dust.initialAt(x, z) > 0.15) tufts.fling(x, content.field.at(x, z) + 0.05, z, dx, dz, this.time);
-      }
-    }
+  /** Kurzer Blick auf den ganzen PC */
+  private look(seconds: number) {
+    if (this.calm || this.showcase) return;
+    this.glance = seconds;
+    this.rig.overview(true, 1.1);
   }
 
   toggleWipe() {
@@ -510,90 +438,117 @@ export class Game {
     w.from = this.input.pointer;
     this.input.sticks = !w.on;
     if (w.on) this.input.release();
-    // Ist alles geschafft, vergleicht die Naht die ganze Platine
-    if (w.on && this.hud.state.done) this.show(true);
+    // Ist alles geschafft, vergleicht die Naht den ganzen PC
+    if (w.on && this.play.finished) this.show(true);
     this.hud.set({ wiping: w.on });
   }
 
   /** Die Naht zwischen Vorher und Nachher folgt Maus oder Finger. */
   private updateWipe(dt: number) {
-    const w = this.wipe, u = this.stage.shared.uWipe, mid = this.rig.target.x, half = 7 + 4 * this.rig.wide;
+    const w = this.wipe, u = this.stage.shared.uWipe, mid = this.rig.target.x, half = 7 + 16 * this.rig.wide;
     if (!w.on && u.value < -900) return;
     if (u.value < -900) u.value = mid - half;
     if (!w.on) {
-      u.value -= dt * 13;
+      u.value -= dt * (13 + 24 * this.rig.wide);
       if (u.value < mid - half) u.value = -1000;
       return;
     }
     const p = this.input.pointer;
-    const goal = p && p !== w.from ? (this.pick(p.x, p.y)?.x ?? mid) : mid;
+    // In der Totale steht die Wand senkrecht: Dort zählt der Bildschirmort auf Höhe der Bildmitte
+    const at = (x: number) => (this.rig.wide > 0.5 ? this.across(x) : (this.pick(x, p!.y)?.x ?? mid));
+    const goal = p && p !== w.from ? at(p.x) : mid;
     u.value = damp(u.value, clamp(goal, mid - half, mid + half), 7, dt);
   }
 
-  private lights(dt: number, full: boolean) {
-    const { stage, robot, power, col } = this;
-    const { shared, content, dust } = stage;
-    power.update(dt);
-    const DISPLAY = 15;
-    if (this.finale > 2) showChase(shared.uPower.value, DISPLAY, this.finale);
-    else showNumber(shared.uPower.value, DISPLAY, dust.cleaned * 100, 1);
-    content.lamps.forEach((l, i) => {
-      const k = this.rgb;
-      shared.uLamp.value[i].set((l.a.r + l.b.r) / 2, (l.a.g + l.b.g) / 2, (l.a.b + l.b.b) / 2).multiplyScalar(k);
-      shared.uLampB.value[i].set(l.b.r, l.b.g, l.b.b).multiplyScalar(k);
-    });
-    content.rings.forEach((r, i) => shared.uRingCol.value[i].copy(shared.uLamp.value[r.lamp]));
+  /** x in der Ebene der Rückwand unter einem Bildschirmpunkt (−1..1) */
+  private across(x: number) {
+    const { origin: o, direction: d } = (this.ray.setFromCamera(this.ndc.set(x, 0), this.stage.camera), this.ray.ray);
+    return Math.abs(d.z) < 1e-3 ? o.x : o.x - (d.x / d.z) * o.z;
+  }
+
+  /** Lampen des Roboters */
+  private lamps() {
+    const { stage, robot, col, play } = this;
     const wake = this.intro > 1.7 ? (this.intro < 2.3 && Math.sin(this.intro * 60) > 0.2 ? 0.2 : 1) : 0;
-    robot.power(wake, full);
-    stage.beginGlows();
-    const n = robot.nozzle;
+    robot.power(wake, play.eco.full);
+    const n = robot.nozzle, L = robot.lift, f = robot.forward(), dark = play.machines.dark ? 2.2 : 1;
     col.setRGB(1, 0.86, 0.62);
-    const L = robot.lift;
-    stage.glow(n.x, n.y + 0.1 + L.y, n.z + L.z, 1.25, col, wake * (0.035 + 0.2 * robot.suction));
-    const f = robot.forward();
+    stage.glow(n.x, n.y + 0.1 + L.y, n.z + L.z, 1.25, col, wake * (0.035 + 0.2 * robot.suction) * dark);
     col.setRGB(1, 0.9, 0.74);
-    stage.glow(robot.pos.x + f.x * 0.95, robot.pos.y + 0.3 + L.y, robot.pos.z + f.z * 0.95 + L.z, 2.1, col, wake * 0.16);
+    stage.glow(robot.pos.x + f.x * 0.95, robot.pos.y + 0.3 + L.y, robot.pos.z + f.z * 0.95 + L.z, 2.1 * Math.sqrt(dark), col, wake * 0.16 * dark);
+  }
+
+  /** Leuchtende Bauteile werfen Licht auf ihre Umgebung, die nächsten zuerst */
+  private spots(dt: number) {
+    const { stage, col, play: { power } } = this, { content } = stage, { target } = this.rig;
+    power.update(dt);
     const lit = content.spots
       .filter((s) => power.level(s.slots[0]) > 0.05)
-      .map((s) => ({ s, d: Math.hypot(s.x - this.rig.target.x, s.z - this.rig.target.z) }))
-      .sort((a, b) => a.d - b.d);
-    for (const { s } of lit) {
-      const big = s.region ? 1 : 0;
+      .map((s) => ({ s, w: content.levels.toWorld(this.mark.set(s.x, s.y, s.z)).clone() }))
+      .sort((a, b) => a.w.distanceTo(target) - b.w.distanceTo(target));
+    for (const { s, w } of lit) {
       col.set(s.color);
-      stage.glow(s.x, s.y + 0.1 + big * 0.35, s.z, big ? 3.4 : 0.9, col, power.level(s.slots[0]) * (big ? 0.55 : 0.035));
+      stage.glow(w.x, w.y + 0.35, w.z, 3.4, col, power.level(s.slots[0]) * 0.55);
     }
   }
 
-  private pub = 0;
+  // ---- Anzeige ---------------------------------------------------------------------
 
   private publish(dt: number) {
-    if (this.started && !this.hud.state.done) this.played += dt;
     this.pub += dt;
     if (this.pub < 0.09) return;
     this.pub = 0;
-    const c = this.stage.dust.cleaned;
-    this.hud.set({
-      tank: Math.round(this.tank), bank: Math.round(this.bank), cleaned: c > 0.998 ? 1 : Math.floor(c * 1000) / 1000,
-      seconds: Math.floor(this.played), atDock: this.atDock, touch: this.input.touch || (this.hud.state.touch && !this.input.cursor),
+    const { play, hud } = this, { eco, stage, content } = play, c = stage.dust.cleaned, t = play.troubles.now;
+    const shop: Offer[] = UPGRADE_IDS.map((id) => ({ id, level: eco.level[id], max: UPGRADES[id].price.length, price: eco.price(id), ok: eco.canBuy(id) }));
+    const offer = eco.offer, hop = play.station();
+    const tenth = (v: number) => Math.round(v * 200) / 200;
+    hud.set({
+      tank: Math.round(eco.tank), capacity: eco.capacity, bank: Math.floor(eco.bank), rate: Math.round(play.rate * 60), earned: Math.round(eco.earned),
+      cleaned: c > 0.998 ? 1 : Math.floor(c * 1000) / 1000,
+      zones: content.zones.map((z) => ({ id: z.id, name: z.name, clean: tenth(stage.dust.zoneCleaned(z.id)), done: play.zones.has(z.id) })),
+      parts: [play.machines.on.size, play.machines.list.length],
+      goal: play.goal && { text: play.goal.text, progress: play.goal.progress === null ? null : tenth(play.goal.progress), shop: play.goal.shop ?? false },
+      alarm: t && { kind: t.kind, phase: t.phase, place: t.name, left: Math.ceil(Math.max(0, t.left)), time: tenth(clamp01(t.left / (t.phase === 'warnt' ? BALANCE.event.fall.warn : t.total))), cleaned: tenth(t.cleaned) },
+      shop, offer: offer ? shop.find((o) => o.id === offer)! : null, air: eco.level.air,
+      rope: hop && { label: hop.up ? `Hinauf: ${hop.anchor.name}` : 'Hinunter', ready: eco.level.hook > 0 },
+      finds: [play.finds.found, play.finds.list.length],
+      seconds: Math.floor(play.played), atDock: play.atDock, done: play.finished, touch: this.input.touch || (hud.state.touch && !this.input.cursor),
     });
   }
 
-  /** Wegweiser zum Depot in CSS-Pixeln, sobald der Tank fast voll ist */
-  dockMarker(): { x: number; y: number; angle: number } | null {
-    if (this.atDock || this.showcase || this.tank < BALANCE.tank.capacity * 0.92) return null;
-    const { dock } = this.stage.content, { w, h } = this.css;
-    const v = this.mark.set(dock.x, 1.7, dock.z).project(this.stage.camera);
-    const behind = v.z > 1 ? -1 : 1;
-    const sx = (v.x * behind * 0.5 + 0.5) * w, sy = (0.5 - v.y * behind * 0.5) * h;
-    const x = clamp(sx, 74, w - 74);
-    // an den Seiten unterhalb von Tankanzeige und Depotstand bleiben
-    const top = x > 190 && x < w - 170 ? 90 : h > 480 ? 260 : 184;
-    const y = clamp(sy, top, Math.max(top, h - 120));
-    const off = Math.hypot(sx - x, sy - y);
-    return { x, y, angle: off > 12 || behind < 0 ? Math.atan2(sy - y, sx - x) - Math.PI / 2 : 0 };
+  /** Wegweiser: Alarm, Auftrag, Fundort, Depot. Liegt das Ziel woanders, zeigen sie zum Seil. */
+  markers(): Marker[] {
+    const { play } = this, { robot, content, troubles: { now: t }, goal, dog } = play, out: Marker[] = [];
+    if (this.showcase || this.glance > 0 || this.intro < 2 || play.ride || this.wipe.on) return out;
+    const add = (id: string, text: string, tone: Marker['tone'], at: Spot, hide: number) => {
+      const hop = play.ropes.toward(play.nav.areaAt(robot.pos.x, robot.pos.z), play.nav.areaAt(at.x, at.z), true);
+      const to = hop ? (hop.up ? hop.anchor.a : hop.anchor.b) : at;
+      if (Math.hypot(to.x - robot.pos.x, to.z - robot.pos.z) < (hop ? 1.2 : hide)) return;
+      out.push({ id, text: hop && tone !== 'alarm' ? 'Zum Seil' : text, tone, ...this.locate(to, 1.5) });
+    };
+    if (t) add('alarm', t.name || 'Lawine', 'alarm', t, t.r * 0.8);
+    if (play.eco.full || goal?.id === 'depot') add('depot', 'Depot', 'dock', content.dock, 1.2);
+    else if (goal?.at && !t) add('goal', 'Hier lang', 'goal', goal.at, 3.4);
+    const p = dog?.pointing;
+    if (p?.state === 'verborgen') add('find', 'Fund', 'find', p.item, 1.6);
+    return out;
   }
 
-  private readonly mark = new THREE.Vector3();
+  private locate(at: Spot, lift: number) {
+    const { w, h } = this.css, { content } = this.stage;
+    const v = content.levels.toWorld(this.mark.set(at.x, content.field.at(at.x, at.z) + lift, at.z)).project(this.stage.camera);
+    const behind = v.z > 1 ? -1 : 1, sx = (v.x * behind * 0.5 + 0.5) * w, sy = (0.5 - v.y * behind * 0.5) * h;
+    const low = h < 480, tall = h > w;
+    const x = clamp(sx, tall ? 52 : 96, w - (tall ? 52 : 96)), y = clamp(sy, low ? 92 : tall ? 210 : 140, h - (low ? 70 : tall ? 250 : 120));
+    const off = Math.hypot(sx - x, sy - y);
+    return { x, y, angle: off > 10 || behind < 0 ? Math.atan2(sy - y, sx - x) : null };
+  }
+
+  /** Bildschirmort eines Weltpunkts in CSS-Pixeln, null = hinter der Kamera */
+  screen(x: number, y: number, z: number) {
+    const v = this.eye.set(x, y, z).project(this.stage.camera);
+    return v.z > 1 ? null : { x: (v.x * 0.5 + 0.5) * this.css.w, y: (0.5 - v.y * 0.5) * this.css.h };
+  }
 
   draw(target: THREE.WebGLRenderTarget | null = null) {
     this.stage.pipeline.fade = this.calm ? 1 : smoothstep(0, 0.8, this.intro);
@@ -620,17 +575,18 @@ export class Game {
 
   get stats() {
     const i = this.renderer.info;
-    return { fps: this.fps, calls: i.render.calls, tris: i.render.triangles, quality: this.q.name, scale: this.scale, eased: this.stage.eased, size: this.stage.pipeline.size.toArray(), tank: this.tank, bank: this.bank, cleaned: clamp01(this.stage.dust.cleaned) };
+    return { fps: this.fps, calls: i.render.calls, tris: i.render.triangles, quality: this.q.name, scale: this.scale, eased: this.stage.eased, size: this.stage.pipeline.size.toArray(), tank: this.play.eco.tank, bank: this.play.eco.bank, cleaned: clamp01(this.stage.dust.cleaned) };
   }
 
   dispose() {
+    this.save();
     this.gone = true;
     cancelAnimationFrame(this.raf);
     this.resize.disconnect();
+    document.removeEventListener('visibilitychange', this.onVisible);
+    window.removeEventListener('pagehide', this.onLeave);
     this.input.dispose();
-    this.robot.dispose();
-    for (const f of this.fans) f.dispose();
-    for (const t of this.trash) t.dispose();
+    this.play.dispose();
     this.stage.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

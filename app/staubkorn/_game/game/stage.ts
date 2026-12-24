@@ -182,6 +182,15 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Alle Shader im Hintergrund übersetzen, damit die Seite beim Laden nicht einfriert. */
+  async compile() {
+    const { renderer: r, pipeline, camera } = this;
+    r.setRenderTarget(pipeline.scene);
+    const jobs: Promise<unknown>[] = [r.compileAsync(this.scene, camera), r.compileAsync(this.motes.scene, camera), ...pipeline.compile()];
+    r.setRenderTarget(null);
+    await Promise.all(jobs);
+  }
+
   /** `focus`: Abstand der Schärfeebene, `aperture`: Blendenradius in cm */
   render(focus: number, aperture: number, focusPoint: THREE.Vector3, target: THREE.WebGLRenderTarget | null = null) {
     const { renderer: r, camera, shared } = this;

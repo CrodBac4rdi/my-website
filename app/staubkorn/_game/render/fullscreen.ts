@@ -35,6 +35,12 @@ export class FullscreenPass {
     renderer.autoClear = prev;
   }
 
+  /** Shader im Hintergrund übersetzen; das Ziel bestimmt den Farbraum und damit das Programm. */
+  compile(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null) {
+    renderer.setRenderTarget(target);
+    return renderer.compileAsync(this.scene, camera);
+  }
+
   dispose() {
     this.material.dispose();
     this.mesh.geometry.dispose();

@@ -57,5 +57,5 @@ export const BALANCE = {
     ledBonus: 15,
   },
   /** Ab hier gilt ein Bereich als sauber (Rest zählt als Restschmutz). */
-  areaDoneAt: 0.97,
+  areaDoneAt: 0.95,
 } as const;

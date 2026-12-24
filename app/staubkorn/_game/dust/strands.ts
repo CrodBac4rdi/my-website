@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Quality } from '../config/quality';
 import { makeRng, smoothstep } from '../core/math';
-import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_UTIL } from '../render/glsl';
+import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_THIN, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
 import type { DustField } from './dustField';
 
@@ -156,7 +156,8 @@ export class Strands {
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vCol; varying float vCov;
-        void main(){ if (vCov < 0.04) discard; gl_FragColor = vec4(min(vCol, vec3(16.0)), smoothstep(0.0, 0.9, vCov)); }`,
+        ${GLSL_THIN}
+        void main(){ float a = smoothstep(0.0, 0.9, vCov); thin(a); gl_FragColor = vec4(min(vCol, vec3(16.0)), a); }`,
       side: THREE.DoubleSide,
       alphaToCoverage: true,
     });

@@ -68,7 +68,7 @@ export class Pipeline {
           vec4 acc = vec4(0.0); float cmin = 1e5, cmax = -1e5;
           for (int i = 0; i < 4; i++) {
             vec2 p = vUv + vec2(i & 1 ? o.x : -o.x, i & 2 ? o.y : -o.y);
-            vec3 c = textureLod(tSrc, p, 0.0).rgb;
+            vec3 c = max(textureLod(tSrc, p, 0.0).rgb, 0.0);
             float k = cocPx(linZ(p));
             float w = 1.0 / (1.0 + max(c.r, max(c.g, c.b)) * 0.22) * (0.15 + smoothstep(0.0, 2.0, abs(k)));
             acc += vec4(c, 1.0) * w; cmin = min(cmin, k); cmax = max(cmax, k);
@@ -128,7 +128,7 @@ export class Pipeline {
         uniform sampler2D tSrc; uniform sampler2D tDof; uniform sampler2D tShaft; uniform vec2 uHalf; varying vec2 vUv;
         ${DEPTH}${GLSL_COC}
         void main(){
-          vec3 c = textureLod(tSrc, vUv, 0.0).rgb;
+          vec3 c = max(textureLod(tSrc, vUv, 0.0).rgb, 0.0);
           vec2 o = 0.5 / uHalf;
           vec4 d = (textureLod(tDof, vUv + o * vec2(1.0, 1.0), 0.0) + textureLod(tDof, vUv + o * vec2(-1.0, 1.0), 0.0)
                   + textureLod(tDof, vUv + o * vec2(1.0, -1.0), 0.0) + textureLod(tDof, vUv + o * vec2(-1.0, -1.0), 0.0)) * 0.25;
@@ -308,6 +308,37 @@ export class Pipeline {
 
   set exposure(v: number) {
     this.pass.final.material.uniforms.uExposure.value = v;
+  }
+
+  /** Übersetzt alle Shader der Bildkette im Hintergrund. */
+  compile(): Promise<unknown>[] {
+    const { final, shaft, shaftBlur, ...rest } = this.pass;
+    const inner = this.q.shaftSteps > 0 ? [shaft, shaftBlur, ...Object.values(rest)] : Object.values(rest);
+    return [...inner.map((p) => p.compile(this.renderer, this.rt.hdr)), final.compile(this.renderer, null)];
+  }
+
+  /**
+   * Manche Grafiktreiber liefern zusammen mit Kantenglättung keine brauchbare Tiefe, dann wäre das
+   * ganze Bild unscharf. Vergleicht einen Bildpunkt mit bekanntem Abstand (cm).
+   */
+  depthWorks(u: number, v: number, distance: number) {
+    const probe = new FullscreenPass(
+      /* glsl */ `${DEPTH} uniform vec3 uAt; void main(){ gl_FragColor = vec4(step(abs(linZ(uAt.xy) - uAt.z), 2.0)); }`,
+      { tDepth: this.depth, uClip: this.clip, uAt: { value: new THREE.Vector3(u, v, distance) } },
+    );
+    const rt = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), px = new Uint8Array(4);
+    probe.render(this.renderer, rt);
+    this.renderer.readRenderTargetPixels(rt, 0, 0, 1, 1, px);
+    this.renderer.setRenderTarget(null);
+    probe.dispose();
+    rt.dispose();
+    return px[0] > 127;
+  }
+
+  /** Ohne Kantenglättung schreibt die Grafikkarte die Tiefe direkt in die Textur. */
+  dropMsaa() {
+    this.scene.samples = 0;
+    this.scene.dispose();
   }
 
   /** Alles nach dem eigentlichen Szenenbild. `overlay` wird ins scharfe HDR-Bild gezeichnet. */

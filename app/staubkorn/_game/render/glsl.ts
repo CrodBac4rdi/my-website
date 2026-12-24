@@ -15,6 +15,12 @@ vec3 skLin(vec3 c){ return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), s
 #endif
 `;
 
+/** Alles mit `alphaToCoverage`: Deckung a, auch wenn die Kantenglättung fehlt. */
+export const GLSL_THIN = /* glsl */ `
+uniform float uGrain;
+void thin(float a){ if (a < max(0.02, uGrain * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))))) discard; }
+`;
+
 /** Zugriff auf die Staubkarte des Bereichs. */
 export const GLSL_DUST = /* glsl */ `
 #ifndef SK_DUST

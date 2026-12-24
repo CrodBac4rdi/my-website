@@ -33,7 +33,11 @@ export default function StaubkornApp() {
     canvas.style.cursor = CURSOR;
     canvas.setAttribute('aria-label', 'Spielfeld');
     host.current?.append(canvas);
-    let g: Game | null = null;
+    let g: Game | null = null, left = false;
+    const fail = (e: unknown) => {
+      console.error(e);
+      if (!left) setTrouble('start');
+    };
     const lost = (e: Event) => {
       e.preventDefault();
       setTrouble('lost');
@@ -46,15 +50,15 @@ export default function StaubkornApp() {
           g = new Game(canvas);
           // Zugriff für Prüfskripte: ?debug (läuft normal) oder ?test (Bilder auf Zuruf)
           if (/[?&](debug|test)\b/.test(window.location.search)) (window as unknown as { __staubkorn?: Game }).__staubkorn = g;
-          g.start();
-          setGame(g);
+          const ready = g;
+          ready.start().then(() => !left && setGame(ready), fail);
         } catch (e) {
-          console.error(e);
-          setTrouble('start');
+          fail(e);
         }
       });
     });
     return () => {
+      left = true;
       cancelAnimationFrame(id);
       canvas.removeEventListener('webglcontextlost', lost);
       g?.dispose();

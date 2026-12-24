@@ -12,6 +12,8 @@ export function createShared() {
     uTime: { value: 0 },
     /** Welt-Größe eines Pixels in 1 cm Abstand (für Fasern und Partikel) */
     uPx: { value: 0.001 },
+    /** 1 = keine Kantenglättung: dünne Fasern lösen sich dann in Rauschen auf statt in Deckung */
+    uGrain: { value: 0 },
     /** Staubkarte: R Masse, G plattgedrückt, B Anfangszustand, A Höhe der Oberfläche / 2,55 cm */
     uDust: { value: null as THREE.Texture | null },
     /** Bereich in x/z: min.xy, 1/Größe.zw */

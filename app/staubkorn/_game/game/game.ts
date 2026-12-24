@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildBoardPiece } from '../cases/boardPiece';
 import { BALANCE } from '../config/balance';
-import { isTouchDevice, pickQuality, type Quality } from '../config/quality';
+import { FRAME, isTouchDevice, pickQuality, type Quality } from '../config/quality';
 import { clamp, clamp01, damp, makeRng, smoothstep } from '../core/math';
 import { makeGlassMaterial } from '../render/glass';
 import { JarFill } from '../dust/jarFill';
@@ -58,10 +58,15 @@ export class Game {
   private raf = 0;
   private last = 0;
   private scale = 1;
-  private readonly perf = { sum: 0, n: 0, cool: 0 };
+  /** Regler der Auflösung: `ceil` ruckelte zuletzt und bleibt `patience` Messungen lang tabu */
+  private readonly perf = { sum: 0, n: 0, rest: 0, ceil: Infinity, patience: 0 };
+  private readonly touch = isTouchDevice();
+  private goal = FRAME.fast;
+  private gone = false;
   private css = { w: 1, h: 1 };
   private wow = 0;
   private happy = 0;
+  private nudged = false;
   private finale = 0;
   private readonly resize: ResizeObserver;
   private readonly calm: boolean;
@@ -73,7 +78,7 @@ export class Game {
     this.q = pickQuality(ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '');
     this.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.auto = !new URLSearchParams(window.location.search).has('test');
-    this.hud = new HudStore(BALANCE.tank.capacity, isTouchDevice());
+    this.hud = new HudStore(BALANCE.tank.capacity, this.touch);
     const fine = this.q.name !== 'low';
     let geo!: RobotGeometry;
     const content = buildBoardPiece(this.q, this.renderer.capabilities.getMaxAnisotropy(), (labels) => {
@@ -126,12 +131,61 @@ export class Game {
     this.fit();
   }
 
-  /** Erstes Bild hinter dem Ladebildschirm rechnen, dann loslaufen. */
-  start() {
+  /** Hinter dem Ladebildschirm: Shader übersetzen, erstes Bild rechnen, Tempo messen. Dann loslaufen. */
+  async start() {
     this.step(1 / 60);
-    if (this.auto) this.draw();
+    if (this.auto) {
+      await this.stage.compile();
+      if (this.gone) return;
+      this.draw();
+      this.checkDepth();
+      this.measure();
+      this.raf = requestAnimationFrame(this.frame);
+    }
     this.ready = true;
-    if (this.auto) this.raf = requestAnimationFrame(this.frame);
+  }
+
+  private checkDepth() {
+    const { camera, pipeline } = this.stage, p = this.robot.pos;
+    const v = this.mark.set(p.x, p.y + 0.35, p.z).applyMatrix4(camera.matrixWorldInverse), distance = -v.z;
+    v.applyMatrix4(camera.projectionMatrix);
+    if (pipeline.depthWorks(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, distance)) return;
+    pipeline.dropMsaa();
+    this.stage.shared.uGrain.value = 1;
+    this.draw();
+  }
+
+  /** Ein paar Bilder stoppen und die Auflösung gleich passend wählen. */
+  private measure() {
+    const gl = this.renderer.getContext(), px = new Uint8Array(4);
+    let best = Infinity;
+    for (let i = 0, spent = 0; i < 5 && spent < 160; i++) {
+      const t = performance.now();
+      this.draw();
+      // erst das Auslesen wartet, bis die Grafikkarte fertig ist
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const ms = performance.now() - t;
+      spent += ms;
+      best = Math.min(best, ms);
+    }
+    this.setScale(Math.sqrt((this.goal * 0.84) / best));
+    if (this.touch && this.scale < 0.85) this.steady(Math.sqrt((FRAME.steady * 0.84) / best));
+  }
+
+  /** Handys, die 60 Bilder nicht schaffen, laufen gleichmäßig mit 30 und zeigen dafür mehr Pixel. */
+  private steady(scale: number) {
+    this.goal = FRAME.steady;
+    this.perf.ceil = Infinity;
+    this.setScale(scale);
+  }
+
+  private setScale(s: number) {
+    const d = window.devicePixelRatio || 1;
+    s = clamp(s, 0.5, Math.min(d, this.q.maxPixelRatio) / Math.min(d, this.q.pixelRatio));
+    if (Math.abs(s - this.scale) < 0.015) return false;
+    this.scale = s;
+    this.applySize();
+    return true;
   }
 
   private fit() {
@@ -141,7 +195,7 @@ export class Game {
   }
 
   private applySize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.q.maxPixelRatio) * this.scale;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio) * this.scale;
     // Obergrenze: 4K-Schirme rechnen nicht mehr Pixel als nötig
     const cap = Math.min(1, Math.sqrt((this.q.name === 'ultra' ? 8.3e6 : 3.7e6) / (this.css.w * this.css.h * dpr * dpr)));
     const w = Math.max(2, Math.round((this.css.w * dpr * cap) / 2) * 2), h = Math.max(2, Math.round((this.css.h * dpr * cap) / 2) * 2);
@@ -154,6 +208,7 @@ export class Game {
     this.raf = requestAnimationFrame(this.frame);
     if (!this.last) this.last = now;
     const ms = now - this.last;
+    if (this.goal === FRAME.steady && ms < this.goal - 4) return;
     this.last = now;
     if (document.hidden) return;
     this.adapt(ms);
@@ -172,21 +227,23 @@ export class Game {
     if (++p.n < 45 && p.sum < 2000) return;
     const avg = p.sum / p.n;
     p.sum = p.n = 0;
-    if (p.cool > 0) {
-      p.cool--;
+    if (p.rest > 0) {
+      p.rest--;
       return;
     }
-    const goal = 1000 / this.q.targetFps;
-    let s = this.scale;
-    if (avg > goal * 1.18) s = Math.max(0.5, s * clamp(Math.sqrt(goal / avg), 0.78, 0.94));
-    else if (avg < goal * 1.03 && s < 1) s = Math.min(1, s * 1.06);
-    // erst Pixel sparen, dann an Schatten und Filz
-    if ((s < 0.78 && this.stage.eased === 0) || (s < 0.62 && this.stage.eased === 1)) this.stage.ease();
-    if (Math.abs(s - this.scale) > 0.015) {
-      // nach oben seltener probieren als nach unten
-      p.cool = s > this.scale ? 6 : 1;
-      this.scale = s;
-      this.applySize();
+    const { goal, scale, stage } = this;
+    if (avg > goal * 1.18) {
+      p.ceil = scale;
+      p.patience = 40;
+      if (this.setScale(scale * clamp(Math.sqrt(goal / avg), 0.78, 0.94))) p.rest = 1;
+      if (this.touch && goal === FRAME.fast && this.scale < 0.8) return this.steady(this.scale * 1.35);
+      // erst Pixel sparen, dann an Schatten und Filz
+      if ((this.scale < 0.78 && stage.eased === 0) || (this.scale < 0.62 && stage.eased === 1)) stage.ease();
+    } else if (avg < goal * 1.03) {
+      // Luft nach oben: in kleinen Schritten schärfer werden
+      const up = scale * 1.06;
+      if (--p.patience > 0 && up > p.ceil * 0.98) return;
+      if (this.setScale(up)) p.rest = 3;
     }
   }
 
@@ -403,7 +460,12 @@ export class Game {
         this.hud.toast('Lüfter läuft wieder', gain);
       } else this.hud.toast(`${s.id} leuchtet wieder`, gain);
     }
-    if (!this.hud.state.done && dust.cleaned >= BALANCE.areaDoneAt) {
+    if (this.hud.state.done || dust.cleaned < BALANCE.areaDoneAt) return;
+    // Der Lüfter ist der Höhepunkt: Ohne ihn gibt es kein Finale
+    if (content.spots.some((s) => s.region && !this.done.has(s.id))) {
+      if (!this.nudged) this.hud.toast('Fast fertig. Nur der Lüfter steht noch.');
+      this.nudged = true;
+    } else {
       this.hud.set({ done: true });
       this.finale = 0.001;
       this.showcase = true;
@@ -556,6 +618,7 @@ export class Game {
   }
 
   dispose() {
+    this.gone = true;
     cancelAnimationFrame(this.raf);
     this.resize.disconnect();
     this.input.dispose();

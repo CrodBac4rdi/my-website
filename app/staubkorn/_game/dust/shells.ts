@@ -166,7 +166,7 @@ export function makeDustShells(shared: Shared, field: Heightfield, colliders: re
         float keep = fh * tear;
         float l = vL;
         if (keep < l * 0.92 + 0.035) discard;
-        vec4 nt = second ? texture2D(uFeltN, q.yx * FS * 1.63 + 0.37) : texture2D(uFeltN, q * FS);
+        vec4 n1 = texture2D(uFeltN, q * FS), n2 = texture2D(uFeltN, q.yx * FS * 1.63 + 0.37), nt = second ? n2 : n1;
         vec2 nxz = (nt.rg - 0.5) * 2.0;
         if (second) nxz = nxz.yx;
         // Fasern + Hügel der Staubdecke

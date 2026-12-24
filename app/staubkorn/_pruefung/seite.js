@@ -50,12 +50,12 @@
   };
 
   /**
-   * Spielt selbst: sucht den nächsten schmutzigen Fleck, fährt per Wegsuche hin, saugt
-   * ihn weg und bringt volle Tanks zum Depot. `unerreicht` nennt Stellen, an denen er
-   * scheitert; die kann meist auch ein Mensch nicht säubern.
+   * Automatischer Spieler: sucht den nächsten schmutzigen Fleck, fährt per Wegsuche hin,
+   * saugt ihn weg und bringt volle Tanks zum Depot. `steuern(dt)` vor jedem Schritt
+   * aufrufen, `false` heißt: nichts mehr zu tun.
    */
-  const automatik = (maxSek = 480) => {
-    const g = spiel(), { dust, content, bunnies } = g.stage, f = dust.field, r = f.rect;
+  const pilot = () => {
+    const g = spiel(), { dust, content } = g.stage, f = dust.field, r = f.rect;
     const RADIUS = 0.45, C = 0.12;
     const W = Math.ceil((r.x1 - r.x0) / C), H = Math.ceil((r.z1 - r.z0) / C);
     const cx = (i) => r.x0 + (i + 0.5) * C, cz = (j) => r.z0 + (j + 0.5) * C;
@@ -82,7 +82,7 @@
     const nah = (x, z, d) => (a, b) => Math.hypot(a - x, b - z) < d;
     const { start } = content;
     const heim = karte(nah(start.x, start.z, 0.3));
-    const aufgegeben = new Set(), unerreicht = [], verlauf = [];
+    const aufgegeben = new Set(), stand = { fuhren: 0, unerreicht: [] };
     const naechster = () => {
       const n = g.robot.nozzle, p = g.robot.pos;
       let best = null, kosten = Infinity;
@@ -100,45 +100,42 @@
       return best;
     };
 
-    let aim = null, fahrt = [0, 0], fleck = null, weg = heim, zumDepot = false, fuhren = 0, dran = 0;
+    let aim = null, fahrt = [0, 0], fleck = null, weg = heim, zumDepot = false, dran = 0, uhr = 0;
     g.pick = () => aim;
     g.input.cursor = { x: 0, y: 0 };
     g.input.drive = () => {
       const c = Math.cos(g.rig.yaw), s = Math.sin(g.rig.yaw);
       return { x: fahrt[0] * c - fahrt[1] * s, y: -fahrt[0] * s - fahrt[1] * c };
     };
-    const t0 = g.time;
-    for (let n = 0; n < maxSek * 30 && !g.hud.state.done; n++) {
+    const steuern = (dt) => {
       const p = g.robot.pos;
+      uhr += dt;
       if (!zumDepot && g.tank >= 259) {
         zumDepot = true;
         weg = karte(nah(start.x - 0.25, start.z, 0.45));
-        fuhren++;
+        stand.fuhren++;
       } else if (zumDepot && g.tank <= 0) {
         zumDepot = false;
         fleck = null;
       }
-      if (zumDepot) {
-        aim = null;
-      } else {
+      if (!zumDepot) {
+        dran += dt;
+        if (fleck && dran > 4) {
+          aufgegeben.add(fleck.k);
+          stand.unerreicht.push([+fleck.x.toFixed(1), +fleck.z.toFixed(1)]);
+          fleck = null;
+        }
         if (!fleck || dust.mass[fleck.k] < 0.08) {
           fleck = naechster();
           dran = 0;
-          if (!fleck) break;
+          if (!fleck) return false;
           let d = Infinity;
           for (let k = 0; k < heim.length; k++) if (heim[k] >= 0) d = Math.min(d, Math.hypot(cx(k % W) - fleck.x, cz(Math.floor(k / W)) - fleck.z));
           const { x, z } = fleck, weit = Math.max(1.4, d + 0.12);
           weg = karte((a, b) => Math.hypot(a - x, b - z) < weit && Math.hypot(a - x, b - z) > 0.9);
         }
-        dran += 1 / 30;
-        if (dran > 4) {
-          aufgegeben.add(fleck.k);
-          unerreicht.push([+fleck.x.toFixed(1), +fleck.z.toFixed(1)]);
-          fleck = null;
-          continue;
-        }
-        aim = { x: fleck.x + 0.12 * Math.sin(n * 0.5), z: fleck.z + 0.12 * Math.cos(n * 0.5) };
       }
+      aim = zumDepot ? null : { x: fleck.x + 0.12 * Math.sin(uhr * 15), z: fleck.z + 0.12 * Math.cos(uhr * 15) };
       saugen(!zumDepot);
       // zur Nachbarzelle mit dem kürzesten Restweg
       const ci = Math.min(W - 1, Math.max(0, Math.floor((p.x - r.x0) / C))), cj = Math.min(H - 1, Math.max(0, Math.floor((p.z - r.z0) / C)));
@@ -153,16 +150,32 @@
           }
       const l = richtung ? Math.hypot(...richtung) || 1 : 1;
       fahrt = richtung ? [richtung[0] / l, richtung[1] / l] : [0, 0];
+      return true;
+    };
+    const stopp = () => {
+      saugen(false);
+      fahrt = [0, 0];
+      aim = null;
+    };
+    return { steuern, stopp, stand };
+  };
+
+  /**
+   * Lässt den Piloten ohne Bilder durchspielen. `unerreicht` nennt Stellen, an denen er
+   * scheitert; die kann meist auch ein Mensch nicht säubern.
+   */
+  const automatik = (maxSek = 480) => {
+    const g = spiel(), { dust, bunnies } = g.stage, p = pilot(), t0 = g.time, verlauf = [];
+    for (let n = 0; n < maxSek * 30 && !g.hud.state.done && p.steuern(1 / 30); n++) {
       g.step(1 / 30);
       if (n % 600 === 0) verlauf.push(`${Math.round(g.time - t0)} s: ${(dust.cleaned * 100).toFixed(0)} %`);
     }
-    saugen(false);
-    fahrt = [0, 0];
+    p.stopp();
     return {
-      sekunden: Math.round(g.time - t0), sauber: +(dust.cleaned * 100).toFixed(1), fertig: g.hud.state.done, fuhren,
-      depot: Math.round(g.bank), tank: Math.round(g.tank), laeuft: [...g.done], wollmaeuse: bunnies.list.filter((b) => b.alive).length, verlauf, unerreicht,
+      sekunden: Math.round(g.time - t0), sauber: +(dust.cleaned * 100).toFixed(1), fertig: g.hud.state.done, depot: Math.round(g.bank), tank: Math.round(g.tank),
+      laeuft: [...g.done], wollmaeuse: bunnies.list.filter((b) => b.alive).length, verlauf, ...p.stand,
     };
   };
 
-  window.pruef = { info, lauf, ziel, saugen, zeig, putz, automatik };
+  window.pruef = { info, lauf, ziel, saugen, zeig, putz, pilot, automatik };
 })();

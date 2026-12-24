@@ -59,7 +59,7 @@ Branch: `claude/awesome-bohr-saf8yg`, nie direkt auf `main`.
 - **Spielfeld:** die rechte untere Ecke eines ATX-Mainboards, 16 × 12,5 cm. PCIe- und M.2-Steckplätze, Arbeitsspeicher, Chipsatz-Kühler mit 40-mm-Lüfter, SATA, Netzteilstecker, Knopfzelle, Taster, Diagnose-LEDs, Pfostenstecker und Hunderte SMD-Teile. Links und hinten begrenzt ein Staubwall das Feld.
 - **Staub:** dicker Filz mit echter Saugspur, einzelne Haare und Fasern, 14 Wollmäuse, die zur Düse rollen, fliegende Flusen, Teilchen im Licht, Staubfilm auf jedem Bauteil.
 - **Roboter:** Radaufhängung, zweigliedriger Arm mit Glastrichter und Bürstenkranz, Faltenschlauch, Tank mit Zyklon, ein Auge mit Lidern und Stimmungen.
-- **Ablauf:** saugen, vollen Tank am Depot leeren, Bauteile laufen wieder an und geben einen Bonus. Bei 97 % bläst eine Druckwelle den Rest weg. Dauer etwa 6 Minuten.
+- **Ablauf:** saugen, vollen Tank am Depot leeren, Bauteile laufen wieder an und geben einen Bonus. Sind 95 % geschafft und der Lüfter läuft, bläst eine Druckwelle den Rest weg. Dauer etwa 6 Minuten.
 - **Vorher/Nachher:** Knopf oder Taste V, die Naht folgt Maus oder Finger.
 
 | | PC | iPhone |
@@ -74,14 +74,21 @@ Branch: `claude/awesome-bohr-saf8yg`, nie direkt auf `main`.
 2. **Das Licht war flach und grau.** Jetzt wirft ein unsichtbares Gehäuse Fensterkreuz-Schatten, warmes Hauptlicht trifft auf kühles Umgebungslicht.
 3. **Saugen hatte keine Wucht.** Jetzt heben sich Flusen aus dem Filz und fliegen in die Düse, im Trichter und im Tank kreist ein Wirbel, Wollmäuse beulen den Schlauch aus.
 
-Außerdem behoben: Am Rand verschwand Staub in langen Streifen und die Platinenschrift stand dort gespiegelt; Kleinteile ragten sauber aus dem Filz; die Kamera verlor den Roboter hinter Bauteilen; Anzeigen waren auf hellem Staub schlecht lesbar.
+Außerdem behoben: Am Rand verschwand Staub in langen Streifen und die Platinenschrift stand dort gespiegelt; Kleinteile ragten sauber aus dem Filz; die Kamera verlor den Roboter hinter Bauteilen; Anzeigen waren auf hellem Staub schlecht lesbar; Safari meldet höchstens 4 Prozessorkerne, deshalb wäre jedes iPhone auf der unscharfen Sparstufe gelandet.
 
 ### Geprüft
 
 - Echte Eingaben auf dem Produktions-Build: PC 13 von 13, Touch 8 von 8 Prüfungen bestanden, keine Fehler in der Konsole.
 - Automatischer Spieler schafft das ganze Feld samt Finale.
 - `npx tsc --noEmit`, `npx eslint app/staubkorn` und `npm run build` laufen durch. `npm run lint` meldet weiterhin 83 ältere Probleme außerhalb des Spiels.
-- **Nicht prüfbar in der Cloud:** echte Bildraten und Safari auf einem echten iPhone, hier gibt es nur Software-Grafik. Das Spiel regelt sich selbst: erst weniger Pixel, dann Schatten in jedem zweiten Bild, dann dünnerer Filz.
+- **Nicht prüfbar in der Cloud:** echte Bildraten und Safari auf einem echten iPhone, hier gibt es nur Software-Grafik.
+
+### Leistung regelt sich selbst
+
+- `Game.start()` übersetzt hinter dem Ladebildschirm alle Shader, prüft einmal, ob die Tiefe stimmt, und misst dann, wie schnell das Gerät zeichnet.
+- Danach folgt die Auflösung der Bildrate, nach oben wie nach unten. Reicht das nicht, kommt der Schatten nur in jedem zweiten Bild, dann wird der Filz dünner.
+- Der PC zielt auf 60 Bilder pro Sekunde. Handys, die das nicht schaffen, laufen gleichmäßig mit 30 und zeigen dafür mehr Pixel.
+- Der Regler ist bisher nur mit erdachten Gerätezeiten simuliert. `__staubkorn.stats` (mit `?debug`) zeigt Stufe, Auflösung und Sparmaßnahmen auf dem echten Gerät.
 
 ## Loslegen
 
@@ -143,4 +150,5 @@ So greift es ineinander:
 - Neuer Case: Funktion nach `CaseContent` neben `boardPiece.ts`, Bauteile aus `build/parts` wiederverwenden. `Game` ruft `buildBoardPiece` noch fest auf, dort die Auswahl einbauen.
 - Spielstand: `DustField.snapshot()` und `restore()` packen die Staubkarte bereits klein, sind aber noch nirgends angeschlossen und ungetestet.
 - Upgrades: Saugkraft, Tank und Tempo stecken als Zahlen in `balance.ts`. Sie werden direkt gelesen und brauchen eine veränderliche Kopie pro Spielstand.
-- Helfer: `Robot` nimmt Eingaben als `RobotInput`. `automatik` in `_pruefung/seite.js` zeigt eine Wegsuche, die funktioniert.
+- Helfer: `Robot` nimmt Eingaben als `RobotInput`. `pilot` in `_pruefung/seite.js` zeigt eine Wegsuche, die funktioniert.
+- Kamera: Hinter hohen Bauteilen wie dem Arbeitsspeicher ist der Roboter kurz verdeckt, bis die Kamera gestiegen ist. Im Tower mit großer Grafikkarte reicht das nicht; dort Bauteile im Blickfeld ausblenden.

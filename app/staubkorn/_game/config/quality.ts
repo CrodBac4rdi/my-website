@@ -1,9 +1,10 @@
-/** Qualitätsstufen. Ziel: 60 fps am PC, 30 fps am iPhone. */
+/** Qualitätsstufen. Die Auflösung regelt sich im Spiel nach der gemessenen Bildrate. */
 export type QualityName = 'low' | 'mid' | 'high' | 'ultra';
 
 export interface Quality {
   name: QualityName;
-  /** Obergrenze für die Gerätepixel */
+  /** Gerätepixel zum Start und höchstens, wenn das Gerät Luft hat */
+  pixelRatio: number;
   maxPixelRatio: number;
   msaa: number;
   shadowMap: number;
@@ -23,30 +24,31 @@ export interface Quality {
   labelTexture: number;
   feltTexture: number;
   clearcoat: boolean;
-  /** Zielbildrate für die automatische Auflösung */
-  targetFps: number;
 }
+
+/** Bildtakt in ms: 60 Bilder pro Sekunde, auf schwächeren Handys gleichmäßig 30 */
+export const FRAME = { fast: 1000 / 60, steady: 1000 / 30 };
 
 export const QUALITY: Record<QualityName, Quality> = {
   low: {
-    name: 'low', maxPixelRatio: 1.25, msaa: 4, shadowMap: 1024, shadowBlockers: 6, shadowTaps: 8,
+    name: 'low', pixelRatio: 1.25, maxPixelRatio: 2, msaa: 4, shadowMap: 1024, shadowBlockers: 6, shadowTaps: 8,
     shells: 7, shellCell: 0.16, strands: 1450, strandSegments: 8, motes: 260, dofTaps: 16, shaftSteps: 6,
-    boardTexture: 2048, labelTexture: 1024, feltTexture: 512, clearcoat: false, targetFps: 30,
+    boardTexture: 2048, labelTexture: 1024, feltTexture: 512, clearcoat: false,
   },
   mid: {
-    name: 'mid', maxPixelRatio: 1.6, msaa: 4, shadowMap: 1536, shadowBlockers: 8, shadowTaps: 12,
+    name: 'mid', pixelRatio: 1.6, maxPixelRatio: 2.4, msaa: 4, shadowMap: 1536, shadowBlockers: 8, shadowTaps: 12,
     shells: 10, shellCell: 0.12, strands: 2900, strandSegments: 10, motes: 450, dofTaps: 22, shaftSteps: 9,
-    boardTexture: 3072, labelTexture: 1024, feltTexture: 1024, clearcoat: true, targetFps: 30,
+    boardTexture: 3072, labelTexture: 1024, feltTexture: 1024, clearcoat: true,
   },
   high: {
-    name: 'high', maxPixelRatio: 1.5, msaa: 4, shadowMap: 2048, shadowBlockers: 12, shadowTaps: 20,
+    name: 'high', pixelRatio: 1.5, maxPixelRatio: 1.5, msaa: 4, shadowMap: 2048, shadowBlockers: 12, shadowTaps: 20,
     shells: 14, shellCell: 0.1, strands: 5600, strandSegments: 16, motes: 800, dofTaps: 43, shaftSteps: 14,
-    boardTexture: 4096, labelTexture: 2048, feltTexture: 1024, clearcoat: true, targetFps: 60,
+    boardTexture: 4096, labelTexture: 2048, feltTexture: 1024, clearcoat: true,
   },
   ultra: {
-    name: 'ultra', maxPixelRatio: 2, msaa: 4, shadowMap: 3072, shadowBlockers: 16, shadowTaps: 28,
+    name: 'ultra', pixelRatio: 2, maxPixelRatio: 2, msaa: 4, shadowMap: 3072, shadowBlockers: 16, shadowTaps: 28,
     shells: 18, shellCell: 0.09, strands: 8000, strandSegments: 18, motes: 1100, dofTaps: 43, shaftSteps: 18,
-    boardTexture: 4096, labelTexture: 2048, feltTexture: 1024, clearcoat: true, targetFps: 60,
+    boardTexture: 4096, labelTexture: 2048, feltTexture: 1024, clearcoat: true,
   },
 };
 
@@ -54,15 +56,23 @@ export function isTouchDevice() {
   return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 }
 
+/**
+ * Safari verrät weder Chip noch Kernzahl, der Bildschirm aber das Alter: Ab 390 Punkten
+ * Breite ist es mindestens ein iPhone 12, nur 414 ist älter (XR, 11, Plus-Modelle).
+ */
+function strongPhone() {
+  const side = Math.min(screen.width, screen.height);
+  if (/iPhone|iPad|Macintosh/.test(navigator.userAgent)) return side >= 390 && side !== 414;
+  const { deviceMemory = 4, hardwareConcurrency = 4 } = navigator as Navigator & { deviceMemory?: number };
+  return deviceMemory >= 6 && hardwareConcurrency >= 8;
+}
+
 /** Startstufe raten; die Auflösung regelt danach die Laufzeit-Automatik. `?q=` überschreibt. */
 export function pickQuality(gpuName: string): Quality {
   const forced = new URLSearchParams(window.location.search).get('q');
   if (forced && forced in QUALITY) return QUALITY[forced as QualityName];
   const gpu = gpuName.toLowerCase();
-  if (isTouchDevice()) {
-    const strong = Math.min(screen.width, screen.height) >= 390 && (navigator.hardwareConcurrency ?? 4) >= 6;
-    return strong ? QUALITY.mid : QUALITY.low;
-  }
+  if (isTouchDevice()) return strongPhone() ? QUALITY.mid : QUALITY.low;
   if (/swiftshader|llvmpipe|software/.test(gpu)) return QUALITY.low;
   if (/intel|uhd|iris|radeon\(tm\) graphics|vega/.test(gpu)) return QUALITY.mid;
   return QUALITY.high;

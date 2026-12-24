@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BALANCE } from '../config/balance';
 import type { Quality } from '../config/quality';
 import { clamp, clamp01, damp, makeRng, smoothstep } from '../core/math';
-import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_UTIL } from '../render/glsl';
+import { GLSL_AO, GLSL_DUST, GLSL_LIGHT, GLSL_THIN, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
 import type { DustField } from './dustField';
 import { GLSL_FIBER_LIGHT } from './strands';
@@ -120,7 +120,8 @@ export class Bunnies {
           fh = fh * fh * 0.72 + fh * 0.30;
           if (vL > 0.02 && fh < 0.10 + 0.86 * vL) discard;
           float shade = second ? g.g : f.g;
-          vec2 nt = (second ? texture2D(uFeltN, q.yx * 0.52 + 0.41).rg : texture2D(uFeltN, q * 0.34).rg) - 0.5;
+          vec4 n1 = texture2D(uFeltN, q * 0.34), n2 = texture2D(uFeltN, q.yx * 0.52 + 0.41);
+          vec2 nt = (second ? n2.rg : n1.rg) - 0.5;
           vec3 n = normalize(vN + vec3(nt.x, 0.0, nt.y) * 1.5);
           vec3 alb = mix(vec3(0.23, 0.215, 0.20), vec3(0.36, 0.315, 0.27), f.a) * (0.6 + 0.8 * shade);
           alb = mix(alb, vec3(0.03, 0.025, 0.022), smoothstep(0.16, 0.09, shade) * 0.85);
@@ -205,7 +206,8 @@ export class Bunnies {
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vCol; varying float vCov;
-        void main(){ if (vCov < 0.04) discard; gl_FragColor = vec4(min(vCol, vec3(16.0)), smoothstep(0.0, 0.9, vCov)); }`,
+        ${GLSL_THIN}
+        void main(){ float a = smoothstep(0.0, 0.9, vCov); thin(a); gl_FragColor = vec4(min(vCol, vec3(16.0)), a); }`,
       side: THREE.DoubleSide,
       alphaToCoverage: true,
     });

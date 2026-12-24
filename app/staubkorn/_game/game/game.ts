@@ -104,6 +104,7 @@ export class Game {
       // Los geht es mit dem Blick auf alles, was zu tun ist
       this.rig.overview(true, 0);
       this.rig.overview(false, 3);
+      this.hud.set({ wide: true });
     }
     this.slot = new SaveSlot(this.auto || query.has('stand') ? `staubkorn-${content.id}` : null);
     this.resume();

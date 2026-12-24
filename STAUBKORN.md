@@ -156,5 +156,5 @@ So greift es ineinander:
 - Spielstand: `DustField.snapshot()` und `restore()` packen die Staubkarte bereits klein, sind aber noch nirgends angeschlossen und ungetestet.
 - Upgrades: Saugkraft, Tank und Tempo stecken als Zahlen in `balance.ts`. Sie werden direkt gelesen und brauchen eine veränderliche Kopie pro Spielstand.
 - Helfer: `Robot` nimmt Eingaben als `RobotInput`. `pilot` in `_pruefung/seite.js` zeigt eine Wegsuche, die funktioniert.
-- Totale: `rig.overview(an, Sekunden)` zeigt den ganzen Bereich, für Einstieg und Finale. Sie rechnet mit einem liegenden Feld; Case 5 (Wand) braucht dort eine eigene Blickrichtung.
+- Totale: `rig.overview(an, Sekunden)` zeigt den ganzen Bereich, für Einstieg und Finale. Sie rechnet mit einem liegenden Feld; Case 5 (Wand) braucht dort eine eigene Blickrichtung. Die Schattenkarte wächst dabei mit (`SHADOW_WIDE` in `stage.ts`), ein größeres Feld braucht dort mehr.
 - Kamera: Verdeckt ein Bauteil den Roboter, steigt sie. Überragt es ihn um mehr als 2 cm, bekommt es zusätzlich ein weiches Guckloch (`peek` in `cameraRig.ts`, `GLSL_PEEK` in `glsl.ts`). Das ist für die große Grafikkarte im Tower schon vorbereitet; es wirkt auf alles mit dem Bauteil-Material.

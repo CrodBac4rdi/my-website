@@ -35,6 +35,8 @@ export function buildBoardPiece(q: Quality, maxAnisotropy: number, extraLabels: 
 
   const { fan, dock } = layoutParts(k);
   routeBoard(art);
+  // Große Beschriftungen bleiben frei von Kleinteilen und Prüfpunkten
+  for (const [x, z, w, d] of [[-6.6, -1.68, 2.4, 0.56], [-1.1, 4.1, 2.0, 0.34], [0.98, -3.8, 0.7, 0.22], [6.45, 3.62, 1.56, 0.48], [2.9, 2.98, 1.9, 0.2]] as const) k.block(x, z, w, d);
   populate(k);
 
   const field = new Heightfield(rect, 0.03);
@@ -247,11 +249,11 @@ function routeBoard(a: BoardArt) {
   a.split([[5.55, 2.72], [7.6, 2.72]]);
   a.split([[-8.6, 3.12], [-5.63, 3.12], [-5.33, 3.42], [-5.33, 5.6]], 0.05);
   // Siebdruck
-  a.text('KIESELWERK', -2.05, 4.28, 0.24, { weight: 800, align: 'left', spacing: 0.04 });
-  a.text('KW-Z770 ATLAS', -7.2, -1.72, 0.2, { weight: 700, align: 'left', spacing: 0.02 });
-  a.text('REV 1.02', -7.2, -1.46, 0.11, { align: 'left' });
+  a.text('KIESELWERK', -2.05, 4.1, 0.24, { weight: 800, align: 'left', spacing: 0.04 });
+  a.text('KW-Z770 ATLAS', -7.26, -1.78, 0.2, { weight: 700, align: 'left', spacing: 0.02 });
+  a.text('REV 1.02', -7.26, -1.52, 0.11, { align: 'left' });
   a.draw('silk', (g) => {
-    g.translate(-7.5, -1.62);
+    g.translate(-7.56, -1.68);
     drawGlyph(g, 0, 0, 0.16, 3);
   });
   a.line([[-4.5, 5.5], [-4.5, 5.2]], 0.02);

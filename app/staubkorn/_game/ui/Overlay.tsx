@@ -14,15 +14,21 @@ function place(el: HTMLElement | null, s: Stick, show: boolean, x: number, y: nu
   (el.firstElementChild as HTMLElement).style.transform = `translate(${s.x * 40}px, ${s.y * 40}px)`;
 }
 
-/** Schiebt ein Schild (halbe Breite `hw`, halbe Höhe `hh`) auf dem kürzesten Weg aus Knöpfen und Kästen heraus. */
-function dodge(x: number, y: number, hw: number, hh: number, boxes: readonly DOMRect[], w: number, h: number): [number, number] {
+type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+
+/**
+ * Schiebt ein Schild (halbe Breite `hw`, halbe Höhe `hh`) auf dem kürzesten Weg aus Knöpfen, Kästen und anderen Schildern
+ * heraus. `was`: Wohin es bisher auswich; dabei bleibt es, solange ein anderer Weg nicht deutlich kürzer ist.
+ */
+function dodge(x: number, y: number, hw: number, hh: number, boxes: readonly Box[], w: number, h: number, was: { x: number; y: number }): [number, number] {
   const gap = 8;
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < 6; n++) {
     const b = boxes.find((r) => x + hw > r.left - gap && x - hw < r.right + gap && y + hh > r.top - gap && y - hh < r.bottom + gap);
     if (!b) break;
     const ways = ([[b.left - gap - hw - x, 0], [b.right + gap + hw - x, 0], [0, b.top - gap - hh - y], [0, b.bottom + gap + hh - y]] as const)
       .filter(([a, c]) => x + a >= hw && x + a <= w - hw && y + c >= hh && y + c <= h - hh)
-      .sort((a, c) => Math.abs(a[0] + a[1]) - Math.abs(c[0] + c[1]));
+      .map(([a, c]) => [a, c, Math.abs(a + c) - (a * was.x + c * was.y > 1 ? 24 : 0)] as const)
+      .sort((a, c) => a[2] - c[2]);
     if (!ways.length) break;
     x += ways[0][0];
     y += ways[0][1];
@@ -50,6 +56,7 @@ export function Overlay({ session, touch, teach, ring }: { session: Session; tou
         boxes = [...box.closest(`.${css.hud}`)!.querySelectorAll('[data-solid]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
         for (const id of shifts.keys()) if (!marks.some((m) => m.id === id)) shifts.delete(id);
       }
+      const taken: Box[] = [];
       if (box)
         [...box.children].forEach((c, i) => {
           const el = c as HTMLElement, m = marks[i];
@@ -59,7 +66,8 @@ export function Overlay({ session, touch, teach, ring }: { session: Session; tou
           if (sign.textContent !== m.text) sign.textContent = m.text;
           el.dataset.tone = m.tone;
           const hw = sign.offsetWidth / 2, hh = sign.offsetHeight / 2, x = clamp(m.x, hw + 12, w - hw - 12);
-          const [tx, ty] = dodge(x, m.y, hw, hh, boxes, w, h);
+          const [tx, ty] = dodge(x, m.y, hw, hh, [...boxes, ...taken], w, h, shifts.get(m.id) ?? { x: 0, y: 0 });
+          taken.push({ left: tx - hw, right: tx + hw, top: ty - hh, bottom: ty + hh });
           const s = shifts.get(m.id) ?? { x: tx - x, y: ty - m.y };
           s.x = damp(s.x, tx - x, 14, dt);
           s.y = damp(s.y, ty - m.y, 14, dt);

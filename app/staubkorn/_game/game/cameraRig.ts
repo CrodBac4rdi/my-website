@@ -147,10 +147,11 @@ export class CameraRig {
     const base = this.frame(c.aspect) * this.zoomNow * (flying ? 1.35 : 1);
     // Blick etwas zur Düse und in Fahrtrichtung
     this.want.set(bot.x + (nozzle.x - bot.x) * 0.3 + vel.x * 0.13, bot.y + RISE, bot.z + (nozzle.z - bot.z) * 0.3 + vel.z * 0.13);
-    this.inward(this.want, level);
-    this.follow.x = damp(this.follow.x, this.want.x, 6.5, dt);
-    this.follow.z = damp(this.follow.z, this.want.z, 6.5, dt);
-    this.follow.y = damp(this.follow.y, this.want.y, flying ? 7 : 4.5, dt);
+    // Am Seil verlässt er die Etage, dann hält ihn kein Rand mehr
+    if (!flying) this.inward(this.want, level);
+    this.follow.x = damp(this.follow.x, this.want.x, flying ? 11 : 6.5, dt);
+    this.follow.z = damp(this.follow.z, this.want.z, flying ? 11 : 6.5, dt);
+    this.follow.y = damp(this.follow.y, this.want.y, flying ? 11 : 4.5, dt);
 
     // Steht ein Bauteil im Weg, sucht sie sich einen anderen Platz: Räder und Düse sollen zu sehen sein
     const map = { field, dy: level.y, dz: level.z }, pitch = PITCH + this.tilt;
@@ -166,7 +167,7 @@ export class CameraRig {
     const eye = this.place(pitch + this.up, this.dist * this.near, this.side, this.at);
     // Über niedrige Teile schaut sie hinweg. Was den Roboter überragt, bekommt ein Guckloch
     const tall = bot.y - level.y + 2;
-    const masked = !flying && (this.sight.blocked(bot, eye) || this.hidden(bot.x, bot.y + 0.4, bot.z, eye, map, tall) || this.hidden(nozzle.x, nozzle.y + 0.2, nozzle.z, eye, map, tall));
+    const masked = this.sight.blocked(bot, eye) || (!flying && (this.sight.covers(nozzle, eye) || this.hidden(bot.x, bot.y + 0.4, bot.z, eye, map, tall) || this.hidden(nozzle.x, nozzle.y + 0.2, nozzle.z, eye, map, tall)));
     this.blind = masked && this.wide === 0 ? 0.3 : Math.max(0, this.blind - dt);
     this.peek = damp(this.peek, this.blind > 0 ? 1 : 0, 6, dt);
     if (this.blind === 0 && this.peek < 0.02) this.peek = 0;

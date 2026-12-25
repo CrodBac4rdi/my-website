@@ -423,7 +423,9 @@ export class Session {
       const hop = id === 'alarm' ? play.ropes.toward(play.nav.areaAt(robot.pos.x, robot.pos.z), play.nav.areaAt(at.x, at.z), true) : play.ropes.leg(robot.pos, at);
       const to = hop ? (hop.up ? hop.anchor.a : hop.anchor.b) : at;
       if (Math.hypot(to.x - robot.pos.x, to.z - robot.pos.z) < (hop ? 1.2 : hide)) return;
-      out.push({ id, text: hop && id !== 'alarm' ? 'Zum Seil' : text, tone, ...this.locate(to, 1.5) });
+      const sign: Marker = { id, text: hop && id !== 'alarm' ? 'Zum Seil' : text, tone, ...this.locate(to, 1.5) };
+      // Führen zwei Wege über dasselbe Seil, reicht ein Schild
+      if (!out.some((m) => m.text === sign.text && Math.hypot(m.spot.x - sign.spot.x, m.spot.y - sign.spot.y) < 2)) out.push(sign);
     };
     if (t) add('alarm', t.name || 'Lawine', t.kind === 'fall' ? 'dock' : 'alarm', t, t.r * 0.8);
     if (play.eco.full || goal?.id === 'depot') add('depot', 'Depot', 'dock', content.dock, 1.2);

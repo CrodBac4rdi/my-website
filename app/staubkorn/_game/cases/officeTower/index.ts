@@ -74,8 +74,9 @@ function anchors(): Anchor[] {
   const { a, b } = ROPE, bz = b.z + FLOPPY.z, top = FLOPPY.y + 0.1;
   return [{
     id: 'floppy', name: 'Diskettenlaufwerk', to: 'ins Diskettenlaufwerk', a, b,
-    rope: [[a.x, 0.15, a.z - 0.62], [1.1, 5, -6.2], [0.9, 11, -11.4], [1.5, 16.6, -15.9], [4.55, 17.3, -17.9]],
-    ride: [[a.x, 0.1, a.z], [1.6, 3.2, -4.4], [1.5, 8, -8.0], [1.4, 13.5, -12.4], [2.0, 18.2, -15.9], [4.2, 19.2, -18.2], [b.x, 18.2, bz], [b.x, top, bz]],
+    // vor dem Käfig hinauf, über seine Kante und über den Bogen des Flachbands
+    rope: [[a.x, 0.15, a.z - 0.62], [1.62, 7.5, -5.7], [1.75, 14.7, -8.95], [1.8, 15.6, -9.9], [2.0, 17.9, -14.1], [3.1, 17.95, -16.4], [4.55, 17.3, -17.9]],
+    ride: [[a.x, 0.1, a.z], [1.62, 3.2, -3.4], [1.7, 8, -5.4], [1.8, 13, -7.4], [2.1, 16.8, -9.6], [2.9, 19, -13.6], [4.6, 19.2, -17.4], [b.x, 18.2, bz], [b.x, top, bz]],
   }];
 }
 
@@ -131,7 +132,7 @@ export function buildOfficeTower(q: Quality, maxAnisotropy: number, extraLabels:
     yaw: 0.95,
     words: { first: 'Saug den Staub von der Platine', air: 'für Netzteil und Steckkarten', hook: 'Zieht dich am Flachbandkabel hinauf ins Diskettenlaufwerk' },
     shadow: { play: 7.6, wide: 33, ahead: 44, behind: 24 },
-    overview: { at: [0, 4, -3], w: 46, h: 44, yaw: 0.34, pitch: 0.78, swing: 0.24 },
+    overview: { at: [0, 4, -3], w: 49, h: 44, yaw: 0.34, pitch: 0.78, swing: 0.24 },
     panes: [],
     start: { ...START, yaw: 1 },
     dock: ground.dock,

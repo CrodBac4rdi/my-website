@@ -134,7 +134,7 @@ export function buildTablePc(q: Quality, maxAnisotropy: number, extraLabels: (la
     yaw: 0.526,
     words: { first: 'Saug den Staub von der Seekarte', air: 'für Radiator und Speicher', hook: 'Zieht dich hinauf auf die Grafikkarte' },
     shadow: { play: 7.6, wide: 40, ahead: 40, behind: 30 },
-    overview: { at: [1, 2.4, 1.2], w: 66, h: 50, yaw: 0.3, pitch: 0.86, swing: 0.24 },
+    overview: { at: [1, 2.4, 1.2], w: 70, h: 50, yaw: 0.3, pitch: 0.86, swing: 0.24 },
     panes: shell.panes,
     start: { ...START, yaw: 0.526 },
     dock: ground.dock,

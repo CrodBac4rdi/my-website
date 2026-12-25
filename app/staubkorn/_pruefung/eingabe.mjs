@@ -435,6 +435,9 @@ const werkstatt = async () => {
   const vorher = await sieh();
   s = await warte((s) => s.glas > vorher.glas + 0.5);
   pruefe('Das Staubglas füllt sich beim Zuschauen', s.glas > vorher.glas + 0.5 && (await knopf('Reinschauen').isVisible()));
+  await knopf('Zum nächsten PC').click();
+  s = await warte((s) => s.vorn !== vorher.vorn);
+  pruefe('Nach dem fertigen PC geht es beim nächsten weiter', s.vorn !== vorher.vorn && (await knopf('Losputzen').isVisible()));
 };
 
 try {

@@ -187,7 +187,7 @@
   right: var(--right);
   left: var(--left);
   display: grid;
-  grid-template: "back purse clean compare" "tank tank tank tank" "job job job job" / 44px 1fr auto 44px;
+  grid-template: "back purse clean compare" "tank tank tank tank" "job job job job" "news news news news" / 44px 1fr auto 44px;
   align-items: center;
   gap: 10px 12px;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
@@ -470,15 +470,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- Meldungen ---- */
+/* ---- Meldungen: hochkant unter dem Auftrag, damit sie den Roboter nicht verdecken ---- */
 .toasts {
-  position: absolute;
-  top: calc(var(--top) + 178px);
-  right: 0;
-  left: 0;
+  grid-area: news;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
 }
 
@@ -488,7 +485,12 @@
   background: var(--yellow);
   color: var(--ink);
   font-weight: 700;
+  text-shadow: none;
   animation: drop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.toast:nth-last-child(n + 3) {
+  display: none;
 }
 
 .toast b {
@@ -910,13 +912,22 @@
   background: var(--yellow);
 }
 
-.pick .row {
-  flex-wrap: nowrap;
+.what {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.go {
+  display: grid;
+  grid-template-columns: 48px minmax(168px, auto) 48px;
+  gap: 8px;
   margin-top: 14px;
 }
 
 .pick .btn {
   min-height: 48px;
+  font-size: 16px;
   text-shadow: none;
 }
 
@@ -924,9 +935,9 @@
   width: 48px;
 }
 
-.go {
-  min-width: 168px;
-  font-size: 16px;
+.pick .again {
+  grid-column: 2;
+  font-size: 14px;
 }
 
 .tip {
@@ -1066,6 +1077,13 @@
   }
 }
 
+/* Nur, wo Platz dafür ist */
+@media (max-width: 480px), (max-height: 480px) {
+  .roomy {
+    display: none;
+  }
+}
+
 /* ---- Handy quer ---- */
 @media (max-height: 480px) and (orientation: landscape) {
   .shade {
@@ -1073,7 +1091,7 @@
   }
 
   .top {
-    grid-template: "back purse job clean compare" 44px "back2 tank job clean2 compare2" auto / 44px 150px 1fr auto 44px;
+    grid-template: "back purse job clean compare" 44px "back2 tank job clean2 compare2" auto "back3 purse3 news clean3 compare3" auto / 44px 150px 1fr auto 44px;
     gap: 6px 12px;
   }
 
@@ -1123,7 +1141,7 @@
   }
 
   .toasts {
-    top: calc(var(--top) + 62px);
+    align-items: center;
   }
 
   .panel {
@@ -1144,8 +1162,27 @@
     height: 170px;
   }
 
-  .pick .row {
-    margin-top: 8px;
+  /* Name links, Knöpfe rechts: Dazwischen bleibt der PC frei */
+  .pick {
+    right: var(--right);
+    left: var(--left);
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  .what {
+    align-items: flex-start;
+    max-width: 290px;
+  }
+
+  .go > * {
+    grid-row: 2;
+  }
+
+  .go > .again {
+    grid-row: 1;
   }
 
   .name {
@@ -1274,8 +1311,15 @@
   }
 
   .toasts {
-    top: auto;
+    position: fixed;
+    right: 0;
     bottom: 84px;
+    left: 0;
+    align-items: center;
+  }
+
+  .toast:nth-last-child(n) {
+    display: block;
   }
 
   .hints {

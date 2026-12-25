@@ -21,9 +21,9 @@ const OUT = { x0: -20.5, x1: 20.35, z0: -22.7, z1: 14.4, y1: 17.5 } as const;
 const BAYS = [-20.1, -15.95, -11.8] as const;
 const FLOPPY_Y = FLOPPY.y;
 
-/** Weg des Flachbands vom Anschluss hinauf ins Laufwerk (Welt); daran hängt auch das Seil */
+/** Weg des Flachbands vom Anschluss hinauf ins Laufwerk (Welt), links am Käfig vorbei; das Seil läuft oben über seinen Bogen */
 export const RIBBON_UP: readonly V3[] = [
-  [FDC_AT.x + 0.3, 1.3, FDC_AT.z], [FDC_AT.x - 0.35, 1.3, FDC_AT.z], [0.3, 1.75, -5.62], [0.1, 3.2, -5.7], [0.05, 5.4, -6.5], [0, 8.6, -9.6], [-0.1, 11.8, -13.2], [-0.2, 14.0, -15.6], [0, 15.8, -16.35], [0.8, 17.15, -16.4], [2.2, 17.55, -16.4], [3.5, 17.0, -16.4], [4.25, FLOPPY_Y - 0.55, -16.4],
+  [FDC_AT.x + 0.3, 1.3, FDC_AT.z], [FDC_AT.x - 0.35, 1.3, FDC_AT.z], [0.3, 1.75, -5.62], [0.05, 3.2, -5.7], [-0.75, 5.4, -6.5], [-1.45, 8.3, -9.2], [-1.55, 11.8, -13.2], [-1.35, 14.0, -15.6], [-0.7, 15.9, -16.35], [0.5, 17.2, -16.4], [2.2, 17.55, -16.4], [3.5, 17.0, -16.4], [4.25, FLOPPY_Y - 0.55, -16.4],
 ];
 /** Unterwegs dreht es sich einmal, damit die breite Seite zum Betrachter zeigt */
 const twist = (t: number, p: THREE.Vector3) => {
@@ -260,7 +260,7 @@ function cage(m: MeshBuilder, labels: LabelAtlas, fine: boolean) {
   // dünnes Tonkabel zur Soundkarte
   for (const [i, c] of [0xe8e6df, 0xc23a2e, 0x1b1b1c].entries()) {
     const o = i * 0.12;
-    m.use(wire(c)).tube(smoothPath([v3(1.3, 13.2 + o, -15.6), v3(-0.9, 12.9 + o, -14.6), v3(-2.9, 9.0, -11.6 + o), v3(-4.3, 6.4, -6.6 + o), v3(-5.3, 6.9, -0.4 + o), v3(-6.6, 9.3 + o, 2.6), v3(-7.2, 9.75, 5.2 + o), v3(-8.0, 9.6 + o, 7.6), v3(-8.7, 8.9 - o, 9.3)], fine ? 34 : 18), 0.055, fine ? 6 : 4, { caps: false });
+    m.use(wire(c)).tube(smoothPath([v3(1.3, 13.2 + o, -15.6), v3(-0.9, 12.9 + o, -14.6), v3(-3.5, 9.2, -11.9 + o), v3(-4.6, 6.4, -6.6 + o), v3(-5.3, 6.9, -0.4 + o), v3(-6.6, 9.3 + o, 2.6), v3(-7.2, 9.75, 5.2 + o), v3(-8.0, 9.6 + o, 7.6), v3(-8.7, 8.9 - o, 9.3)], fine ? 34 : 18), 0.055, fine ? 6 : 4, { caps: false });
   }
   // Träger, auf denen das Diskettenlaufwerk sitzt
   for (const z of [-20.6, -12.4]) m.at(11.7, y1 - 0.02, z, () => m.use(SHEET).box(14.2, FLOPPY_Y - 1.9 - y1 + 0.02, 0.8, { bevel: 0.03 }));

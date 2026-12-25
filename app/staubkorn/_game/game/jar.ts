@@ -30,6 +30,8 @@ export class Jar {
       this.pcs.set(id, slot.load());
     }
     if (keep) this.read();
+    // Spielstände aus der Zeit vor der Werkstatt: Sie öffnet bei dem PC, an dem zuletzt geputzt wurde
+    if (!this.last) for (const [id, d] of this.pcs) if (d && d.at > (this.pc(this.last)?.at ?? 0)) this.last = id;
     // Ein fertiger PC spart nicht mehr für sich: Sein Geld gehört ins Glas
     for (const [id, d] of this.pcs) {
       if (!d?.finished || d.bank + d.tank <= 0) continue;

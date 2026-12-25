@@ -71,6 +71,8 @@ const Arrow = ({ way }: { way: -1 | 1 }) => (
 /** Oberfläche der Werkbank: welcher PC, wie weit, hinein */
 export function Bench({ game, v }: { game: Game; v: ViewState }) {
   const pc = v.pcs[v.index], away = v.mode !== 'bench', offer = v.perks.some((p) => p.ok);
+  // Ist dieser PC fertig, geht es beim nächsten staubigen weiter
+  const next = pc?.done ? [...v.pcs.keys()].map((i) => (v.index + 1 + i) % v.pcs.length).find((i) => !v.pcs[i].done) : undefined;
   return (
     <div className={css.hud} data-away={away || undefined}>
       <div className={css.shade} />
@@ -92,19 +94,22 @@ export function Bench({ game, v }: { game: Game; v: ViewState }) {
       </div>
       {pc && (
         <div className={css.pick}>
-          <p className={cx(css.big, css.name)}>{pc.name}</p>
-          <p className={css.state}>
-            {pc.done ? `Blitzsauber, bringt ${mg(pc.rate)} mg pro Minute` : pc.started ? `${Math.floor(pc.clean * 100)} % sauber` : pc.hint}
-          </p>
-          {pc.started && !pc.done && <progress value={pc.clean} max={1} aria-label={`${pc.name}: Fortschritt`} />}
-          <div className={css.row}>
+          <div className={css.what}>
+            <p className={cx(css.big, css.name)}>{pc.name}</p>
+            <p className={css.state}>
+              {pc.done ? `Blitzsauber, bringt ${mg(pc.rate)} mg pro Minute` : pc.started ? `${Math.floor(pc.clean * 100)} % sauber` : pc.hint}
+            </p>
+            {pc.started && !pc.done && <progress value={pc.clean} max={1} aria-label={`${pc.name}: Fortschritt`} />}
+          </div>
+          <div className={css.go}>
             <Button act={() => game.select(v.index - 1)} disabled={away || v.index === 0} className={cx(css.btn, css.square)} aria-label="Vorheriger PC"><Arrow way={-1} /></Button>
-            <Button act={() => void game.enter()} disabled={away} className={cx(css.btn, css.yellow, css.go)}>
-              {pc.done ? 'Reinschauen' : pc.started ? 'Weiterputzen' : 'Losputzen'}
+            <Button act={() => (next === undefined ? void game.enter() : game.select(next))} disabled={away} className={cx(css.btn, css.yellow)}>
+              {next !== undefined ? 'Zum nächsten PC' : pc.done ? 'Reinschauen' : pc.started ? 'Weiterputzen' : 'Losputzen'}
             </Button>
             <Button act={() => game.select(v.index + 1)} disabled={away || v.index === v.pcs.length - 1} className={cx(css.btn, css.square)} aria-label="Nächster PC"><Arrow way={1} /></Button>
+            {next !== undefined && <Button act={() => void game.enter()} disabled={away} className={cx(css.btn, css.again)}>Reinschauen</Button>}
           </div>
-          <p className={css.tip}>{v.touch ? 'Wischen dreht den PC' : 'Ziehen dreht den PC, A und D wechseln, Enter fährt hinein'}</p>
+          {(next === undefined || !v.touch) && <p className={css.tip}>{v.touch ? 'Wischen dreht den PC' : 'Ziehen dreht den PC, A und D wechseln, Enter fährt hinein'}</p>}
         </div>
       )}
       {v.open && <Perks game={game} v={v} />}

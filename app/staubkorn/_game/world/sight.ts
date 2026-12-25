@@ -10,6 +10,8 @@ const FACE = 0.35, BULK = 1.6;
 const SINK = CELL - 0.02;
 /** Unmittelbar um den Startpunkt zählt nichts: Dort steht der Roboter selbst dicht an Teilen */
 const START = 0.8;
+/** Dasselbe für die Düse */
+const AHEAD = 2;
 
 /**
  * Grobes Raster aller festen Teile. Daran erkennt die Kamera, ob ihr etwas die Sicht versperrt.
@@ -76,14 +78,24 @@ export class Sight {
     }
   }
 
-  /** Trifft die Strecke p → q auf ein festes Teil? */
-  private hits(px: number, py: number, pz: number, q: Dot) {
+  /** Trifft die Strecke p → q auf ein festes Teil? `from`: So weit vom Anfang zählt nichts. `need`: so viele Proben müssen hängen bleiben */
+  private hits(px: number, py: number, pz: number, q: Dot, from = START, need = 1) {
     const dx = q.x - px, dy = q.y - py, dz = q.z - pz, len = Math.hypot(dx, dy, dz);
-    for (let t = START; t < len; t += CELL / 2) {
+    let n = 0;
+    for (let t = from; t < len; t += CELL / 2) {
       const f = t / len, k = this.index(px + dx * f, py + dy * f, pz + dz * f);
-      if (k >= 0 && this.solid[k]) return 1;
+      if (k >= 0 && this.solid[k] && ++n === need) return 1;
     }
     return 0;
+  }
+
+  /**
+   * Steht etwas Breites vor der Düse? Dann bleiben Strahlen zu ihrer Mitte und zu beiden Rändern hängen.
+   * Zählt nur, was ein Stück davor steht: Für Teile am Boden gleich nebenan ist das Raster zu grob, die kennt die Höhenkarte.
+   */
+  covers(at: Dot, eye: Dot) {
+    const dx = eye.x - at.x, dz = eye.z - at.z, l = Math.hypot(dx, dz) || 1, sx = (dz / l) * 0.3, sz = (-dx / l) * 0.3, y = at.y + 0.3;
+    return this.hits(at.x, y, at.z, eye, AHEAD, 2) + this.hits(at.x + sx, y, at.z + sz, eye, AHEAD, 2) + this.hits(at.x - sx, y, at.z - sz, eye, AHEAD, 2) > 2;
   }
 
   /** Ist der Roboter (`at` = Boden unter ihm) von `eye` aus verdeckt? Dafür müssen drei von fünf Strahlen zu seinem Umriss hängen bleiben. */

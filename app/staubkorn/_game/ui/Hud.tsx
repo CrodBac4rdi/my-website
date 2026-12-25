@@ -86,9 +86,13 @@ export function Hud({ session }: { session: Session }) {
         </Button>
         <p className={css.purse}>
           <span className={css.big}>{mg(s.bank)} mg</span>
-          {s.parts[0] > 0 && <small>{s.rate > 0 ? `${s.done ? 'im Staubglas, ' : ''}+${mg(s.rate)} pro Minute` : 'Kein Strom'}</small>}
+          {s.done ? (
+            <small>im Staubglas<span className={css.roomy}>, +{mg(s.rate)} pro Minute</span></small>
+          ) : (
+            s.parts[0] > 0 && <small>{s.rate > 0 ? `+${mg(s.rate)} pro Minute` : 'Kein Strom'}</small>
+          )}
         </p>
-        <Tank tank={s.tank} capacity={s.capacity} />
+        {!s.done && <Tank tank={s.tank} capacity={s.capacity} />}
         <Job s={s} />
         <p className={css.clean}>
           <span className={css.big}>{Math.floor(s.cleaned * 100)} %</span>
@@ -101,6 +105,14 @@ export function Hud({ session }: { session: Session }) {
             <path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor" />
           </svg>
         </Button>
+        <div className={css.toasts} role="status" aria-live="polite">
+          {s.toasts.map((t) => (
+            <p key={t.id} className={css.toast} data-solid>
+              {t.text}
+              {t.gain ? <b>+{mg(t.gain)} mg</b> : null}
+            </p>
+          ))}
+        </div>
       </div>
 
       {!busy && !s.open && (
@@ -130,14 +142,6 @@ export function Hud({ session }: { session: Session }) {
         </>
       )}
 
-      <div className={css.toasts} role="status" aria-live="polite">
-        {s.toasts.map((t) => (
-          <p key={t.id} className={css.toast}>
-            {t.text}
-            {t.gain ? <b>+{mg(t.gain)} mg</b> : null}
-          </p>
-        ))}
-      </div>
       {!(s.done && s.summary) && <Hints s={s} />}
       {s.done && s.summary && !s.wiping && !s.open && !s.away && (
         <div className={css.card}>

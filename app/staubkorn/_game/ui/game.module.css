@@ -1381,6 +1381,13 @@
   }
 }
 
+/* Tablet quer und kleine Fenster: Neben dem Tank ist kein Platz für den Alarm, er rückt darunter */
+@media (min-width: 900px) and (max-width: 1240px) and (min-height: 481px) {
+  .alarm {
+    top: 84px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toast,
   .card,

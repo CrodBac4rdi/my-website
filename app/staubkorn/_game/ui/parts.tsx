@@ -37,7 +37,7 @@ export function Button({ act, fast, className = css.btn, ...rest }: ButtonProps)
 
 const span = (s: number) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  return [h && `${h} Std.`, m && `${m} Min.`].filter(Boolean).join(' ');
+  return [h && `${h}\u00a0Std.`, m && `${m}\u00a0Min.`].filter(Boolean).join(' ');
 };
 
 /** Willkommen zurück: Was in der Zwischenzeit hereinkam */

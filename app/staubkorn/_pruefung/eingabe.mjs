@@ -245,9 +245,10 @@ const finale = async () => {
       g.step(1 / 60);
     }
     delete g.input.drive;
-    return { ...r, wo: [g.robot.pos.x, g.robot.pos.z], ziel: g.play.goal };
+    return { ...r, wo: [g.robot.pos.x, g.robot.pos.z], ziel: g.play.goal, ertrag: g.hud.state.rate };
   });
   pruefe('Der automatische Spieler wird fertig', lauf.fertig, lauf.fertig ? `${(lauf.sekunden / 60).toFixed(1)} Minuten` : JSON.stringify(lauf));
+  pruefe('Der fertige PC bringt sofort Ertrag', lauf.ertrag > 0, `${lauf.ertrag} mg pro Minute`);
   await page.waitForTimeout(300);
   s = await lies();
   const knopf = (name) => page.getByRole('button', { name, exact: true });
@@ -416,8 +417,8 @@ const werkstatt = async () => {
   await neuLaden();
   s = await sieh();
   pruefe('Vorteile bleiben nach dem Neuladen', s.vorteile.yield === 1 && s.vorn === anfang);
-  // Ein fertiger PC, das Spiel war drei Stunden zu
-  const rate = 0.5;
+  // Ein fertiger PC, das Spiel war drei Stunden zu. Der Filter von eben zählt auch für ihn.
+  const rate = 0.5, filter = 1.1;
   await page.evaluate((r) => {
     const g = window.__staubkorn, id = g.view.state.pcs[g.view.state.index].id, d = g.jar.pc(id), k = 'staubkorn-werkstatt';
     g.jar.store(id, { ...d, finished: true, cleaned: 1, rate: r, bank: 0, tank: 0 });
@@ -429,7 +430,7 @@ const werkstatt = async () => {
   }, rate);
   await neuLaden();
   s = await sieh();
-  pruefe('Fertiger PC verdient auch bei geschlossenem Spiel', !!s.zurueck && Math.abs(s.zurueck.gain - rate * 3 * 3600) < 20, `+${s.zurueck?.gain} mg`);
+  pruefe('Fertiger PC verdient auch bei geschlossenem Spiel', !!s.zurueck && Math.abs(s.zurueck.gain - rate * filter * 3 * 3600) < 20, `+${s.zurueck?.gain} mg`);
   await knopf('Weiter').click();
   const vorher = await sieh();
   s = await warte((s) => s.glas > vorher.glas + 0.5);

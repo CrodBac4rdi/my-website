@@ -110,7 +110,7 @@ export class Session {
 
   /** Dauerertrag für die Zeit, in der niemand an diesem PC war */
   credit(seconds: number, rate = this.play.offlineRate) {
-    const time = Math.min(seconds, BALANCE.offline.hours * 3600), gain = Math.floor(time * rate);
+    const time = Math.min(seconds, BALANCE.offline.hours * 3600), gain = Math.floor(time * rate * this.host.jar.gain);
     if (this.play.finished || !(seconds > AWAY.line) || gain < 10) return;
     this.play.eco.earn(gain);
     if (seconds > AWAY.board) this.hud.set({ away: { gain, seconds: Math.round(time) } });
@@ -401,7 +401,7 @@ export class Session {
     const tenth = (v: number) => Math.round(v * 200) / 200;
     hud.set({
       tank: Math.round(eco.tank), capacity: eco.capacity, bank: Math.floor(done ? jar.bank + eco.bank : eco.bank), earned: Math.round(eco.earned),
-      rate: Math.round((done ? jar.rateOf(content.id, true) : play.rate) * 60), idle: Math.round((done ? jar.rateOf(content.id, false) : play.offlineRate) * 60),
+      rate: Math.round((done ? jar.flow(play.offlineRate, true) : play.rate) * 60), idle: Math.round((done ? jar.flow(play.offlineRate, false) : play.offlineRate * jar.gain) * 60),
       cleaned: c > 0.998 ? 1 : Math.floor(c * 1000) / 1000,
       zones: content.zones.map((z) => ({ id: z.id, name: z.name, clean: tenth(stage.dust.zoneCleaned(z.id)), done: play.zones.has(z.id) })),
       parts: [play.machines.on.size, play.machines.list.length],

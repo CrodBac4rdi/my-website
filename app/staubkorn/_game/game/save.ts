@@ -28,7 +28,7 @@ export interface SaveData {
   cleaned: number;
   /** Spielzeit in s */
   played: number;
-  /** mg pro Sekunde, während das Spiel zu ist */
+  /** mg pro Sekunde, während das Spiel zu ist, ohne Ausbau der Werkstatt */
   rate: number;
   hints: string[];
 }

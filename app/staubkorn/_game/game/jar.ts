@@ -86,10 +86,15 @@ export class Jar {
     return 1 + WORKSHOP.night * this.perks.night;
   }
 
-  /** mg pro Sekunde eines fertigen PCs. `open`: Spiel läuft gerade */
+  /** Was ein fertiger PC mit dem jetzigen Ausbau der Werkstatt einzahlt. `rate`: Play.offlineRate, `open`: Spiel läuft gerade */
+  flow(rate: number, open: boolean) {
+    return rate * this.gain * this.bonus * (open ? WORKSHOP.live : 1);
+  }
+
+  /** mg pro Sekunde eines fertigen PCs */
   rateOf(id: string, open: boolean) {
     const d = this.pc(id);
-    return d?.finished ? d.rate * this.bonus * (open ? WORKSHOP.live : 1) : 0;
+    return d?.finished ? this.flow(d.rate, open) : 0;
   }
 
   /** mg pro Sekunde aller fertigen PCs zusammen */

@@ -202,10 +202,10 @@ export class Play {
     return this.machines.rate * (this.finished ? BALANCE.finishedFactor : 1) * this.troubles.factor * this.host.gain();
   }
 
-  /** mg pro Sekunde, während das Spiel zu ist */
+  /** mg pro Sekunde, während das Spiel zu ist, noch ohne den Ausbau der Werkstatt: Der gilt auch, wenn er später gekauft wird */
   get offlineRate() {
     const O = BALANCE.offline;
-    return this.machines.rate * (this.finished ? BALANCE.finishedFactor * O.finished : O.open) * this.host.gain();
+    return this.machines.rate * (this.finished ? BALANCE.finishedFactor * O.finished : O.open);
   }
 
   /** Durchfahrten sind zu, solange dort Wollmäuse klemmen */

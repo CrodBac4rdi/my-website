@@ -97,9 +97,9 @@ export function Bench({ game, v }: { game: Game; v: ViewState }) {
           <div className={css.what}>
             <p className={cx(css.big, css.name)}>{pc.name}</p>
             <p className={css.state}>
-              {pc.done ? `Blitzsauber, bringt ${mg(pc.rate)} mg pro Minute` : pc.started ? `${Math.floor(pc.clean * 100)} % sauber` : pc.hint}
+              {pc.done ? `Blitzsauber, bringt ${mg(pc.rate)} mg pro Minute` : !pc.started ? pc.hint : pc.clean > 0 ? `${Math.round(pc.clean * 100)} % sauber` : 'Angefangen'}
             </p>
-            {pc.started && !pc.done && <progress value={pc.clean} max={1} aria-label={`${pc.name}: Fortschritt`} />}
+            {pc.started && !pc.done && pc.clean > 0 && <progress value={pc.clean} max={1} aria-label={`${pc.name}: Fortschritt`} />}
           </div>
           <div className={css.go}>
             <Button act={() => game.select(v.index - 1)} disabled={away || v.index === 0} className={cx(css.btn, css.square)} aria-label="Vorheriger PC"><Arrow way={-1} /></Button>

@@ -174,6 +174,8 @@ export function sleeved(
 /** Gummierter Kabeldurchlass im Blech, Kabel kommen durch den Schlitz. Liegt in der x/z-Ebene. */
 export function grommet(k: Kit, w: number, d: number) {
   const m = k.mesh;
+  // Dunkel hinter dem Schlitz: Darunter liegt kein Loch, sondern der Boden
+  m.use({ ...S.rubber, color: 0x050505 }).extrude(roundRect(w - 0.32, d - 0.32, (d - 0.32) * 0.4, 7), 0.02, { bevel: 0.004 });
   m.use(S.rubber).extrude(roundRect(w, d, d * 0.42, 7), 0.11, { bevel: 0.05, holes: [roundRect(w - 0.36, d - 0.36, (d - 0.36) * 0.4, 7)], crease: 50 });
   m.use({ ...S.rubber, color: 0x0f0f10 }).extrude(roundRect(w - 0.3, d - 0.3, (d - 0.3) * 0.4, 7), 0.045, { bevel: 0.01, holes: [roundRect(w * 0.78, 0.1, 0.05, 3)], crease: 50 });
 }

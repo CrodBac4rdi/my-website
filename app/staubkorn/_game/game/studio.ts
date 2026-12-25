@@ -232,7 +232,7 @@ export class Studio {
   async compile(open?: (on: boolean) => void) {
     const { renderer: r, pipeline, camera } = this;
     r.setRenderTarget(pipeline.scene);
-    const jobs: Promise<unknown>[] = [r.compileAsync(this.scene, camera), r.compileAsync(this.motes.scene, camera)];
+    const jobs: Promise<unknown>[] = [r.compileAsync(this.scene, camera), r.compileAsync(this.motes.scene, camera), r.compileAsync(this.tint.scene, camera)];
     if (open) {
       open(true);
       jobs.push(r.compileAsync(this.scene, camera));
@@ -252,14 +252,16 @@ export class Studio {
       p.usedTimes++;
     }
     // Eigene Shader erkennt three nur wieder, solange noch ein Material mit derselben Quelle lebt
-    this.scene.traverse((o) => {
+    const keep = (o: THREE.Object3D) => {
       const { material, customDepthMaterial } = o as THREE.Mesh;
       for (const m of [material, customDepthMaterial]) {
         if (!(m instanceof THREE.ShaderMaterial) || this.kept.has(m.vertexShader + m.fragmentShader)) continue;
         this.kept.add(m.vertexShader + m.fragmentShader);
         m.dispose = () => {};
       }
-    });
+    };
+    this.scene.traverse(keep);
+    this.tint.scene.traverse(keep);
   }
 
   dispose() {

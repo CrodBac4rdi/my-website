@@ -10,7 +10,8 @@ import type { Shared } from './shared';
  * Gelesen wird sie mit `waterLight` aus render/glsl.ts.
  */
 export class WaterLight {
-  private readonly scene = new THREE.Scene();
+  /** Nur das Wasser, eigene Szene ohne Licht */
+  readonly scene = new THREE.Scene();
   private readonly pairs: { from: THREE.Mesh; proxy: THREE.Mesh; mat: THREE.ShaderMaterial }[] = [];
   private map: THREE.WebGLRenderTarget | null = null;
   private readonly size: number;

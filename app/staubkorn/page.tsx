@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { StaubkornLoader } from './_game/ui/Loader';
+import { StaubkornLoader } from './Loader';
 
 const title = 'Staubkorn';
 const description = 'Ein Reinigungsroboter, kaum größer als ein Fingernagel, saugt verstaubte PCs wieder sauber.';

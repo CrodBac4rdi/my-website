@@ -25,10 +25,10 @@ const SIZE: Record<Size, readonly [number, number, number, number]> = {
 function twoPad(k: Kit, L: number, W: number, H: number, body: Surface, end: number, top?: UvRect) {
   for (const s of [-1, 1]) {
     k.art.pad(s * (L / 2 + end * 0.15), 0, end * 1.9, W * 1.12, { round: 0.008 });
-    k.mesh.at(s * (L / 2 - end / 2), 0, 0, () => k.mesh.use(S.tin).box(end, H, W, { y: 0.003, bevel: Math.min(0.012, H * 0.25) }));
+    k.mesh.at(s * (L / 2 - end / 2), 0, 0, () => k.mesh.use(S.tin).box(end, H, W, { y: 0.003, bevel: Math.min(0.012, H * 0.25), openBottom: true }));
     k.mesh.at(s * (L / 2), 0, 0, () => fillet(k, W * 1.02, H * 0.72, end * 0.75), s > 0 ? 0 : Math.PI);
   }
-  k.mesh.use(body).box(L - end * 2 + 0.004, H * 0.96, W * 0.97, { y: 0.003, bevel: Math.min(0.006, H * 0.2), top });
+  k.mesh.use(body).box(L - end * 2 + 0.004, H * 0.96, W * 0.97, { y: 0.003, bevel: Math.min(0.006, H * 0.2), top, openBottom: true });
   k.solid(L + end, W, H, { cap: false });
 }
 
@@ -158,7 +158,7 @@ export function qfn(k: Kit, w: number, d: number, perX: number, perZ: number, li
         const x = along === 'x' ? t : s * off, z = along === 'x' ? s * off : t;
         const pw = along === 'x' ? 0.028 : 0.06, pd = along === 'x' ? 0.06 : 0.028;
         k.art.pad(x, z, pw, pd, { round: 0.006, clear: 0.014 });
-        k.mesh.at(x * 0.985, 0, z * 0.985, () => k.mesh.use(S.solder).box(pw * 0.9, 0.022, pd * 0.8, { bevel: 0.008, taper: 0.006 }));
+        k.mesh.at(x * 0.985, 0, z * 0.985, () => k.mesh.use(S.solder).box(pw * 0.9, 0.022, pd * 0.8, { bevel: 0.008, taper: 0.006, openBottom: true }));
       }
     }
   };

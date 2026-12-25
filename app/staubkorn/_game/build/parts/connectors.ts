@@ -69,7 +69,7 @@ export function pcieSlot(k: Kit, len: number, name: string) {
     const n = Math.floor((L - 0.3) / 0.1);
     for (let i = 0; i < n; i++) {
       const x = L / 2 - 0.2 - i * 0.1;
-      for (const s of [-1, 1]) m.at(x, 0, s * 0.105, () => m.use(S.gold).box(0.052, 0.62, 0.03, { y: 0.34, bevel: 0.008 }), 0, s * 0.05);
+      for (const s of [-1, 1]) m.at(x, 0, s * 0.105, () => m.use(S.gold).box(0.052, 0.62, 0.03, { y: 0.34, bevel: 0.008, openBottom: true }), 0, s * 0.05);
     }
   });
   // Endstück mit Verriegelung

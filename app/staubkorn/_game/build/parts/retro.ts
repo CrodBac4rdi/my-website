@@ -30,7 +30,7 @@ function rail(m: MeshBuilder, L: number, W: number, H: number, n: number, pitch:
   }
   if (!fine) return;
   m.use({ ...S.gold, dust: 0.6 });
-  for (let i = 0; i < n; i++) for (const e of [-1, 1]) m.at((i - (n - 1) / 2) * pitch, 0, e * gap * 0.36, () => m.box(pitch * 0.42, H * 0.46, 0.028, { y: H * 0.4, bevel: 0.007 }), 0, e * 0.05);
+  for (let i = 0; i < n; i++) for (const e of [-1, 1]) m.at((i - (n - 1) / 2) * pitch, 0, e * gap * 0.36, () => m.box(pitch * 0.42, H * 0.46, 0.028, { y: H * 0.4, bevel: 0, openBottom: true }), 0, e * 0.05);
 }
 
 export const SLOT_H = 1.1;

@@ -181,6 +181,7 @@ export class Session {
 
     const f = robot.forward(), { level } = play;
     const bot = this.botW.copy(robot.pos).add(robot.lift), nozzle = this.nozW.copy(robot.nozzle).add(robot.lift);
+    rig.rush = play.turbo && play.turbo.left > 0 ? 1 : 0;
     rig.update(dt, bot, nozzle, { x: f.x * robot.speed, z: f.z * robot.speed }, level, robot.flying);
     studio.aimLight(rig.target, rig.wide);
     shared.uNoz.value.set(robot.nozzle.x, robot.nozzle.y, robot.nozzle.z, robot.flying ? 0 : robot.suction * (play.eco.full ? 0.35 : 1));
@@ -406,7 +407,7 @@ export class Session {
       parts: [play.machines.on.size, play.machines.list.length],
       goal: play.goal && { text: play.goal.text, progress: play.goal.progress === null ? null : tenth(play.goal.progress), shop: play.goal.shop ?? false },
       alarm: t && { kind: t.kind, phase: t.phase, place: t.name, left: Math.ceil(Math.max(0, t.left)), time: tenth(clamp01(t.left / (t.phase === 'warnt' ? BALANCE.event.fall.warn : t.total))), cleaned: tenth(t.cleaned) },
-      shop, offer: offer && !done ? shop.find((o) => o.id === offer)! : null, air: eco.level.air,
+      shop, offer: offer && !done ? shop.find((o) => o.id === offer)! : null, air: eco.level.air, turbo: play.turbo ? Math.ceil((play.turbo.left / BALANCE.turbo.time) * 30) / 30 : 0,
       rope: hop && { label: hop.up ? `Hinauf: ${hop.anchor.name}` : 'Hinunter', ready: eco.level.hook > 0, price: eco.price('hook') ?? 0 },
       finds: [play.finds.found, play.finds.list.length],
       seconds: Math.floor(play.played), atDock: play.atDock, wide: this.rig.wide > 0.4, done, touch: this.input.touch || (hud.state.touch && !this.input.cursor),
@@ -427,8 +428,9 @@ export class Session {
     if (t) add('alarm', t.name || 'Lawine', t.kind === 'fall' ? 'dock' : 'alarm', t, t.r * 0.8);
     if (play.eco.full || goal?.id === 'depot') add('depot', 'Depot', 'dock', content.dock, 1.2);
     else if (goal?.at && !t) add('goal', 'Hier lang', 'goal', goal.at, 3.4);
-    const p = dog?.pointing;
+    const p = dog?.pointing, { turbo } = play;
     if (p?.state === 'verborgen') add('find', 'Fund', 'find', p.item, 1.6);
+    if (turbo?.ready && !turbo.used && !t) add('turbo', 'Turbo', 'find', turbo.key, 0.9);
     return out;
   }
 

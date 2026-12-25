@@ -30,6 +30,17 @@ export interface CaseFan {
   radius: number;
   /** Drehzahl in rad/s, negativ = gegenläufig */
   speed: number;
+  /** Keine Blätter, die verwischen könnten: dreht sich nur (Magnetscheibe einer Diskette) */
+  bare?: boolean;
+}
+
+/** Teil, das ruckweise auf einer Strecke hin- und herfährt, solange `machine` läuft (Schreibkopf) */
+export interface CaseMover {
+  machine: string;
+  geo: THREE.BufferGeometry;
+  /** Ruhelage und Weg bis zum anderen Ende (Welt) */
+  at: V3;
+  way: V3;
 }
 
 /** Leuchtring, der sich in blanken Flächen spiegelt */
@@ -123,6 +134,7 @@ export interface CaseContent {
   meshes: readonly CaseMesh[];
   contacts: readonly Contact[];
   fans: readonly CaseFan[];
+  movers?: readonly CaseMover[];
   rings: readonly CaseRing[];
   /** Farbpaare der Leuchtengruppen (linear, mit Helligkeit) */
   lamps: readonly { a: THREE.Color; b: THREE.Color }[];
@@ -156,6 +168,8 @@ export interface CaseContent {
   targets: readonly AirTarget[];
   /** Verstopfte Durchfahrten (Karte) */
   gates: readonly Spot[];
+  /** Taste, die den Roboter kurz beschleunigt, sobald `machine` läuft: Ort (Karte), Radius, Leuchte und erstes von 14 Leuchtsegmenten */
+  turbo?: Spot & { r: number; machine: string; lamp: number; display: number };
   /** Wo Ereignisse zuschlagen können (Karte) */
   trouble: { short: readonly (Spot & { name: string })[]; heat: readonly (Spot & { name: string })[]; fall: readonly Spot[] };
   treasures: readonly Treasure[];

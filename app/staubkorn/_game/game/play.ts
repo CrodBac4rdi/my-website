@@ -16,7 +16,7 @@ import { Nav } from '../world/nav';
 import { Air, bunch, bunnyRadius } from './air';
 import { Dog } from './dog';
 import { Economy, type Levels, UPGRADE_IDS } from './economy';
-import { FanFx } from './fanFx';
+import { FanFx, MoverFx } from './fanFx';
 import { type Find, Finds } from './finds';
 import { type Goal, nextGoal } from './goals';
 import { HELPER_RADIUS, Helpers } from './helpers';
@@ -27,6 +27,7 @@ import { type Hop, type Ride, Ropes } from './ropes';
 import { dustyAgain, packDust, type SaveData, unpackDust } from './save';
 import type { Stage } from './stage';
 import { type Trouble, type TroubleKind, Troubles } from './trouble';
+import { Turbo } from './turbo';
 import type { Field } from './walker';
 
 /** Düse und Tank wachsen mit dem Ausbau */
@@ -85,6 +86,7 @@ export class Play {
   readonly helpers: Helpers;
   readonly puffs: Puffs;
   readonly marks = new Marks();
+  readonly turbo: Turbo | null;
   dog: Dog | null = null;
   readonly zones = new Set<number>();
   finished = false;
@@ -133,7 +135,8 @@ export class Play {
     this.power = new PowerBank(shared.uPower.value);
     for (const [slot, p] of content.always) this.power.set(slot, p);
     const fans = content.fans.map((f, i) => new FanFx(shared, f, stage.rotors[i]));
-    this.machines = new Machines(stage, this.power, fans);
+    this.machines = new Machines(stage, this.power, fans, (content.movers ?? []).map((v, i) => new MoverFx(v, stage.movers[i])));
+    this.turbo = content.turbo ? new Turbo(content.turbo, shared.uPower.value) : null;
     this.ropes = new Ropes(content.anchors, content.levels, this.nav, stage.setMaterial);
     this.finds = new Finds(stage, stage.setMaterial);
     this.puffs = new Puffs(shared, q.name === 'low' ? 150 : 320);
@@ -201,7 +204,7 @@ export class Play {
     const { stage, robot, eco, puffs, marks } = this, { bunnies, content } = stage;
     marks.begin();
     robot.blockers = bunnies.list.filter((b) => b.alive && b.stuck);
-    robot.top = eco.speed;
+    robot.top = eco.speed * (this.turbo?.speed ?? 1);
     robot.wind = robot.flying ? 0 : stage.wind.at(robot.pos.x, robot.pos.z);
     robot.fill = eco.tank / eco.capacity;
     this.wow = Math.max(0, this.wow - dt);
@@ -237,6 +240,7 @@ export class Play {
     this.machines.update(dt, time);
     this.ropes.update(dt);
     this.breeze(dt);
+    this.rush(dt);
     if (!this.finished && !this.hold) this.played += dt;
     if (this.finale > 0 && this.finale < 60) this.finale += dt;
     if (this.finale > 2 && this.finale < 14) showChase(stage.shared.uPower.value, content.display, this.finale);
@@ -254,7 +258,7 @@ export class Play {
   private vacuum(dt: number) {
     const { stage, robot, eco, time } = this, { dust, strands, tufts, bunnies } = stage;
     const n = robot.nozzle, p = this.prevNozzle, full = eco.full, R = eco.radius;
-    const pull = robot.suction * (full ? BALANCE.tank.fullPenalty : 1);
+    const pull = robot.suction * (full ? BALANCE.tank.fullPenalty : 1), boost = this.turbo?.power ?? 1;
     let gained = 0, extra = 0;
     if (robot.suction > 0.05 && !robot.flying) {
       // Trichterrand: solange die Düse in der Luft schwebt, kommt unten kaum etwas an
@@ -263,7 +267,7 @@ export class Play {
       const steps = Math.max(1, Math.min(8, Math.ceil(Math.hypot(n.x - p.x, n.z - p.z) / (R * 0.35))));
       for (let i = 1; i <= steps; i++) {
         const t = i / steps, x = p.x + (n.x - p.x) * t, z = p.z + (n.z - p.z) * t;
-        const mg = dust.suck(x, z, R, (eco.power * pull * near * dt) / steps, y).mg;
+        const mg = dust.suck(x, z, R, (eco.power * boost * pull * near * dt) / steps, y).mg;
         gained += mg;
         extra += mg * this.troubles.bonus(x, z);
       }
@@ -377,9 +381,31 @@ export class Play {
     const { rect } = this.content.levels.at(robot.pos.z), r = rng.range(0.3, 0.52);
     for (let i = 0; i < 12; i++) {
       const x = rect.x1 - 0.9, z = rng.range(rect.z0 + 1.2, rect.z1 - 1.2);
-      if (this.content.field.maxAround(x, z, r) > 0.3) continue;
+      // Nur dort, wo auch wirklich ein Lüfter bläst
+      if (this.content.field.maxAround(x, z, r) > 0.3 || stage.wind.at(x, z) <= 0) continue;
       stage.bunnies.add(x, z, r, { life: B.freshLife, mg: B.mgPerRadius * r * B.freshFactor, vx: -4 });
       return;
+    }
+  }
+
+  /** Turbotaste: Funken stieben von den Rädern, solange er läuft */
+  private rush(dt: number) {
+    const { turbo, robot, rng, machines } = this;
+    if (!turbo) return;
+    const live = machines.on.has(turbo.key.machine) && !machines.dark;
+    if (turbo.update(dt, this.time, robot.flying ? null : robot.pos, live, this.power.dim)) {
+      this.host.hud.toast('Turbo läuft');
+      this.host.shake(0.05);
+      this.happy = 2;
+    }
+    if (turbo.left <= 0 || Math.abs(robot.speed) < 1.5 || robot.flying) return;
+    for (let n = dt * 46; n > 0; n--) {
+      if (rng() > n) continue;
+      const f = robot.forward(), side = (rng() < 0.5 ? -1 : 1) * 0.3, { x, y, z } = this.home, s = rng.range(2, 6);
+      this.puffs.add({
+        kind: 3, x: x - f.x * 0.34 - f.z * side, y: y + 0.06, z: z - f.z * 0.34 + f.x * side, vx: -f.x * s + rng.range(-1, 1), vz: -f.z * s + rng.range(-1, 1), vy: rng.range(1, 4.5),
+        life: rng.range(0.18, 0.45), size: rng.range(0.018, 0.036), drag: 1, fall: 26,
+      }, this.time, y + 0.02);
     }
   }
 

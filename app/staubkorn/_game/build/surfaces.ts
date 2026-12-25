@@ -43,3 +43,6 @@ export const rgb = (group: number, gain = 1): Surface => ({ color: 0xc9ccd0, rou
 
 /** Leuchtfläche: `slot` = Index in uPower */
 export const glow = (color: number, slot: number, gain = 1): Surface => ({ color, rough: 0.4, metal: 0, bump: 0.1, pattern: 'smooth', glow: slot, glowGain: gain, dust: 1 });
+
+/** Leuchtsegment einer Ziffernanzeige: ohne Strom dunkelrot statt leuchtend rot */
+export const segment = (slot: number): Surface => ({ ...glow(0x6e2014, slot, 14), rough: 0.3 });

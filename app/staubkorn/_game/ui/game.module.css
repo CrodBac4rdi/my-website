@@ -403,6 +403,15 @@
   display: none;
 }
 
+.turbo {
+  border-color: var(--line);
+  pointer-events: none;
+}
+
+.turbo circle {
+  transition: stroke-dashoffset 0.35s linear;
+}
+
 .waiting {
   border-color: var(--line);
   color: var(--mute);

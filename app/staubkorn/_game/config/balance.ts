@@ -77,6 +77,8 @@ export const BALANCE = {
     maxBunny: 0.36,
   },
   find: { gain: 180, dogGain: 260 },
+  /** Turbotaste im Bürotower: Dauer und Pause (s), Faktoren auf Tempo und Saugkraft */
+  turbo: { time: 9, pause: 24, speed: 1.45, power: 1.7 },
   event: {
     /** Pause zwischen zwei Ereignissen (s) */
     every: [70, 105],
@@ -91,6 +93,14 @@ export const BALANCE = {
 
 /** Laufende Teile je Case: Bonus beim Anlaufen, danach Dauerertrag in mg pro Sekunde */
 export const MACHINES: Record<string, Record<string, { gain: number; rate: number }>> = {
+  'buero-tower': {
+    cpu: { gain: 130, rate: 0.3 },
+    hdd: { gain: 220, rate: 0.4 },
+    panel: { gain: 180, rate: 0.35 },
+    front: { gain: 280, rate: 0.5 },
+    floppy: { gain: 360, rate: 0.6 },
+    psu: { gain: 340, rate: 0.6 },
+  },
   'glas-tower': {
     hub: { gain: 130, rate: 0.3 },
     control: { gain: 220, rate: 0.4 },
@@ -103,6 +113,7 @@ export const MACHINES: Record<string, Record<string, { gain: number; rate: numbe
 
 /** Bonus für mit Druckluft freigepustete Teile, je Case */
 export const AIRED: Record<string, Record<string, number>> = {
+  'buero-tower': { psu: 80, ram: 110, cards: 130, front: 120, cd: 120 },
   'glas-tower': { pump: 80, ram: 110, vrm: 110, front: 130, gpu: 130 },
 };
 

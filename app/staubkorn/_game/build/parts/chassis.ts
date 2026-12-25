@@ -84,6 +84,37 @@ export function fanFrame(m: MeshBuilder, labels: LabelAtlas, lamp: number, fine:
   m.use(wire(0x141416)).tube(smoothPath([v3(1.6, y + 0.3, 0.9), v3(2.8, y + 0.42, 2.0), v3(4.2, y + 0.36, 3.7), v3(5.6, y + 0.2, 5.4)], 14), 0.09, 6, { caps: false });
 }
 
+/** Schlichter schwarzer Lüfter ohne Licht, Kantenlänge A, Tiefe T. Mitte im Ursprung, +y = Blasrichtung mit Streben und Etikett. */
+export function plainFan(m: MeshBuilder, labels: LabelAtlas, A: number, T: number, fine: boolean, text: readonly [string, string]) {
+  const R = A * 0.476, seg = fine ? 60 : 36, bolt = A * 0.446, plate = roundRect(A, A, A * 0.07, 4), hole = circle(R, seg);
+  for (const y of [-T / 2, T / 2 - 0.36]) m.use(S.fanBlack).extrude(plate, 0.36, { y, bevel: 0.05, holes: [hole], bottom: true, crease: 30 });
+  m.use(S.fanBlack).grid(seg, 1, (u, v) => [Math.cos(u * TAU) * R, (v - 0.5) * (T - 0.1), Math.sin(u * TAU) * R], { wrapU: true, flip: true });
+  m.use(S.fanBlack).lathe([[R + 0.16, -T / 2 + 0.34], [R + 0.16, T / 2 - 0.34]], seg);
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) m.at(a * bolt, 0, b * bolt, () => {
+    m.use(S.fanBlack).cyl(0.36, T - 0.7, { y: -T / 2 + 0.35, seg: 12 });
+    m.use(S.zinc).cyl(0.25, 0.1, { y: T / 2 - 0.02, seg: 14, bevel: 0.04 });
+    m.use(S.icDark).box(0.32, 0.008, 0.06, { y: T / 2 + 0.078, bevel: 0.002 }).box(0.06, 0.008, 0.32, { y: T / 2 + 0.078, bevel: 0.002 });
+  });
+  const y = T / 2 - 0.42;
+  for (let i = 0; i < 4; i++) m.at(0, y, 0, () => m.at(R * 0.66, 0, 0, () => m.use(S.fanBlack).box(R * 0.72, 0.26, 0.3, { bevel: 0.06 })), (i / 4) * TAU + 0.5);
+  m.use(S.fanBlack).cyl(R * 0.42, 0.4, { y, seg: fine ? 36 : 22, bevel: 0.05, bottom: true });
+  const mark = labels.add(200, 200, (g, w) => {
+    const c = w / 2;
+    g.fillStyle = 'rgba(208,206,196,1)';
+    g.beginPath();
+    g.arc(c, c, c * 0.98, 0, 7);
+    g.fill();
+    g.fillStyle = g.strokeStyle = 'rgba(28,29,32,0.95)';
+    drawGlyph(g, c, c * 0.6, w * 0.09, 1);
+    g.textAlign = 'center';
+    g.font = `800 ${w * 0.115}px "Helvetica Neue", Arial, sans-serif`;
+    g.fillText(text[0], c, c * 1.16);
+    g.font = `600 ${w * 0.085}px "Helvetica Neue", Arial, sans-serif`;
+    g.fillText(text[1], c, c * 1.42);
+  }, text[0]);
+  m.use({ ...S.sticker, rough: 0.35 }).reliefDisc(R * 0.36, y + 0.403, fine ? 36 : 22, 1, () => 0, mark);
+}
+
 /** Rotor für `fanFrame`: milchige Blätter, von der Nabe aus beleuchtet. Achse +y. */
 export function fanBlades(o: { radius: number; blades: number; lamp: number | null; fine: boolean; veil: number; rim?: boolean; cap?: UvRect }): THREE.BufferGeometry {
   const m = new MeshBuilder();

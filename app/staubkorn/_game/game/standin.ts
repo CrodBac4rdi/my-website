@@ -6,11 +6,12 @@ import { makePaneMaterial } from '../render/glass';
 import { branchShared, type Shared } from '../render/shared';
 import { makeSurfaceMaterial } from '../render/surface';
 import { bakeRoom } from '../world/roomLight';
-import { FanFx } from './fanFx';
+import { FanFx, MoverFx } from './fanFx';
 import { paintLamps } from './machines';
 import { showNumber } from './power';
 import type { SaveData } from './save';
 import type { Studio } from './studio';
+import { showTurbo } from './turbo';
 
 /** Das hat jeder PC für sich: Staub, Leuchten, Raumlicht, Etiketten und seinen Platz */
 const OWN = [
@@ -35,6 +36,7 @@ export class StandIn {
   private rgb = 0;
   private clean = 0;
   private readonly fans: FanFx[];
+  private readonly movers: MoverFx[];
   private readonly pivot: THREE.Vector3;
   private readonly m = new THREE.Matrix4();
   private readonly trash: { dispose(): void }[] = [];
@@ -80,6 +82,11 @@ export class StandIn {
       this.group.add(fx.disc);
       return fx;
     });
+    this.movers = (content.movers ?? []).map((v) => {
+      const part = add(v.geo, surface, true);
+      part.matrixAutoUpdate = true;
+      return new MoverFx(v, part);
+    });
     for (const p of content.panes) {
       const mat = makePaneMaterial(sh, { value: 1 }), pane = add(new THREE.PlaneGeometry(p.w, p.h), mat, false);
       pane.position.set(...p.at);
@@ -108,8 +115,10 @@ export class StandIn {
     for (const m of content.machines) {
       if (m.rgb && on.has(m.id)) this.rgb = 1;
       for (const f of this.fans) if (m.fans.includes(f.fan.id)) f.running = on.has(m.id);
+      for (const v of this.movers) if (v.mover.machine === m.id) v.running = on.has(m.id);
     }
     showNumber(power, content.display, this.clean * 100, 1);
+    if (content.turbo && on.has(content.turbo.machine)) showTurbo(power, content.turbo, false, 0, 1);
   }
 
   /** Hinstellen: Versatz seines Nullpunkts zur Welt. Gedreht wird um die eigene Mitte. */
@@ -123,6 +132,7 @@ export class StandIn {
 
   update(dt: number, time: number) {
     for (const f of this.fans) f.update(dt);
+    for (const v of this.movers) v.update(dt);
     if (this.content.lamps.length) paintLamps(this.shared, this.content, () => this.rgb, time);
   }
 

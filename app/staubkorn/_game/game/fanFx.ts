@@ -1,10 +1,35 @@
 import * as THREE from 'three';
-import type { CaseFan } from '../cases/caseTypes';
-import { damp, smoothstep } from '../core/math';
+import type { CaseFan, CaseMover } from '../cases/caseTypes';
+import { clamp01, damp, makeRng, smoothstep } from '../core/math';
 import { GLSL_LIGHT, GLSL_ROOM, GLSL_UTIL } from '../render/glsl';
 import type { Shared } from '../render/shared';
 
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** Teil auf einer Schiene: ruckt von Spur zu Spur, solange seine Maschine läuft */
+export class MoverFx {
+  running = false;
+  private at = 0;
+  private aim = 0;
+  private wait = 0.4;
+  private readonly rng = makeRng(311);
+
+  constructor(readonly mover: CaseMover, private readonly mesh: THREE.Mesh) {
+    mesh.position.set(...mover.at);
+  }
+
+  update(dt: number) {
+    const { rng } = this, { at, way } = this.mover;
+    if (this.running && (this.wait -= dt) < 0) {
+      // Meist ein paar Spuren weiter, ab und zu quer über die ganze Scheibe
+      this.aim = clamp01(rng() < 0.18 ? rng() : this.aim + (rng() < 0.6 ? 0.07 : -0.07));
+      this.wait = rng.range(0.05, 0.42);
+    }
+    const d = this.aim - this.at, v = dt * 6;
+    this.at += Math.abs(d) < v ? d : Math.sign(d) * v;
+    this.mesh.position.set(at[0] + way[0] * this.at, at[1] + way[1] * this.at, at[2] + way[2] * this.at);
+  }
+}
 
 /** Lüfter: Rotor hochdrehen und Bewegungsunschärfe als Glanzscheibe darüberlegen. Achse beliebig. */
 export class FanFx {
@@ -68,7 +93,7 @@ export class FanFx {
     this.rotor.quaternion.copy(this.lay).multiply(this.spin.setFromAxisAngle(UP, this.angle));
     this.turn.value += this.speed * dt * way;
     this.blur.value = smoothstep(top * 0.17, top * 0.57, this.speed);
-    this.disc.visible = this.blur.value > 0.01;
+    this.disc.visible = !this.fan.bare && this.blur.value > 0.01;
   }
 
   dispose() {

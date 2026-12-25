@@ -24,6 +24,8 @@ export interface Surface {
 
 /** Ausschnitt im Etiketten-Atlas: u0, v0, u1, v1 */
 export type UvRect = readonly [number, number, number, number];
+/** Etikett auf ein `grid` legen: u nach rechts, v nach unten */
+export const uvOf = (r: UvRect) => (u: number, v: number) => [r[0] + (r[2] - r[0]) * u, r[1] + (r[3] - r[1]) * v] as const;
 export type P2 = readonly [number, number];
 
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));

@@ -91,14 +91,19 @@
       const c = Math.cos(g.rig.heading), s = Math.sin(g.rig.heading);
       return { x: fahrt[0] * c - fahrt[1] * s, y: -fahrt[0] * s - fahrt[1] * c };
     };
-    /** Weg zu einer Stelle; `von`, `bis`: gewünschter Abstand dazu */
-    const hin = (x, z, von, bis) => {
+    /** Kommt der Arm von hier aus auf diese Höhe? Von oben hinab reicht er nicht weit */
+    const passt = (x, z, hoch) => {
+      const d = hoch - f.at(x, z);
+      return d < 1.4 && d > -0.75;
+    };
+    /** Weg zu einer Stelle; `von`, `bis`: gewünschter Abstand dazu, `hoch`: Höhe, auf der dort gesaugt wird */
+    const hin = (x, z, von, bis, hoch = null) => {
       nav.flood(g.robot.pos.x, g.robot.pos.z, zu);
       let best = -1, kosten = Infinity;
       for (let k = 0; k < nav.dist.length; k++) {
         if (nav.dist[k] < 0) continue;
         const d = Math.hypot(nav.x(k) - x, nav.z(k) - z);
-        if (d > bis || d < von) continue;
+        if (d > bis || d < von || (hoch !== null && !passt(nav.x(k), nav.z(k), hoch))) continue;
         const c = nav.cm(k) + 1.5 * Math.abs(d - (von + bis) / 2);
         if (c < kosten) {
           kosten = c;
@@ -110,11 +115,12 @@
     };
     const hier = () => nav.areaAt(g.robot.pos.x, g.robot.pos.z);
     /** Gibt es in Armreichweite eine Stelle, zu der ein Weg führt? */
-    const standplatz = (x, z) => {
+    const standplatz = (x, z, hoch) => {
       for (const d of [0.8, 1.2, 1.55, 1.8])
         for (let i = 0; i < 12; i++) {
           const a = Math.floor((x + Math.cos(i * 0.524) * d - f.rect.x0) / 0.24), b = Math.floor((z + Math.sin(i * 0.524) * d - f.rect.z0) / 0.24);
-          if (a >= 0 && b >= 0 && a < nav.w && b < nav.h && nav.dist[b * nav.w + a] >= 0) return true;
+          const n = b * nav.w + a;
+          if (a >= 0 && b >= 0 && a < nav.w && b < nav.h && nav.dist[n] >= 0 && passt(nav.x(n), nav.z(n), hoch)) return true;
         }
       return false;
     };
@@ -128,11 +134,12 @@
           const k = j * f.nx + i;
           if (!dust.reachable[k] || dust.mass[k] <= 0.13 || aufgegeben.has(k)) continue;
           const x = r.x0 + (i + 0.5) * f.cell, z = r.z0 + (j + 0.5) * f.cell;
-          if (!wo(x, z, k)) continue;
+          // Was unter den eigenen Rädern liegt, kommt dran, wenn er weitergefahren ist
+          if (!wo(x, z, k) || Math.hypot(x - q.x, z - q.z) < 0.6) continue;
           const c = Math.hypot(x - n.x, z - n.z) + 0.25 * Math.hypot(x - q.x, z - q.z) - 0.8 * dust.mass[k];
           if (c >= kosten) continue;
           // Wohin kein Weg führt, braucht er nicht zu wollen
-          if (Math.hypot(x - q.x, z - q.z) > 1.6 && !standplatz(x, z)) continue;
+          if ((Math.hypot(x - q.x, z - q.z) > 1.6 || !passt(q.x, q.z, f.h[k])) && !standplatz(x, z, f.h[k])) continue;
           kosten = c;
           best = { k, x, z };
         }
@@ -178,7 +185,8 @@
         dran = 0;
         if (!fleck) return false;
         weg = [];
-        if (Math.hypot(fleck.x - g.robot.pos.x, fleck.z - g.robot.pos.z) > 1.45 && !hin(fleck.x, fleck.z, 0.75, 1.5)) hin(fleck.x, fleck.z, 1.4, 1.95);
+        const { x, z } = g.robot.pos, hoch = f.h[fleck.k];
+        if ((Math.hypot(fleck.x - x, fleck.z - z) > 1.45 || !passt(x, z, hoch)) && !hin(fleck.x, fleck.z, 0.75, 1.5, hoch)) hin(fleck.x, fleck.z, 1.4, 1.95, hoch);
       }
       sog = true;
       const R = eco.radius * 0.3;

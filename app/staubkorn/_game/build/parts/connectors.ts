@@ -3,7 +3,7 @@ import { TAU } from '../../core/math';
 import type { Kit } from '../kit';
 import { v3 } from '../kit';
 import { circle, roundRect, smoothPath, type Surface } from '../meshBuilder';
-import { glow, S, wire } from '../surfaces';
+import { glow, S, segment, wire } from '../surfaces';
 
 /** Knopfzelle im Halter */
 export function coinCell(k: Kit) {
@@ -224,7 +224,7 @@ export function debugDisplay(k: Kit, slot: number) {
   for (let d = 0; d < 2; d++)
     for (let s = 0; s < 7; s++) {
       const [x, z, w, h] = SEG[s];
-      m.at((d - 0.5) * 0.56 + x - z * 0.12, 0, z, () => m.use(glow(0xff5a36, slot + d * 7 + s, 2.6)).box(w, 0.006, h, { y: 0.347, bevel: 0.002 }));
+      m.at((d - 0.5) * 0.56 + x - z * 0.12, 0, z, () => m.use(segment(slot + d * 7 + s)).box(w, 0.006, h, { y: 0.347, bevel: 0.002 }));
     }
   k.art.rectLine(0, 0, 1.38, 0.96, 0.016);
   k.art.text('SAUBER %', 0, -0.57, 0.11, { weight: 700 });

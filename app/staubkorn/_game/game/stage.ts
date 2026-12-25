@@ -26,6 +26,7 @@ export class Stage {
   readonly bunnies: Bunnies;
   readonly wind: Wind;
   readonly rotors: THREE.Mesh[] = [];
+  readonly movers: THREE.Mesh[] = [];
   readonly frame: Frame;
   private readonly trash: { dispose(): void }[] = [];
   /** Netze, die ein Guckloch bekommen können */
@@ -89,6 +90,11 @@ export class Stage {
       const r = add(f.rotor, plain.set, true, `Rotor ${f.id}`);
       r.matrixAutoUpdate = true;
       this.rotors.push(r);
+    }
+    for (const v of content.movers ?? []) {
+      const r = add(v.geo, plain.set, true, `Schlitten ${v.machine}`);
+      r.matrixAutoUpdate = true;
+      this.movers.push(r);
     }
     for (const p of content.panes) {
       const pane = add(new THREE.PlaneGeometry(p.w, p.h), makePaneMaterial(sh, this.paneFade), false, 'Glasscheibe');

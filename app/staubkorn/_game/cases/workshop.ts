@@ -9,7 +9,7 @@ import type { Contact } from '../render/contacts';
 /** Staub hält auf der Werkbank kaum: Hier wird gearbeitet */
 const CLEAN = 0.12;
 const oak = (color: number): Surface => ({ color, rough: 0.46, metal: 0, bump: 0.35, pattern: 'wood', dust: CLEAN });
-const plain = (color: number, rough: number, metal = 0): Surface => ({ color, rough, metal, bump: 0.12, pattern: 'smooth', dust: CLEAN });
+export const plain = (color: number, rough: number, metal = 0): Surface => ({ color, rough, metal, bump: 0.12, pattern: 'smooth', dust: CLEAN });
 const YELLOW = plain(0xf0b414, 0.38), INK = plain(0x17181b, 0.5);
 
 /** Schleier der Werkbank in `uVeil`: derselbe wie der auf den Glasscheiben */
@@ -77,7 +77,7 @@ export const towerDecor: Decor = (m, labels, fine, put, top) => {
 };
 
 /** Feinmechanik-Schraubendreher, liegt entlang x */
-function screwdriver(m: MeshBuilder, fine: boolean, size = 1) {
+export function screwdriver(m: MeshBuilder, fine: boolean, size = 1) {
   const seg = fine ? 28 : 16, r = 0.62 * size;
   m.at(0, r, 0, () => {
     m.use(INK).lathe([[0, 0], [r * 0.8, 0.05], [r, 0.4], [r * 0.94, 2.2], [r * 0.78, 3.4], [r, 5], [r * 0.98, 7.4], [r * 0.6, 8.2], [0, 8.24]].map(([a, b]): P2 => [a, b * size]), seg);

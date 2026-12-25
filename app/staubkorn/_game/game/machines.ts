@@ -2,7 +2,7 @@ import type { CaseContent, Machine } from '../cases/caseTypes';
 import { BALANCE, MACHINES } from '../config/balance';
 import { clamp01, damp, lerp, makeRng, smoothstep } from '../core/math';
 import { LAMP_SLOTS, type Shared } from '../render/shared';
-import type { FanFx } from './fanFx';
+import type { FanFx, MoverFx } from './fanFx';
 import type { PowerBank } from './power';
 import type { Stage } from './stage';
 
@@ -29,7 +29,7 @@ export class Machines {
   private readonly lamp = Array.from({ length: LAMP_SLOTS }, () => ({ t: 0, v: 0 }));
   private readonly rng = makeRng(23);
 
-  constructor(private readonly stage: Stage, private readonly power: PowerBank, readonly fans: readonly FanFx[]) {}
+  constructor(private readonly stage: Stage, private readonly power: PowerBank, readonly fans: readonly FanFx[], readonly movers: readonly MoverFx[]) {}
 
   get list(): readonly Machine[] {
     return this.stage.content.machines;
@@ -60,6 +60,7 @@ export class Machines {
       f.running = !this.dark;
       if (now) f.speed = Math.abs(f.fan.speed);
     }
+    for (const v of this.movers) if (v.mover.machine === m.id) v.running = !this.dark;
     const spot = this.stage.content.spots.find((s) => s.id === m.id);
     spot?.slots.forEach((slot, i) => (now ? this.power.set(slot, spot.power) : this.power.turnOn(slot, spot.power, 0.15 + i * 0.12)));
     if (m.rgb && now) this.lamp.forEach((l) => (l.t = 9));
@@ -74,6 +75,7 @@ export class Machines {
   blackout(on: boolean) {
     this.dark = on;
     for (const m of this.list) if (this.on.has(m.id)) for (const f of this.fans) if (m.fans.includes(f.fan.id)) f.running = !on;
+    for (const v of this.movers) v.running = !on && this.on.has(v.mover.machine);
     if (!on) this.lamp.forEach((l) => (l.t = 0));
     this.breeze();
   }
@@ -81,6 +83,7 @@ export class Machines {
   update(dt: number, time: number) {
     const { shared, content } = this.stage;
     for (const f of this.fans) f.update(dt);
+    for (const v of this.movers) v.update(dt);
     const on = this.rgb && !this.dark;
     let sum = 0;
     content.lamps.forEach((_, i) => {

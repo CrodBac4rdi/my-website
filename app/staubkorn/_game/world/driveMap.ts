@@ -45,6 +45,9 @@ function distance(mask: Uint8Array, nx: number, nz: number): Float32Array {
   return out;
 }
 
+/** Standhöhen, die `reachable` getrennt betrachtet: Auf einer Rampe reicht der Arm je nach Höhe verschieden weit */
+const BANDS = [0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.6] as const;
+
 /** Wo der Roboter fahren kann: Abstand zur nächsten Stufe oder Bereichskante. */
 export class DriveMap {
   /** Abstand in cm */
@@ -128,8 +131,7 @@ export class DriveMap {
    */
   reachable(from: readonly { x: number; z: number }[], o: { radius: number; rim: number; suction: number; reachUp: number; reach: (top: number) => number }): Uint8Array {
     const { nx, nz, h, cell } = this.field;
-    const dist = distance(this.roam(from, o.radius), nx, nz);
-    const out = new Uint8Array(nx * nz);
+    const seen = this.roam(from, o.radius), out = new Uint8Array(nx * nz);
     const disc = (r: number) => {
       const n = Math.ceil(r / cell), list: [number, number][] = [];
       for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (Math.hypot(i, j) * cell <= r) list.push([i, j]);
@@ -137,24 +139,38 @@ export class DriveMap {
     };
     // jede zweite Zelle als Düsenstellung genügt
     // Vor hohen Teilen hält der Arm etwas Abstand, deshalb zählt nur der innere Saugfleck
-    const rim = disc(o.rim).filter(([i, j]) => (i + j) % 2 === 0), spot = disc(o.suction * 0.74);
-    for (let j = 0; j < nz; j += 2)
-      for (let i = 0; i < nx; i += 2) {
-        const far = dist[j * nx + i] * cell;
-        if (far > 2.1) continue;
-        let top = -10;
-        for (const [a, b] of rim) {
-          const x = i + a, z = j + b;
-          if (x >= 0 && z >= 0 && x < nx && z < nz) top = Math.max(top, h[z * nx + x]);
+    const rim = disc(o.rim + 0.06).filter(([i, j]) => (i + j) % 2 === 0), spot = disc(o.suction * 0.74);
+    // Was die Düse schafft, zählt ab den Rädern: Wer oben auf der Festplatte steht, kommt höher als vom Boden aus.
+    for (let b = 0; b + 1 < BANDS.length; b++) {
+      const low = BANDS[b], high = BANDS[b + 1];
+      let any = false;
+      const stand = seen.map((s, k) => {
+        const on = s && (h[k] >= low || b === 0) && h[k] < high ? 1 : 0;
+        if (on) any = true;
+        return on;
+      });
+      if (!any) continue;
+      const dist = distance(stand, nx, nz);
+      for (let j = 0; j < nz; j += 2)
+        for (let i = 0; i < nx; i += 2) {
+          const far = dist[j * nx + i] * cell;
+          if (far > 2.1) continue;
+          let top = -10;
+          for (const [a, b] of rim) {
+            const x = i + a, z = j + b;
+            if (x >= 0 && z >= 0 && x < nx && z < nz) top = Math.max(top, h[z * nx + x]);
+          }
+          // Es gilt die ungünstigere Kante der Stufe: hinauf von ihrem unteren, hinab von ihrem oberen Rand
+          if (top - low > o.reachUp || far > Math.min(o.reach(top - low), o.reach(top - high))) continue;
+          for (const [a, b] of spot) {
+            const x = i + a, z = j + b;
+            if (x < 0 || z < 0 || x >= nx || z >= nz) continue;
+            // Zu tief unter der Düse kommt nichts mehr an, und auf ein höheres Teil daneben reicht sie nicht
+            const k = z * nx + x, gap = top - h[k];
+            if (gap < 0.9 && gap > -0.1) out[k] = 1;
+          }
         }
-        if (top > o.reachUp || far > o.reach(top)) continue;
-        for (const [a, b] of spot) {
-          const x = i + a, z = j + b;
-          if (x < 0 || z < 0 || x >= nx || z >= nz) continue;
-          const k = z * nx + x;
-          if (top - h[k] < 0.95) out[k] = 1;
-        }
-      }
+    }
     return out;
   }
 }

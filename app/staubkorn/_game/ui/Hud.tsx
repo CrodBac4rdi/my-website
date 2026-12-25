@@ -105,6 +105,12 @@ export function Hud({ session }: { session: Session }) {
       {!busy && !s.open && (
         <>
           <div className={css.tools} data-solid>
+            {s.turbo > 0 && (
+              <div className={cx(css.tool, css.turbo)}>
+                <svg viewBox="0 0 64 64" aria-hidden><circle cx="32" cy="32" r="31" fill="none" stroke="#ffd23f" strokeWidth="2.4" pathLength={1} strokeDasharray="1" style={{ strokeDashoffset: 1 - s.turbo }} /></svg>
+                <span>Turbo</span>
+              </div>
+            )}
             {s.air > 0 && (
               <Button act={() => session.blow()} fast className={css.tool} aria-label="Druckluft">
                 <svg viewBox="0 0 64 64" aria-hidden><circle ref={ring} cx="32" cy="32" r="31" fill="none" stroke="#ffd23f" strokeWidth="2.4" pathLength={1} strokeDasharray="1" /></svg>

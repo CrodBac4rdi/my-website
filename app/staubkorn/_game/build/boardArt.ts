@@ -11,6 +11,8 @@ type M = readonly [number, number, number, number, number, number];
 export interface BoardArtOptions {
   maskOverCopper: number;
   maskOverGlass: number;
+  /** Papieretikett statt Platine: matt, glatt bedruckt, ohne Glasgewebe */
+  paper?: boolean;
 }
 
 const CLEAR = 0.024;
@@ -81,7 +83,7 @@ export class BoardArt {
    * Bündel paralleler Leiterbahnen entlang eines Pfads. `ends`: Durchkontaktierungen
    * am Anfang (a) und/oder Ende (b), versetzt wie im echten Layout.
    */
-  bus(pts: readonly P2[], n: number, o: { w?: number; gap?: number; pair?: number; ends?: '' | 'a' | 'b' | 'ab'; stagger?: number } = {}) {
+  bus(pts: readonly P2[], n: number, o: { w?: number; gap?: number; pair?: number; ends?: '' | 'a' | 'b' | 'ab'; stagger?: number; via?: { r: number; hole: number; open?: boolean } } = {}) {
     const w = o.w ?? 0.018, pitch = w + (o.gap ?? 0.02);
     const dirs = pts.slice(1).map((p, i) => {
       const dx = p[0] - pts[i][0], dz = p[1] - pts[i][1];
@@ -103,13 +105,13 @@ export class BoardArt {
       if (ends.includes('a')) {
         const s = ((k % 3) + 1) * st;
         lane[0] = [lane[0][0] - dirs[0][0] * s, lane[0][1] - dirs[0][1] * s];
-        this.via(lane[0][0], lane[0][1]);
+        this.via(lane[0][0], lane[0][1], o.via);
       }
       if (ends.includes('b')) {
         const s = (((k + 1) % 3) + 1) * st;
         const d = dirs[dirs.length - 1], e = lane[lane.length - 1];
         lane[lane.length - 1] = [e[0] + d[0] * s, e[1] + d[1] * s];
-        this.via(lane[lane.length - 1][0], lane[lane.length - 1][1]);
+        this.via(lane[lane.length - 1][0], lane[lane.length - 1][1], o.via);
       }
       this.trace(lane, w);
     }
@@ -341,6 +343,7 @@ export class BoardArt {
       size: new THREE.Vector2(W, H),
       maskOverCopper: new THREE.Color(this.opt.maskOverCopper),
       maskOverGlass: new THREE.Color(this.opt.maskOverGlass),
+      paper: this.opt.paper ? 1 : 0,
     };
   }
 

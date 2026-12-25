@@ -54,6 +54,9 @@ export class CameraRig {
   readonly target = new THREE.Vector3();
   /** Ohne Fahrten: harter Schnitt in die Totale und zurück */
   still = false;
+  /** 1 = Turbo: Das Bild wird weiter */
+  rush = 0;
+  private rushNow = 0;
   /** Anteil der Totale 0..1 */
   wide = 0;
   private wideGoal = 0;
@@ -117,7 +120,7 @@ export class CameraRig {
   /** Sichtfeld und Abstand passend zum Seitenverhältnis (Hochformat braucht mehr Abstand). */
   private frame(aspect: number) {
     const portrait = smoothstep(1.15, 0.5, aspect);
-    this.camera.fov = 36 + 9 * portrait;
+    this.camera.fov = 36 + 9 * portrait + 7 * this.rushNow;
     return 7.4 + 2.0 * portrait;
   }
 
@@ -138,6 +141,7 @@ export class CameraRig {
     const c = this.camera, { field } = this.content;
     this.yawNow = dampAngle(this.yawNow, this.yaw, 10, dt);
     this.zoomNow = damp(this.zoomNow, this.zoom, 9, dt);
+    this.rushNow = damp(this.rushNow, this.still ? 0 : this.rush, this.rush ? 6 : 2, dt);
     // Beim Etagenwechsel gleitet der Bewegungsraum mit
     for (const k of ['x0', 'x1', 'z0', 'z1', 'y1'] as const) this.room[k] = damp(this.room[k], level.room[k], 5, dt);
     const base = this.frame(c.aspect) * this.zoomNow * (flying ? 1.35 : 1);

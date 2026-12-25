@@ -50,6 +50,8 @@ export interface HudState {
   offer: Offer | null;
   /** Druckluft: Stufe (0 = nicht gekauft) */
   air: number;
+  /** Restzeit des Turbos, 0..1 */
+  turbo: number;
   /** Seilstation in Reichweite: Beschriftung, und ob der Haken da ist */
   rope: { label: string; ready: boolean; price: number } | null;
   finds: readonly [number, number];
@@ -141,7 +143,7 @@ export class HudStore extends Store<HudState> {
 
   constructor(touch: boolean) {
     super({
-      tank: 0, capacity: 1, bank: 0, rate: 0, idle: 0, cleaned: 0, zones: [], parts: [0, 0], goal: null, alarm: null, shop: [], offer: null, air: 0, rope: null,
+      tank: 0, capacity: 1, bank: 0, rate: 0, idle: 0, cleaned: 0, zones: [], parts: [0, 0], goal: null, alarm: null, shop: [], offer: null, air: 0, turbo: 0, rope: null,
       finds: [0, 0], atDock: false, wiping: false, wide: false, done: false, summary: false, open: false, away: null, seconds: 0, earned: 0, toasts: [],
       hints: { drive: true, suck: true, look: true }, touch, saves: true,
     });

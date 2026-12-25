@@ -2,10 +2,10 @@ import type * as THREE from 'three';
 import { TAU } from '../../core/math';
 import { v3 } from '../kit';
 import { drawGlyph, type LabelAtlas } from '../labelAtlas';
-import { circle, MeshBuilder, roundRect, type Surface } from '../meshBuilder';
+import { circle, MeshBuilder, roundRect, type Surface, uvOf } from '../meshBuilder';
 import { S } from '../surfaces';
 
-export type TreasureKind = 'schraube' | 'jumper' | 'scheibe' | 'bolzen' | 'karte' | 'taste' | 'muenze' | 'feder';
+export type TreasureKind = 'schraube' | 'jumper' | 'scheibe' | 'bolzen' | 'karte' | 'taste' | 'muenze' | 'feder' | 'klammer' | 'schluessel' | 'zettel';
 
 const brass: Surface = { ...S.gold, color: 0xd6a954, rough: 0.32 };
 
@@ -68,6 +68,47 @@ export function treasure(kind: TreasureKind, labels: LabelAtlas): THREE.BufferGe
       m.at(-0.12, 0.15, 0, () => m.use(brass).box(0.16, 0.03, 1.1, { bevel: 0.012 }));
       m.at(0.18, 0.15, -0.38, () => m.use(brass).box(0.5, 0.03, 0.14, { bevel: 0.012 }), 0.6);
       break;
+    case 'klammer': {
+      // drei Bögen, wie aus einem Stück Draht gebogen
+      const arc = (cx: number, cz: number, r: number, from: number, to: number) => Array.from({ length: 11 }, (_, i) => {
+        const a = from + ((to - from) * i) / 10;
+        return v3(cx + Math.cos(a) * r, 0.062, cz + Math.sin(a) * r);
+      });
+      m.use({ ...S.steel, rough: 0.24 }).tube([
+        v3(-0.2, 0.062, -0.55), v3(-0.2, 0.062, 0.2), ...arc(0.06, 0.85, 0.26, Math.PI, 0), v3(0.32, 0.075, 0), ...arc(-0.02, -1.05, 0.34, 0, -Math.PI),
+        v3(-0.36, 0.062, 0), ...arc(0.04, 1.1, 0.4, Math.PI, 0), v3(0.44, 0.07, 0.4), v3(0.44, 0.1, -0.3),
+      ], 0.056, 10);
+      break;
+    }
+    case 'schluessel':
+      // runder Rohrschlüssel, wie er einmal in jedem Gehäuse steckte
+      m.use({ ...S.plasticBlack, color: 0x2a2c30 }).extrude(roundRect(1.5, 1.24, 0.5, 8, -0.72, 0), 0.26, { y: 0.04, bevel: 0.07, bottom: true, holes: [circle(0.2, 20, -1.12, 0)] });
+      m.at(0, 0.3, 0, () => {
+        m.use(S.zinc).lathe([[0.3, -0.12], [0.3, 0.12], [0.24, 0.16], [0.24, 0.86], [0.225, 0.88], [0.17, 0.88], [0.165, 0.5]], 28, { crease: 40 });
+        m.at(0.24, 0.62, 0, () => m.use(S.zinc).box(0.12, 0.2, 0.1, { bevel: 0.02 }));
+      }, 0, 0, -Math.PI / 2);
+      break;
+    case 'zettel': {
+      const note = labels.add(260, 230, (g, w, h) => {
+        g.fillStyle = 'rgba(246,220,92,1)';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = g.strokeStyle = 'rgba(30,44,120,0.94)';
+        g.textAlign = 'left';
+        g.font = `600 ${h * 0.2}px "Bradley Hand", "Segoe Print", "Marker Felt", "Comic Sans MS", cursive`;
+        g.rotate(-0.05);
+        g.fillText('Passwort:', w * 0.05, h * 0.4, w * 0.84);
+        g.font = `700 ${h * 0.34}px "Bradley Hand", "Segoe Print", "Marker Felt", "Comic Sans MS", cursive`;
+        g.fillText('1234', w * 0.2, h * 0.8);
+        g.fillRect(w * 0.18, h * 0.87, w * 0.56, h * 0.022);
+      });
+      // eine Kante rollt sich auf
+      const { W, H } = { W: 1.9, H: 1.68 };
+      m.use({ color: 0xf6dc5c, rough: 0.8, metal: 0, bump: 0.15, pattern: 'grain' }).grid(8, 10, (u, v) => {
+        const t = Math.max(0, v - 0.45) / 0.55;
+        return [(u - 0.5) * W, 0.02 + t * t * 0.34 + 0.012 * Math.sin(u * 5), (v - 0.5) * H - t * t * 0.1];
+      }, { uv: uvOf(note) });
+      break;
+    }
     default: {
       const p = Array.from({ length: 90 }, (_, i) => {
         const t = i / 89, a = t * TAU * 7;

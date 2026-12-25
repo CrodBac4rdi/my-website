@@ -2,6 +2,8 @@ import type { LabelAtlas } from '../build/labelAtlas';
 import type { Quality } from '../config/quality';
 import type { CaseContent } from './caseTypes';
 import { buildGlassTower } from './glassTower';
+import { buildOfficeTower } from './officeTower';
+import { officeDecor } from './officeTower/decor';
 import { type Place, towerDecor } from './workshop';
 
 /** Ein PC auf der Werkbank. `build` baut ihn komplett, im Spiel ist immer nur einer davon geladen. */
@@ -18,6 +20,13 @@ export interface CaseInfo {
 
 /** Von links nach rechts */
 export const CASES: readonly CaseInfo[] = [
+  {
+    id: 'buero-tower',
+    name: 'Büro-Tower',
+    hint: 'Flachbandkabel, Diskettenlaufwerk und wenig Platz',
+    place: { x: -96, mat: { x: 1.4, z: 1.4, w: 66, d: 49 }, decor: officeDecor },
+    build: buildOfficeTower,
+  },
   {
     id: 'glas-tower',
     name: 'Glas-Tower',

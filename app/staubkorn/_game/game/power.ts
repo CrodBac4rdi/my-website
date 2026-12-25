@@ -45,12 +45,17 @@ export class PowerBank {
 
 const DIGITS = [0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110, 0b1101101, 0b1111101, 0b0000111, 0b1111111, 0b1101111];
 
+/** Zwei Zeichen in 14 Leuchtsegmenten, je ein Bit pro Segment: oben, rechts oben, rechts unten, unten, links unten, links oben, Mitte */
+export function showGlyphs(out: Float32Array, slot: number, glyphs: readonly number[], bright: number) {
+  glyphs.forEach((g, i) => {
+    for (let s = 0; s < 7; s++) out[slot + i * 7 + s] = (g >> s) & 1 ? bright : 0.02 * Math.min(1, bright);
+  });
+}
+
 /** Schreibt eine zweistellige Zahl in 14 Leuchtsegmente. */
 export function showNumber(out: Float32Array, slot: number, n: number, bright: number) {
   const v = Math.max(0, Math.min(99, Math.round(n)));
-  [Math.floor(v / 10), v % 10].forEach((d, i) => {
-    for (let s = 0; s < 7; s++) out[slot + i * 7 + s] = (DIGITS[d] >> s) & 1 ? bright : 0.02;
-  });
+  showGlyphs(out, slot, [DIGITS[Math.floor(v / 10)], DIGITS[v % 10]], bright);
 }
 
 // Außenrand beider Ziffern im Uhrzeigersinn: oben, rechts, unten, links

@@ -14,6 +14,8 @@ export interface PcbArt {
   /** Lötstopplack über Kupfer / über Glasfaser (linear) */
   maskOverCopper: THREE.Color;
   maskOverGlass: THREE.Color;
+  /** 1 = Papieretikett */
+  paper: number;
 }
 
 const VERT_PARS = /* glsl */ `
@@ -75,6 +77,7 @@ uniform vec4 uArtRect;
 uniform vec2 uArtSize;
 uniform vec3 uMaskCu;
 uniform vec3 uMaskGl;
+uniform float uPaper;
 uniform mat4 uBoard;
 #endif
 varying vec3 vW;
@@ -129,6 +132,9 @@ vec4 skFilm(vec3 z, vec3 n, float hold, int veil){
       vec3 at = vO, an = abs(vOn);
     #endif
     vec2 q = an.y > an.x && an.y > an.z ? at.xz : an.x > an.z ? at.zy : at.xy;
+    // Dicke Schichten liegen nie gleichmäßig: hier ein Haufen, dort scheint das Blech durch
+    float lump = texture2D(uFelt, q * 0.13 + 0.7).a * 0.6 + texture2D(uFelt, q * 0.041 + 0.3).a * 0.4;
+    m *= mix(1.0, smoothstep(0.12, 0.62, lump + 0.12 * uVeil[veil]), up * 0.85);
   #else
     vec3 st = dustState(z.xz + n.xz * 0.03);
     float m = st.x * hold * mix(0.36, 1.0, smoothstep(-0.15, 0.7, n.y));
@@ -142,7 +148,18 @@ vec4 skFilm(vec3 z, vec3 n, float hold, int veil){
   float haze = smoothstep(0.0, 0.22, m) * (0.34 + 0.5 * g.r * f.g * 1.6);
   float cov = 1.0 - (1.0 - mat) * (1.0 - clamp(haze, 0.0, 0.8));
   vec2 nn = (texture2D(uFeltN, q * 0.55).rg - 0.5) * 1.1;
-  return vec4(cov, mix(f.g, g.g, 0.4), nn);
+  float shade = mix(f.g, g.g, 0.4);
+  #ifdef SET
+    // Klumpen und Kuhlen werfen im Streiflicht kleine Schatten: Neigung aus der Änderung von Pixel zu Pixel
+    if (up > 0.02) {
+      vec2 dx = dFdx(q), dy = dFdy(q);
+      float det = dx.x * dy.y - dx.y * dy.x, ex = dFdx(lump), ey = dFdy(lump);
+      vec2 slope = abs(det) < 1e-9 ? vec2(0.0) : vec2(ex * dy.y - ey * dx.y, ey * dx.x - ex * dy.x) / det;
+      nn -= clamp(slope * 0.34, vec2(-0.7), vec2(0.7)) * up;
+      shade += (lump - 0.5) * 0.55 * up;
+    }
+  #endif
+  return vec4(cov, shade, nn);
 }
 `;
 
@@ -213,7 +230,11 @@ const NORMAL_PART = /* glsl */ `
   } else {
     sN = normal - normalMatrix * (sT * sGrad.x + sB * sGrad.y) * faceDirection;
   }
-  normal = normalize(mix(sN, normal, film.x));
+  #ifdef SET
+    normal = normalize(mix(sN, normal - normalMatrix * (sT * film.z + sB * film.w) * faceDirection, film.x));
+  #else
+    normal = normalize(mix(sN, normal, film.x));
+  #endif
 }
 `;
 
@@ -237,16 +258,16 @@ vec2 sGrad = vec2(SH(ax.r) - cu, SH(az.r) - cu) * 0.62
            + vec2(SH(ax.b) - SH(art.b), SH(az.b) - SH(art.b)) * 0.22;
 vec4 a2x = texture2D(uArt2, auv + vec2(atx.x, 0.0) * 1.5), a2z = texture2D(uArt2, auv + vec2(0.0, atx.y) * 1.5);
 sGrad -= vec2(a2x.r - art2.r, a2z.r - art2.r) * 0.9;
-sGrad *= near;
+sGrad *= near * (1.0 - uPaper);
 // Glasgewebe schimmert nur dort durch, wo kein Kupfer liegt
 vec2 wv = sP * vec2(17.0, 13.0);
 float wf = fwidth(wv.x) + fwidth(wv.y);
 float weave = (sin(wv.x * 3.14159) * sin(wv.y * 3.14159) > 0.0 ? abs(sin(wv.x * 3.14159)) : abs(sin(wv.y * 3.14159)));
-weave = mix(weave, 0.64, clamp(wf * 1.4, 0.0, 1.0));
+weave = mix(weave, 0.64, max(uPaper, clamp(wf * 1.4, 0.0, 1.0)));
 vec4 fl = texture2D(uFelt, sP * 0.21);
 vec3 sAlb = mix(uMaskGl * (0.72 + 0.5 * weave), uMaskCu * (0.9 + 0.2 * fl.a), cu);
-float sRough = mix(0.36, 0.30, cu) + 0.10 * (fl.a - 0.5);
-float sMetal = cu * 0.42;
+float sRough = mix(mix(0.36, 0.30, cu), 0.56, uPaper) + 0.10 * (fl.a - 0.5);
+float sMetal = cu * 0.42 * (1.0 - uPaper);
 vec3 metalCol = mix(vec3(0.72, 0.72, 0.73), vec3(0.90, 0.62, 0.25), art2.g);
 sAlb = mix(sAlb, metalCol, ex);
 sMetal = mix(sMetal, 1.0, ex);
@@ -257,7 +278,7 @@ sRough = mix(sRough, 0.62, ink);
 float hole = smoothstep(0.35, 0.95, art2.r);
 sAlb *= 1.0 - 0.82 * hole;
 float sHold = 1.0;
-float sCoat = (1.0 - ex) * (1.0 - ink * 0.7);
+float sCoat = (1.0 - ex) * (1.0 - ink * 0.7) * (1.0 - 0.85 * uPaper);
 vec3 sEmit = vec3(0.0);
 `;
 
@@ -375,6 +396,7 @@ export function makeSurfaceMaterial(
       s.uniforms.uArtSize = { value: o.art.size };
       s.uniforms.uMaskCu = { value: o.art.maskOverCopper };
       s.uniforms.uMaskGl = { value: o.art.maskOverGlass };
+      s.uniforms.uPaper = { value: o.art.paper };
       s.uniforms.uBoard = { value: o.board ?? new THREE.Matrix4() };
     }
     s.vertexShader = defines + s.vertexShader

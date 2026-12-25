@@ -242,6 +242,8 @@ export function makeWaterMaterial(shared: Shared, o: { ground: Ground; fade: { v
         #ifndef STAND
           // Guckloch vor dem Roboter: Die Kamera schaut oft unter einem Rohr hindurch
           if (uFade < 1.0) {
+            // Dicht vor der Linse lösen sich Rohre auf
+            if (mix(smoothstep(1.3, 3.2, distance(vW, cameraPosition)), 1.0, uFade) < skIgn(gl_FragCoord.xy + 17.0)) discard;
             vec3 a = uPeekA.xyz - cameraPosition, p = vW - cameraPosition;
             float la = length(a), z = dot(p, a) / la, d = length(p * (la / max(z, 0.1)) - a);
             float keep = max(smoothstep(0.45, 1.5, d), smoothstep(-0.7, -0.3, z - la));

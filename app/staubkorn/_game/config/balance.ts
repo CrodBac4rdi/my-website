@@ -88,6 +88,8 @@ export const BALANCE = {
     heat: { time: 34, gain: 300, patch: 1.7 },
     /** Lawine: Vorwarnung, Dauer des doppelten Ertrags, Radius */
     fall: { warn: 4, time: 34, gain: 200, r: 3.1 },
+    /** Leck: Wasser in cm³, das in `pour` Sekunden ausläuft; `sip` = so gierig schlürft die Düse */
+    leak: { time: 36, gain: 320, r: 2.0, water: 2.4, pour: 9, sip: 1.5 },
   },
 } as const;
 

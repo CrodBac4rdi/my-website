@@ -105,6 +105,8 @@ export interface Machine {
   gates?: boolean;
   /** Windstärke 0..1, die dazukommt */
   wind?: number;
+  /** Beim Anlaufen fegt ein Luftstoß dieses Rechteck von +x nach −x leer (Karte) */
+  sweep?: Rect;
   /** Auftrag vorher und Meldung danach */
   goal: string;
   done: string;
@@ -191,8 +193,14 @@ export interface CaseContent {
   gates: readonly Spot[];
   /** Taste, die den Roboter kurz beschleunigt, sobald `machine` läuft: Ort (Karte), Radius, Leuchte und erstes von 14 Leuchtsegmenten */
   turbo?: Spot & { r: number; machine: string; lamp: number; display: number };
-  /** Wo Ereignisse zuschlagen können (Karte) */
-  trouble: { short: readonly (Spot & { name: string })[]; heat: readonly (Spot & { name: string })[]; fall: readonly Spot[] };
+  /**
+   * Wo Ereignisse zuschlagen können (Karte). Ein Leck tropft aus der Höhe `y` über dem Boden der Ebene, sobald in Rohr `run`
+   * Wasser steht (Index in `loop.sections`)
+   */
+  trouble: {
+    short: readonly (Spot & { name: string })[]; heat: readonly (Spot & { name: string })[]; fall: readonly Spot[];
+    leak?: readonly (Spot & { name: string; y: number; run: number })[];
+  };
   treasures: readonly Treasure[];
   /** x, z, Radius; `stuck` = klemmt fest, bis ein Luftstoß sie löst */
   bunnies: readonly { x: number; z: number; r: number; stuck?: boolean; y?: number }[];

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BALANCE } from '../config/balance';
 import { clamp, clamp01, lerp, Noise2, smoothstep } from '../core/math';
-import { HEIGHT_MAX, type Heightfield } from '../world/heightfield';
+import { HEIGHT_MAX, type Heightfield, type Rect } from '../world/heightfield';
 
 export interface SuckResult {
   /** abgesaugte Menge in mg */
@@ -295,23 +295,28 @@ export class DustField {
     return sum * this.field.cell * this.field.cell * BALANCE.dust.mgPerCm2;
   }
 
-  /** Druckwelle: Alles, was `reached` meldet, verliert seinen Staub, auch unerreichbare Ecken. `zone` 0 = überall */
-  blowOff(reached: (x: number, z: number) => boolean, factor: number, zone = 0) {
+  /** Druckwelle: Alles, was `reached` meldet, verliert seinen Staub, auch unerreichbare Ecken. `zone` 0 = überall, `within` = höchstens hier. Gibt mg zurück */
+  blowOff(reached: (x: number, z: number) => boolean, factor: number, zone = 0, within: Rect | null = null) {
     const { rect, cell, zone: zones } = this.field, { nx, nz } = this;
+    let sum = 0;
     for (let t = 0; t < this.tileMass.length; t++) {
       if (this.tileMass[t] <= 1e-3) continue;
       const n = Math.round(TILE / cell), i0 = (t % this.tilesX) * n, j0 = Math.floor(t / this.tilesX) * n;
       const i1 = Math.min(nx, i0 + n), j1 = Math.min(nz, j0 + n);
+      if (within && (rect.x0 + i0 * cell > within.x1 || rect.x0 + i1 * cell < within.x0 || rect.z0 + j0 * cell > within.z1 || rect.z0 + j1 * cell < within.z0)) continue;
       let hit = false;
       for (let j = j0; j < j1; j++)
         for (let i = i0; i < i1; i++) {
           const k = j * nx + i, m = this.mass[k];
           if (m === 0 || (zone && zones[k] !== zone) || !reached(rect.x0 + (i + 0.5) * cell, rect.z0 + (j + 0.5) * cell)) continue;
-          this.put(k, m * factor < 0.02 ? 0 : m * factor);
+          const next = m * factor < 0.02 ? 0 : m * factor;
+          this.put(k, next);
+          sum += m - next;
           hit = true;
         }
       if (hit) this.touch(i0, j0, i1 - 1, j1 - 1);
     }
+    return sum * cell * cell * BALANCE.dust.mgPerCm2;
   }
 
   /** Geändertes Rechteck merken. Nahe Rechtecke verschmelzen, weit entfernte Helfer behalten ihr eigenes. */

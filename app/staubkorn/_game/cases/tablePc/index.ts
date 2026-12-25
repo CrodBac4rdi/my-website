@@ -7,7 +7,7 @@ import { Levels } from '../../world/levels';
 import type { Room, RoomBox } from '../../world/roomLight';
 import type { AirTarget, Anchor, CaseContent, Machine, V3 } from '../caseTypes';
 import { buildLoop } from './loop';
-import { BOARD, CARD, CPU, FLOOR, HUB_AT, INTAKE, LAMP, MAP, PSU, RAD, REGION, ROPE, SLOT, START, TOWER, VEIL, ZONE } from './plan';
+import { BOARD, CARD, CPU, FLOOR, HUB_AT, INTAKE, LAMP, LANE_Z, MAP, PSU, RAD, REGION, ROPE, SLOT, START, TOWER, VEIL, ZONE } from './plan';
 import { buildGround } from './play';
 import { BODY, buildShell } from './shell';
 
@@ -68,7 +68,7 @@ const TREASURES: readonly (readonly [TreasureKind, string, number, number, numbe
 /** Reihenfolge = Vorschlag für den nächsten Auftrag */
 const MACHINES: readonly Machine[] = [
   { id: 'pump', by: { region: REGION.pump }, fans: [], veil: VEIL.tower, at: { x: TOWER.x, z: TOWER.z + 4.4 }, goal: 'Saug rund um die Pumpe frei', done: 'Wasser marsch! Die Pumpe läuft' },
-  { id: 'hub', by: { region: REGION.hub }, fans: ['zuluft'], rgb: true, wind: 0.8, at: HUB_AT, goal: 'Saug die Lüfterplatine ab', done: 'Der Lüfter fegt seine Bahn frei' },
+  { id: 'hub', by: { region: REGION.hub }, fans: ['zuluft'], rgb: true, wind: 0.8, sweep: { x0: -0.2, z0: -12.6, x1: 25, z1: LANE_Z }, at: HUB_AT, goal: 'Saug die Lüfterplatine ab', done: 'Der Lüfter fegt seine Bahn frei' },
   { id: 'cpu', by: { region: REGION.cpu }, fans: [], veil: VEIL.cpu, at: { x: CPU.x, z: CPU.z + 3.4 }, goal: 'Saug rund um den Prozessor', done: 'Der Prozessor läuft wieder' },
   { id: 'ssd', by: { region: REGION.ssd }, fans: [], at: { x: -15.5, z: 6.6 }, goal: 'Saug die SSD unter dem Riserband ab', done: 'Die SSD ist wieder da' },
   { id: 'gpu', by: { zone: ZONE.card }, fans: [], veil: VEIL.card, at: { x: -5.4, z: 16.4 }, goal: 'Saug die Grafikkarte ab', done: 'Die Grafikkarte läuft wieder' },
@@ -145,6 +145,10 @@ export function buildTablePc(q: Quality, maxAnisotropy: number, extraLabels: (la
     trouble: {
       short: [{ ...HUB_AT, name: 'Lüfterplatine' }, { x: -3.6, z: -10.9, name: 'Anzeige' }, { x: -11.2, z: 2.0, name: 'Hauptplatine' }, { x: -3.0, z: 5.2, name: 'Anschlüsse' }],
       heat: [{ x: CPU.x, z: CPU.z + 3.4, name: 'Prozessor' }, { x: -15.5, z: 6.6, name: 'SSD' }, { x: -5.2, z: 16.0, name: 'Grafikkarte' }],
+      leak: [
+        { x: 12.7, z: 1.9, y: 2.0, run: 3, name: 'Wasserturm' }, { x: 3.6, z: 2.1, y: 7.3, run: 0, name: 'Pumpe' },
+        { x: -12.6, z: -0.9, y: 2.5, run: 0, name: 'Prozessor' }, { x: -13.6, z: 13.4, y: 3.0, run: 1, name: 'Grafikkarte' },
+      ],
       fall: [{ x: 5.4, z: 12.6 }, { x: 18.6, z: 9.4 }, { x: 11.2, z: -7.4 }, { x: 20.4, z: -1.6 }, { x: 11.4, z: 17.2 }],
     },
     treasures,

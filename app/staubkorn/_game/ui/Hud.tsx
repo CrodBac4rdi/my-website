@@ -21,6 +21,7 @@ function Tank({ tank, capacity }: { tank: number; capacity: number }) {
 const ALARM: Record<Alarm['kind'], { name: string; todo: string; late: string }> = {
   short: { name: 'Kurzschluss', todo: 'Staub von der Stelle saugen, sonst fällt der Strom aus', late: 'Kein Strom, kein Ertrag. Saug die Stelle frei' },
   heat: { name: 'Hitzestau', todo: 'Staubmatte absaugen oder wegpusten, der Ertrag ist halbiert', late: 'Fast kein Ertrag mehr. Mach die Stelle frei' },
+  leak: { name: 'Leck', todo: 'Saug das Wasser auf, bevor es an den Strom kommt', late: 'Kein Strom, kein Ertrag. Saug das Wasser auf' },
   fall: { name: 'Staublawine', todo: 'Hier zählt jetzt jeder Staub doppelt', late: '' },
 };
 

@@ -20,8 +20,8 @@ export interface Puff {
   /** Luftwiderstand 1/s und Schwerkraft cm/s² */
   drag?: number;
   fall?: number;
-  /** 0 = Staubwolke, 1 = Druckluft, 2 = Rauch, 3 = Funke, 4 = Glitzern */
-  kind: 0 | 1 | 2 | 3 | 4;
+  /** 0 = Staubwolke, 1 = Druckluft, 2 = Rauch, 3 = Funke, 4 = Glitzern, 5 = Wassertropfen */
+  kind: 0 | 1 | 2 | 3 | 4 | 5;
 }
 
 /**
@@ -83,6 +83,11 @@ export class Puffs {
             vec2 d = (viewMatrix * vec4(v, 0.0)).xy; float l = length(d);
             d = l > 1e-3 ? d / l : vec2(0.0, 1.0);
             q = d * q.y * (size + l * 0.012) + vec2(-d.y, d.x) * q.x * size * 0.34;
+          } else if (kind > 4.5) {
+            // Tropfen: Kugel, im Flug etwas gestreckt
+            vec2 d = (viewMatrix * vec4(v, 0.0)).xy; float l = length(d), s = min(l * 0.012, 0.35);
+            d = l > 1e-3 ? d / l : vec2(0.0, 1.0);
+            q = (q + d * dot(q, d) * s) * size;
           } else {
             float r = seed * 6.28 + age * (seed - 0.5) * 1.4;
             q = mat2(cos(r), sin(r), -sin(r), cos(r)) * q * size;
@@ -90,7 +95,10 @@ export class Puffs {
           mv.xy += q;
           gl_Position = projectionMatrix * mv;
           float fade = smoothstep(0.0, 0.10, k) * (1.0 - k) * (1.0 - k * 0.4);
-          if (kind > 2.5) {
+          if (kind > 4.5) {
+            vec4 room = roomAt(p);
+            vCol = vec4(envDiffuse(vec3(0.0, 1.0, 0.0)) * room.a + room.rgb + glowLight(p, vec3(0.0, 1.0, 0.0), 0.9), keyShadow1(p));
+          } else if (kind > 2.5) {
             vec3 hot = kind < 3.5 ? mix(vec3(9.0, 13.0, 20.0), vec3(14.0, 5.5, 1.2), smoothstep(0.0, 0.5, k)) : vec3(9.0, 7.6, 4.6) * (0.5 + 0.5 * sin(age * 20.0 + seed * 30.0));
             vCol = vec4(hot * (1.0 - k), 0.0);
           } else {
@@ -104,11 +112,20 @@ export class Puffs {
           }
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uFelt;
+        uniform sampler2D uFelt; uniform vec3 uKeyDir; uniform vec3 uKeyCol;
         varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vSeed;
         void main(){
           float r = length(vQ);
           if (r > 1.0) discard;
+          if (vKind > 4.5) {
+            // Eine Kugel aus Wasser: Glanzpunkt zur Sonne hin, gegenüber sammelt sich ihr Licht, der Rand ist dunkel
+            vec3 n = vec3(vQ, sqrt(1.0 - r * r)), l = (viewMatrix * vec4(uKeyDir, 0.0)).xyz;
+            float back = pow(clamp(dot(normalize(vec3(-l.xy, 0.55)), n), 0.0, 1.0), 5.0), rim = smoothstep(0.45, 0.98, r);
+            vec3 c = vec3(0.10, 0.42, 0.40) * vCol.rgb * (1.0 - 0.6 * rim) + uKeyCol * vCol.a * (vec3(0.16, 0.62, 0.58) * back + 7.0 * pow(clamp(dot(n, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0, 1.0), 260.0));
+            float a = (0.5 + 0.4 * rim) * smoothstep(1.0, 0.9, r);
+            gl_FragColor = vec4(min(c, vec3(14.0)) * smoothstep(1.0, 0.9, r), a);
+            return;
+          }
           if (vKind > 2.5) {
             float a = vKind < 3.5 ? (1.0 - r) * (1.0 - r) : pow(max(0.0, 1.0 - abs(vQ.x) * 5.0), 2.0) * (1.0 - r) + pow(max(0.0, 1.0 - abs(vQ.y) * 5.0), 2.0) * (1.0 - r);
             gl_FragColor = vec4(vCol.rgb * a, 0.0);
@@ -152,6 +169,15 @@ export class Puffs {
     for (let i = 0; i < n; i++) {
       const a = rng() * Math.PI * 2, s = rng.range(2, 11);
       this.add({ kind: 3, x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: rng.range(4, 15), life: rng.range(0.25, 0.7), size: rng.range(0.02, 0.045), drag: 1.2, fall: 34, wait: rng() * 0.06 }, time, floor);
+    }
+  }
+
+  /** Spritzer: kleine Tropfen fliegen hoch und fallen zurück (Welt) */
+  splash(x: number, y: number, z: number, n: number, power: number, time: number, floor: number, wait = 0) {
+    const { rng } = this;
+    for (let i = 0; i < n; i++) {
+      const a = rng() * Math.PI * 2, s = rng.range(0.5, 1.6) * power, up = rng.range(3, 6.5) * power, fall = 34;
+      this.add({ kind: 5, x, y: y + 0.02, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: up, life: (2 * up) / fall, size: rng.range(0.025, 0.055), fall, wait: wait + rng() * 0.03 }, time, floor);
     }
   }
 

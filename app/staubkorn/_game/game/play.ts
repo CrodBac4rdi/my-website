@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CaseContent, Machine } from '../cases/caseTypes';
 import { AIRED, BALANCE, LOOPS, MACHINES, UPGRADES, type UpgradeId } from '../config/balance';
-import { clamp01, damp, makeRng, smoothstep } from '../core/math';
+import { clamp01, damp, makeRng, Noise2, smoothstep } from '../core/math';
 import { Marks } from '../fx/marks';
 import { Puffs } from '../fx/puffs';
 import { JarFill } from '../dust/jarFill';
@@ -11,6 +11,7 @@ import { DOG_NAME, MiniKit, type MiniGeometry } from '../robot/minis';
 import { ROPE, type RobotGeometry } from '../robot/model';
 import { armReach, RIM, Robot, type RobotInput } from '../robot/robot';
 import { DriveMap } from '../world/driveMap';
+import type { Rect } from '../world/heightfield';
 import type { Level } from '../world/levels';
 import { Nav } from '../world/nav';
 import { Air, bunch, bunnyRadius } from './air';
@@ -41,6 +42,7 @@ const TROUBLE: Record<TroubleKind, { late: string; done: string; over: string }>
   short: { late: 'Stromausfall! Saug die Stelle frei', done: 'Kurzschluss behoben', over: 'Der Strom ist wieder da' },
   heat: { late: 'Überhitzt! Der Ertrag bricht ein', done: 'Hitze zieht ab', over: 'Die Hitze hat sich verzogen' },
   fall: { late: '', done: 'Lawine weggeräumt', over: 'Die Lawine ist vorbei' },
+  leak: { late: 'Wasser am Strom! Saug die Pfütze auf', done: 'Leck trockengelegt', over: 'Die Pfütze ist verdunstet' },
 };
 
 /** Was das Spiel von Kamera und Bild möchte */
@@ -69,6 +71,14 @@ interface Wave {
   x: number;
   z: number;
   r: number;
+}
+
+/** Luftstoß eines anlaufenden Lüfters: fegt sein Rechteck von +x nach −x leer */
+interface Gust {
+  rect: Rect;
+  x: number;
+  wait: number;
+  mg: number;
 }
 
 /** Spielregeln eines Cases: Saugen, Ertrag, Ausbau, Maschinen, Helfer, Ereignisse, Finale. */
@@ -105,13 +115,16 @@ export class Play {
   private readonly field: Field;
   private readonly kit: MiniKit;
   private readonly waves: Wave[] = [];
+  private readonly gusts: Gust[] = [];
   private readonly loose: { m: Machine; t: number }[] = [];
   private readonly rng = makeRng(4711);
+  private readonly noise = new Noise2(4712);
   private readonly prevNozzle = new THREE.Vector3();
   private readonly jar: THREE.Mesh;
   private readonly tether: THREE.Mesh;
   private readonly trash: { dispose(): void }[] = [];
   private tuftDebt = 0;
+  private wade = 0;
   private slow = 0;
   private wow = 0;
   private happy = 0;
@@ -144,7 +157,7 @@ export class Play {
     this.finds = new Finds(stage, stage.setMaterial);
     this.puffs = new Puffs(shared, q.name === 'low' ? 150 : 320);
     this.air = new Air(stage, this.puffs);
-    this.troubles = new Troubles(stage, this.puffs, this.marks);
+    this.troubles = new Troubles(stage, this.puffs, this.marks, (run) => !!this.loop && this.loop.front[run] >= this.loop.loop.sections[run].length);
     this.kit = new MiniKit(shared, geo.minis, q.clearcoat);
     this.field = { stage, map: this.map, nav: this.nav, ropes: this.ropes, player: this.robot.pos, closed: (x, z) => this.blocked(x, z) };
     this.helpers = new Helpers(this.field, this.kit);
@@ -166,7 +179,7 @@ export class Play {
     this.tether.castShadow = true;
 
     scene.add(this.robot.root, shell, this.jar, this.tether, this.ropes.group, this.finds.group, this.helpers.group, this.puffs.mesh, this.marks.mesh, ...fans.map((f) => f.disc));
-    this.trash.push(glass, shell.geometry, fill, this.tether.geometry, this.robot, this.ropes, this.finds, this.puffs, this.marks, this.helpers, this.kit, ...fans);
+    this.trash.push(glass, shell.geometry, fill, this.tether.geometry, this.robot, this.ropes, this.finds, this.puffs, this.marks, this.troubles, this.helpers, this.kit, ...fans);
     this.robot.place(content.start.x, content.start.z, content.start.yaw, content.field.at(content.start.x, content.start.z));
     this.prevNozzle.copy(this.robot.nozzle);
     this.equip();
@@ -237,6 +250,8 @@ export class Play {
       },
     });
     this.trouble(dt);
+    this.troubles.flood(dt, time);
+    this.splash(dt);
     this.revive(dt);
     this.sweep(dt);
     this.finds.update(dt, time, this.home, (f) => this.discover(f));
@@ -276,6 +291,7 @@ export class Play {
         extra += mg * this.troubles.bonus(x, z);
       }
       if (!full) strands.suck(n.x, n.z, R * near, time);
+      this.sip(dt, n, R, eco.power * boost * robot.suction * near);
       // Flusen fliegen sichtbar aus dem Randbereich in den Trichter
       this.tuftDebt += dt * 85 * pull * near;
       while (this.tuftDebt > 1) {
@@ -309,6 +325,31 @@ export class Play {
         this.pop(`+${Math.round(mg * this.host.gain())}`, this.home);
       },
     });
+  }
+
+  /** Pfütze aufschlürfen: Das Wasser strömt zur Düse und fliegt in dicken Tropfen hinein. Dafür braucht es keinen Platz im Tank */
+  private sip(dt: number, n: THREE.Vector3, r: number, power: number) {
+    const { troubles, puffs, rng, content, time } = this, sip = BALANCE.event.leak.sip, got = troubles.sip(n.x, n.z, r * 1.25, 1 - Math.exp(-power * sip * dt));
+    if (got <= 0) return;
+    const w = content.levels.toWorld(this.a.copy(n));
+    for (let k = Math.min(3, got * 60 + dt * 14); k > 0; k--) {
+      if (rng() > k) continue;
+      const a = rng() * Math.PI * 2, d = r * rng.range(0.5, 1.3), life = rng.range(0.1, 0.2), dx = Math.cos(a) * d, dz = Math.sin(a) * d, y = content.field.at(n.x, n.z) + 0.1 - n.y;
+      puffs.add({ kind: 5, x: w.x + dx, y: w.y + y, z: w.z + dz, vx: -dx / life, vy: (0.16 - y) / life, vz: -dz / life, life, size: rng.range(0.03, 0.075), grow: 0.6 }, time);
+    }
+    if (rng() < dt * 9) troubles.puddle!.stir(n.x + rng.range(-0.2, 0.2), n.z + rng.range(-0.2, 0.2), 0.34, time);
+    if (rng() < dt * 7) this.robot.gulp(0.01);
+  }
+
+  /** Räder im Wasser: Wellen und Spritzer */
+  private splash(dt: number) {
+    const { robot, puffs, home, time, troubles: { puddle } } = this;
+    if (!puddle || robot.flying || Math.abs(robot.speed) < 0.6 || puddle.at(robot.pos.x, robot.pos.z) < 0.04) return;
+    this.wade += dt * Math.abs(robot.speed);
+    if (this.wade < 0.75) return;
+    this.wade = 0;
+    puddle.stir(robot.pos.x, robot.pos.z, 0.3, time);
+    puffs.splash(home.x, home.y + 0.1, home.z, 3, 0.7 + 0.1 * Math.abs(robot.speed), time, home.y);
   }
 
   private pop(text: string, at: THREE.Vector3) {
@@ -469,6 +510,7 @@ export class Play {
     this.happy = 2.2;
     if ('region' in m.by) stage.tufts.burst(x, y + 0.1, z, 1.2, time + 0.5, 34);
     if (m.rgb) this.host.glance(3.4);
+    if (m.sweep) this.gusts.push({ rect: m.sweep, x: m.sweep.x1 + 1, wait: 1.1, mg: 0 });
     if (m.gates) {
       // Der Luftstoß löst, was in den Durchfahrten klemmt
       for (const g of this.content.gates) {
@@ -507,6 +549,8 @@ export class Play {
       if (w.r > 44) this.waves.splice(i, 1);
     }
 
+    this.gust(dt);
+
     // Kulisse: Der Schleier an der Wand folgt dem Fortschritt, am Ende verschwindet alles
     const v = shared.uVeil.value, over = this.finale > 1.2;
     v[0] = Math.min(v[0], damp(v[0], over ? 0 : 1 - 0.75 * dust.cleaned, over ? 1.6 : 0.6, dt));
@@ -532,6 +576,42 @@ export class Play {
     }
   }
 
+  /** Ein Lüfter läuft an und fegt seine Bahn: vorn weg eine Wand aus Staub, liegen bleibt nur, was im Windschatten steckt */
+  private gust(dt: number) {
+    const { stage: { dust, strands, tufts, bunnies }, content: { field, levels }, rng, time, puffs, noise } = this;
+    for (let i = this.gusts.length - 1; i >= 0; i--) {
+      const g = this.gusts[i], { rect: r } = g;
+      if ((g.wait -= dt) > 0) continue;
+      g.x -= dt * 13;
+      const front = (z: number) => g.x + Math.sin(z * 0.9 + g.x * 0.2) * 0.9 + Math.sin(z * 2.3) * 0.35;
+      const hit = (x: number, z: number) => {
+        if (z < r.z0 || z > r.z1 || x < r.x0 || x > r.x1 || x < front(z)) return false;
+        // Zum Rand der Bahn hin und in Schwaden bleibt etwas liegen
+        const lazy = noise.fbm(x * 0.34, z * 0.8, 3) * 0.9 + noise.get(x * 2.1, z * 2.6) * 0.16;
+        if ((r.z1 - z) * 0.42 + lazy < 0.35 || lazy < -0.27) return false;
+        const h = field.at(x, z) + 0.28;
+        return !(field.at(x + 0.45, z) > h || field.at(x + 0.95, z) > h + 0.2 || field.at(x + 1.6, z) > h + 0.5);
+      };
+      g.mg += dust.blowOff(hit, Math.exp(-dt * 10), 0, { ...r, x0: g.x - 1.5, x1: Math.min(r.x1, g.x + 7) });
+      strands.clear(hit, time, true);
+      bunnies.blast(g.x, (r.z0 + r.z1) / 2, (r.z1 - r.z0) / 2, dt * 60, { x: -1, z: 0 });
+      for (let n = dt * 210; n > 0; n--) {
+        if (rng() > n) continue;
+        const z = rng.range(r.z0, r.z1), x = front(z);
+        if (!field.inside(x, z) || x < r.x0) continue;
+        if (dust.initialAt(x, z) > 0.15) tufts.fling(x, field.at(x, z) + 0.05, z, -1, rng.range(-0.3, 0.3), time);
+        if (rng() > 0.6) continue;
+        const w = levels.toWorld(this.a.set(x, field.at(x, z), z));
+        puffs.add({ kind: 0, x: w.x, y: w.y + rng.range(0.1, 0.9), z: w.z, vx: -rng.range(5, 11), vy: rng.range(0.3, 2.2), vz: rng.range(-0.8, 0.8), life: rng.range(0.8, 1.9), size: rng.range(0.7, 1.5), grow: 2.4, drag: 1.1 }, time, w.y);
+      }
+      this.host.shake(0.004);
+      if (g.x > r.x0 - 1) continue;
+      this.gusts.splice(i, 1);
+      // Was der Wind mitnahm, kugelt sich am Ende der Bahn zusammen
+      this.scatter(Math.min(g.mg * 0.45, 420), r.x0 + 1.6, (r.z0 + r.z1) / 2, -0.4, rng.range(-0.6, 0.6));
+    }
+  }
+
   /** So lange läuft das Finale ungestört */
   get showtime() {
     return this.finale > 0 && this.finale < FINALE;
@@ -550,7 +630,7 @@ export class Play {
       },
       late: (e) => {
         this.host.hud.toast(TROUBLE[e.kind].late);
-        if (e.kind === 'short') machines.blackout(true);
+        if (e.kind === 'short' || e.kind === 'leak') machines.blackout(true);
       },
       done: (e, inTime) => this.calm(e, inTime),
       over: (e) => {

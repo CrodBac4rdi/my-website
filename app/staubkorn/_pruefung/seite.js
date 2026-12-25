@@ -221,7 +221,14 @@
         wechsle('alarm');
         // Auf derselben Etage findet er selbst eine Stelle, von der aus der Arm reicht
         const da = p.nav.areaAt(q.x, q.z) === p.nav.areaAt(t.x, t.z);
-        if (da || reise(t.x, t.z, t.r + 0.9)) {
+        const nass = t.kind === 'leak' && da && p.troubles.puddle.wettest(q.x, q.z);
+        if (nass) {
+          // Pfütze: dahin, wo das meiste Wasser steht
+          if (Math.hypot(nass.x - q.x, nass.z - q.z) > 1.5) reise(nass.x, nass.z, 1.4);
+          else weg = [];
+          sog = true;
+          aim = nass;
+        } else if (da || reise(t.x, t.z, t.r + 0.9)) {
           if (t.kind === 'heat' && eco.level.air && p.air.wait <= 0 && Math.hypot(t.x - q.x, t.z - q.z) < 2.4) p.blow();
           los = putzen(dt, (x, z) => Math.hypot(x - t.x, z - t.z) < t.r);
         }
@@ -309,6 +316,7 @@
   const stoerungen = () => {
     const g = spiel(), p = g.play, { content, bunnies } = g.stage, alle = { ...content.trouble }, liste = [];
     kauf({ suction: 1, tank: 4, hook: 1 });
+    p.loop?.settle(() => true);
     putz(0.15);
     for (const b of bunnies.list) if (b.stuck) b.alive = false;
     const a = pilot(), oben = (z) => content.levels.at(z).id;
@@ -316,7 +324,7 @@
       for (const s of alle[art]) {
         const start = [content.start, ...content.anchors.map((o) => o.b)].find((o) => oben(o.z) === oben(s.z));
         setz(start.x, start.z);
-        content.trouble = { short: [], heat: [], fall: [], [art]: [s] };
+        content.trouble = { short: [], heat: [], fall: [], leak: [], [art]: [s] };
         p.troubles.now = null;
         p.troubles.begin(art, () => true, { x: 1e3, z: 1e3 });
         const t0 = g.time, t = p.troubles.now;

@@ -19,7 +19,7 @@ export interface Offer {
 }
 
 export interface Alarm {
-  kind: 'short' | 'heat' | 'fall';
+  kind: 'short' | 'heat' | 'fall' | 'leak';
   phase: 'warnt' | 'läuft' | 'zuSpaet';
   place: string;
   /** Sekunden, gerundet */

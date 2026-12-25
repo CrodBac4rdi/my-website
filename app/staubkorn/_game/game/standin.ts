@@ -5,8 +5,10 @@ import { makeContacts } from '../render/contacts';
 import { makePaneMaterial } from '../render/glass';
 import { branchShared, type Shared } from '../render/shared';
 import { makeSurfaceMaterial } from '../render/surface';
+import { makeWaterMaterial } from '../render/water';
 import { bakeRoom } from '../world/roomLight';
 import { FanFx, MoverFx } from './fanFx';
+import { WaterLoop } from './loop';
 import { paintLamps } from './machines';
 import { showNumber } from './power';
 import type { SaveData } from './save';
@@ -15,7 +17,7 @@ import { showTurbo } from './turbo';
 
 /** Das hat jeder PC für sich: Staub, Leuchten, Raumlicht, Etiketten und seinen Platz */
 const OWN = [
-  'uWipe', 'uLevel', 'uVeil', 'uPower', 'uLamp', 'uLampB', 'uRing', 'uRingAx', 'uRingCol', 'uRings',
+  'uWipe', 'uLevel', 'uVeil', 'uFlow', 'uPool', 'uPower', 'uLamp', 'uLampB', 'uRing', 'uRingAx', 'uRingCol', 'uRings',
   'uRoomA', 'uRoomB', 'uRoomMin', 'uRoomInv', 'uRoomOn', 'uLabel', 'uHome', 'uInMin', 'uInMax',
 ] as const satisfies readonly (keyof Shared)[];
 
@@ -37,6 +39,8 @@ export class StandIn {
   private clean = 0;
   private readonly fans: FanFx[];
   private readonly movers: MoverFx[];
+  private readonly loop: WaterLoop | null;
+  private readonly on = new Set<string>();
   private readonly pivot: THREE.Vector3;
   private readonly m = new THREE.Matrix4();
   private readonly trash: { dispose(): void }[] = [];
@@ -73,7 +77,19 @@ export class StandIn {
         const { art, matrix } = p.board!, mat = makeSurfaceMaterial(sh, 'pcb', { clearcoat: q.clearcoat, art, board: matrix, set: true });
         add(p.geo, mat, p.cast, p.fixed);
         this.trash.push(mat, art.art, art.aux);
+      } else if (p.kind === 'acryl') {
+        const channel = p.channel!, mat = makeSurfaceMaterial(sh, 'acryl', { clearcoat: false, channel, set: true });
+        add(p.geo, mat, p.cast, p.fixed);
+        this.trash.push(mat, channel.map);
       } else add(p.geo, surface, p.cast, p.fixed);
+    }
+    this.loop = content.loop ? new WaterLoop(sh, content.loop) : null;
+    if (content.loop) {
+      const mat = makeWaterMaterial(sh, { ground: content.loop.ground, fade: { value: 1 }, stand: true });
+      const water = add(content.loop.geo, mat, false);
+      water.renderOrder = 3;
+      studio.tint.add(water, sh);
+      this.trash.push(mat, { dispose: () => studio.tint.remove(water) });
     }
     this.fans = content.fans.map((f) => {
       const rotor = add(f.rotor, surface, true);
@@ -106,7 +122,9 @@ export class StandIn {
 
   /** Zustand aus dem Spielstand übernehmen: Staub, laufende Lüfter, Leuchten */
   dress(d: SaveData | null) {
-    const { content, shared } = this, veil = shared.uVeil.value, power = shared.uPower.value, on = new Set(d?.parts);
+    const { content, shared, on } = this, veil = shared.uVeil.value, power = shared.uPower.value;
+    on.clear();
+    for (const id of d?.parts ?? []) on.add(id);
     this.clean = d?.cleaned ?? 0;
     veil.forEach((_, i) => (veil[i] = d?.finished ? 0 : i === 0 ? 1 - 0.9 * this.clean : Math.min(1, d?.veil[i] ?? 1)));
     power.fill(0);
@@ -118,6 +136,7 @@ export class StandIn {
       for (const f of this.fans) if (m.fans.includes(f.fan.id)) f.running = on.has(m.id);
       for (const v of this.movers) if (v.mover.machine === m.id) v.running = on.has(m.id);
     }
+    this.loop?.settle((id) => on.has(id));
     showNumber(power, content.display, this.clean * 100, 1);
     if (content.turbo && on.has(content.turbo.machine)) showTurbo(power, content.turbo, false, 0, 1);
   }
@@ -134,6 +153,7 @@ export class StandIn {
   update(dt: number, time: number) {
     for (const f of this.fans) f.update(dt);
     for (const v of this.movers) v.update(dt);
+    this.loop?.update(dt, (id) => this.on.has(id));
     if (this.content.lamps.length) paintLamps(this.shared, this.content, () => this.rgb, time);
   }
 

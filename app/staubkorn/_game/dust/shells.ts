@@ -261,7 +261,7 @@ function feltMaterial(shared: Shared) {
         float back = pow(clamp(dot(-V, L), 0.0, 1.0), 3.0) * l;
         // Filz ist lichtdurchlässig: in Ecken grau statt schwarz
         float ao = 0.22 + 0.78 * skyAt(vZ + vec3(0.0, 0.03, 0.0));
-        vec3 col = alb * (uKeyCol * sh * self * (nl * mix(0.45, 1.0, deep) + back * 1.1)
+        vec3 col = alb * (uKeyCol * waterLight1(vW) * sh * self * (nl * mix(0.45, 1.0, deep) + back * 1.1)
                  + envDiffuse(n) * vRoom.a * ao * deep * 1.15
                  + (glowLight(vW, n, 0.5) + vRoom.rgb * mix(0.55, 1.0, ao)) * deep);
         gl_FragColor = vec4(min(col, vec3(20.0)), 1.0);

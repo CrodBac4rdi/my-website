@@ -10,6 +10,7 @@ import { makeContacts } from '../render/contacts';
 import { makePaneMaterial } from '../render/glass';
 import { resetShared } from '../render/shared';
 import { makeSurfaceMaterial } from '../render/surface';
+import { makeWaterMaterial } from '../render/water';
 import { bakeSkyVisibility } from '../world/aoBake';
 import { bakeRoom } from '../world/roomLight';
 import { Wind } from '../world/wind';
@@ -84,6 +85,10 @@ export class Stage {
         const mat = makeSurfaceMaterial(sh, 'pcb', { clearcoat: q.clearcoat, art, board: matrix, set });
         add(m.geo, mat, m.cast, m.name);
         this.trash.push(mat, art.art, art.aux);
+      } else if (m.kind === 'acryl') {
+        const channel = m.channel!, mat = makeSurfaceMaterial(sh, 'acryl', { clearcoat: false, channel });
+        add(m.geo, mat, m.cast, m.name);
+        this.trash.push(mat, channel.map);
       } else this.solids.push({ mesh: add(m.geo, plain[m.kind], m.cast, m.name), kind: m.kind });
     }
     for (const f of content.fans) {
@@ -95,6 +100,13 @@ export class Stage {
       const r = add(v.geo, plain.set, true, `Schlitten ${v.machine}`);
       r.matrixAutoUpdate = true;
       this.movers.push(r);
+    }
+    if (content.loop) {
+      const mat = makeWaterMaterial(sh, { ground: content.loop.ground, fade: this.paneFade, stand: false });
+      const water = add(content.loop.geo, mat, false, 'Wasser');
+      water.renderOrder = 3;
+      studio.tint.add(water, sh);
+      this.trash.push(mat, { dispose: () => studio.tint.remove(water) });
     }
     for (const p of content.panes) {
       const pane = add(new THREE.PlaneGeometry(p.w, p.h), makePaneMaterial(sh, this.paneFade), false, 'Glasscheibe');

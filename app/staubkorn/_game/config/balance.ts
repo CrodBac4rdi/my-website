@@ -126,6 +126,9 @@ export const AIRED: Record<string, Record<string, number>> = {
   'table-pc': { rad: 80, ram: 120, vrm: 120 },
 };
 
+/** Bonus, wenn das Wasser zum ersten Mal ganz herum ist */
+export const LOOPS: Record<string, number> = { 'table-pc': 320 };
+
 /**
  * Ausbau. `price[n]` kostet der Schritt auf Stufe n + 1; Wertelisten beginnen bei Stufe 0.
  */

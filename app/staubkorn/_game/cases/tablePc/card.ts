@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import { type Channel, channelMap } from '../../build/channel';
 import { type Kit, v3 } from '../../build/kit';
 import { drawGlyph } from '../../build/labelAtlas';
 import { type MeshBuilder, type P2, roundRect, smoothPath, type Surface } from '../../build/meshBuilder';
@@ -42,6 +44,8 @@ export function buildCard(k: Kit) {
       const x = (i - 10.5) * 1.02;
       m.at(x, LAYERS.pcb, s * (D / 2 - 0.62), () => m.use(i % 5 < 3 ? S.ferrite : S.icBlack).box(i % 5 < 3 ? 0.66 : 0.8, 0.27, 0.6, { bevel: 0.03 }));
     }
+    // Kante der Acrylplatte, von unten beleuchtet
+    m.use({ ...rgb(LAMP.logo, 2.4), color: 0x17403e, rough: 0.12 }).extrude(roundRect(W, D, 0.55, 7), CARD.top - LAYERS.plate - 0.012, { y: LAYERS.plate, bevel: 0.03, crease: 30 });
     k.solid(W, D, CARD.top, { round: 0.55 });
   });
   // Leuchtleiste mit Namen an der Vorderkante
@@ -68,6 +72,44 @@ export function buildCard(k: Kit) {
     k.place(ROPE.b.x, ROPE.b.z, 0, () => pad(k));
     crane(k, -1.75, ROPE.b.z + 1.3, ROPE.tip[0], ROPE.tip[2], ROPE.tip[1] - CARD.top);
   });
+}
+
+/** Die Acrylplatte: Kanal, Gravur und Lamellen rechnet der Shader aus dieser Karte (render/surface.ts, Art „acryl“) */
+export function cardPlate(low: boolean): { geo: THREE.BufferGeometry; channel: Channel } {
+  const channel = channelMap(CARD_RECT, CHANNEL, low ? 640 : 1280, {
+    cut: [LAYERS.plate, LAYERS.water, CARD.top], section: 2,
+    fins: { x0: FINS.x0, x1: FINS.x1, z0: FINS.z - FINS.half, z1: FINS.z + FINS.half },
+    engrave: (g) => {
+      g.textBaseline = 'middle';
+      g.textAlign = 'left';
+      g.font = '800 1.02px "Helvetica Neue", Arial, sans-serif';
+      g.letterSpacing = '0.1px';
+      g.fillText('GEZEITEN', -17.6, 18.2);
+      g.letterSpacing = '0px';
+      drawGlyph(g, -18.5, 18.2, 0.5, 1);
+      // Wellenlinien als Zierde rechts
+      g.lineWidth = 0.055;
+      for (let i = 0; i < 4; i++) {
+        g.beginPath();
+        for (let k = 0; k <= 48; k++) {
+          const x = -7.35 + k * 0.066, z = 15.5 + i * 0.42 + Math.sin(k * 0.42 + i * 0.9) * 0.12;
+          if (k) g.lineTo(x, z);
+          else g.moveTo(x, z);
+        }
+        g.stroke();
+      }
+    },
+  });
+  const shape = new THREE.Shape(CARD_OUTLINE.map(([x, z]) => new THREE.Vector2(x, z)));
+  // Die Form liegt in x/y; gekippt zeigt sie nach unten, deshalb gespiegelt aufbauen
+  const geo = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2).translate(CX, CARD.top, CZ), index = geo.index!;
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    index.setX(i, index.getX(i + 1));
+    index.setX(i + 1, a);
+  }
+  geo.computeVertexNormals();
+  return { geo, channel };
 }
 
 /** Hohe Teile rund um die Karte: Anschlussblock, Stromkabel und das Riserband, unter dem der Roboter hindurchfährt */

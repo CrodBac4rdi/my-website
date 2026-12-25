@@ -23,10 +23,13 @@ export const CPU = { x: -13.8, z: -4.4, half: 2.7, top: 2.5, port: 1.25 } as con
 export const CARD = { x0: -24.9, x1: -1.1, z0: 9.6, z1: 19.7, top: 1.9 } as const;
 /** Anschlussblock auf der Karte: Mitte, zwei Gewinde nebeneinander */
 export const TERMINAL = { x: -13.8, z: 11.1, port: 1.25, top: 3.0 } as const;
-/** Pumpe mit Ausgleichsbehälter: Mitte, halbe Kante und Höhe des Sockels, Glaszylinder bis `top`, seitliche Anschlüsse */
-export const TOWER = { x: 8.2, z: 2, half: 3.5, base: 4.9, r: 2.9, top: 10.5, port: 3.7 } as const;
-/** Radiator vor der Rückwand, davor drei Lüfter. Anschlüsse zeigen nach vorn */
-export const RAD = { x0: -25, x1: 15, z0: -18, z1: -15.2, fans: [-17, -5, 7], fanZ: -13.95, port: { x: 14, y: [3.7, 6.3] } } as const;
+/**
+ * Wasserturm: Sockel bis `base`, Glaszylinder voll Wasser bis `head`, darauf der Pumpenkopf bis `top`.
+ * Das Wasser kommt in Höhe `inlet` seitlich durchs Glas und verlässt den Kopf in Höhe `port`.
+ */
+export const TOWER = { x: 8.2, z: 2, half: 3.5, base: 0.8, r: 2.9, head: 6.7, block: 3.3, top: 9.2, inlet: 2.6, port: 7.95 } as const;
+/** Radiator vor der Rückwand, davor drei Lüfter. Anschlüsse zeigen nach vorn; der untere liegt so tief, dass der Roboter gerade unter dem Rohr hindurchpasst */
+export const RAD = { x0: -25, x1: 15, z0: -18, z1: -15.2, fans: [-17, -5, 7], fanZ: -13.95, port: { x: 14, y: [2.6, 5.5] } } as const;
 export const PSU = { x0: 15.3, x1: 24.9, z0: -18, z1: -11.8, y1: 12.3 } as const;
 /** Lüfter in der rechten Wand, bläst nach −x */
 export const INTAKE = { x: 26.3, y: 6.2, z: -5.4, r: 5.52 } as const;

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { GLSL_AO, GLSL_DUST, GLSL_PEEK, GLSL_POWER, GLSL_ROOM, GLSL_SPACE, GLSL_UTIL } from './glsl';
-import { GLOW_SLOTS, RING_SLOTS, type Shared } from './shared';
+import type { Channel } from '../build/channel';
+import { GLSL_AO, GLSL_DUST, GLSL_KEY, GLSL_PEEK, GLSL_POWER, GLSL_RING, GLSL_ROOM, GLSL_SPACE, GLSL_TINT, GLSL_UTIL, GLSL_WATER } from './glsl';
+import { GLOW_SLOTS, type Shared } from './shared';
 
-/** part = im Spielfeld, Staub aus der Karte; set = Kulisse mit eigenem Staubschleier */
-export type SurfaceKind = 'part' | 'set' | 'robot' | 'pcb';
+/** part = im Spielfeld, Staub aus der Karte; set = Kulisse mit eigenem Staubschleier; acryl = Platte über gefrästem Wasserkanal */
+export type SurfaceKind = 'part' | 'set' | 'robot' | 'pcb' | 'acryl';
 
 export interface PcbArt {
   art: THREE.Texture;
@@ -72,6 +73,11 @@ varying vec3 vOn;
 uniform sampler2D uLabel;
 uniform mediump sampler2DArray uDetail;
 uniform mat3 normalMatrix;
+#elif defined(ACRYL)
+uniform sampler2D uChan;
+uniform vec4 uChanRect;
+uniform vec4 uCut;
+uniform vec4 uFins;
 #else
 uniform sampler2D uArt;
 uniform sampler2D uArt2;
@@ -102,10 +108,7 @@ uniform vec3 uInMax;
 #define WDIR(v) (v)
 #endif
 uniform float uTime;
-uniform vec4 uRing[${RING_SLOTS}];
-uniform vec4 uRingAx[${RING_SLOTS}];
-uniform vec3 uRingCol[${RING_SLOTS}];
-uniform int uRings;
+${GLSL_RING}
 uniform vec4 uGlowPos[${GLOW_SLOTS}];
 uniform vec3 uGlowCol[${GLOW_SLOTS}];
 #ifdef ROBOT
@@ -117,6 +120,13 @@ ${GLSL_SPACE}
 ${GLSL_DUST}
 ${GLSL_AO}
 ${GLSL_ROOM}
+#ifdef ACRYL
+${GLSL_KEY}
+${GLSL_WATER}
+#else
+uniform mat4 uKeyMat;
+${GLSL_TINT}
+#endif
 
 const float DET_SCALE[9] = float[9](1.2, 2.6, 2.2, 2.4, 1.1, 5.0, 3.2, 1.6, 0.056);
 
@@ -306,6 +316,71 @@ const NORMAL_PCB = /* glsl */ `
 }
 `;
 
+/**
+ * Acrylplatte: Blick an der Oberseite brechen und bis auf die vernickelte Platte verfolgen. Dort liegt der Kanal mit
+ * Rippen, Dichtung und Wasser. Das Ergebnis leuchtet selbst (es ist schon beleuchtet), darüber liegen Glanz und Staub.
+ */
+const EVAL_ACRYL = /* glsl */ `
+vec3 sZ = toMap(CPOS);
+const int sVeil = 0;
+const float sHold = 1.0, sCoat = 0.0;
+vec3 sAlb = vec3(0.004), sEmit = vec3(0.0);
+float sRough = 0.05, sMetal = 0.0;
+{
+  vec3 V = CDIR(normalize(vW - cameraPosition)), R = refract(V, vec3(0.0, 1.0, 0.0), 1.0 / 1.49), L = CDIR(uKeyDir);
+  float nv = clamp(-V.y, 0.0, 1.0), k = 1.0 / max(-R.y, 0.3), px = max(length(fwidth(CPOS.xz)) * 0.7, 0.012);
+  // Kanaldecke und Kanalgrund liegen verschieden tief: Dazwischen sieht man die Wand
+  vec2 qa = CPOS.xz + R.xz * (uCut.z - uCut.y) * k, qb = CPOS.xz + R.xz * (uCut.z - uCut.x) * k;
+  vec4 ca = texture2D(uChan, (qa - uChanRect.xy) * uChanRect.zw), cb = texture2D(uChan, (qb - uChanRect.xy) * uChanRect.zw);
+  float ia = smoothstep(-px, px, ca.r), ib = smoothstep(-px, px, cb.r);
+  #ifdef SET
+    float ao = 1.0;
+  #else
+    float ao = skyAt(sZ + vec3(0.0, 0.045, 0.0));
+  #endif
+  vec4 room = roomAt(CPOS + vec3(0.0, 0.8, 0.0));
+  vec3 key = uKeyCol * keyShadow1(vW + uKeyDir * 0.03) * waterLight1(vW) * L.y, amb = (envDiffuse(vec3(0.0, 1.0, 0.0)) * room.a + room.rgb) * ao, led = uLamp[6] * 0.16;
+  vec4 fl4 = texture2D(uFelt, qb * vec2(0.31, 0.04));
+  vec3 M = normalize(vec3(V.x, -V.y, V.z) + vec3((fl4.r - 0.4) * 0.06, 0.0, (fl4.a - 0.5) * 0.16));
+  // gebürstet: feine Striche in x-Richtung, von weitem glatt
+  float brush = textureLod(uFelt, qb * vec2(0.035, 2.3), 1.0).r - 0.42, fine = clamp(1.3 - fwidth(qb.y) * 14.0, 0.0, 1.0);
+  vec3 nickel = vec3(0.71, 0.715, 0.71) * (1.0 + 0.55 * brush * fine) * (textureLod(uEnv, WDIR(M), 1.6).rgb * uEnvGain * mix(0.3, 1.0, room.a) * mix(0.4, 1.0, ao) + key * (0.13 + 3.4 * pow(max(dot(M, L), 0.0), 70.0)) + amb * 0.22);
+  // Rippen über dem Chip, von weitem nur noch ein Schimmer
+  vec2 fe = smoothstep(vec2(-px), vec2(px), qb - uFins.xy) * smoothstep(vec2(-px), vec2(px), uFins.zw - qb);
+  float f = 0.5 + 0.5 * sin(qb.x * 52.0), keep = clamp(1.5 - fwidth(qb.x) * 26.0, 0.0, 1.0);
+  vec3 bed = nickel * mix(vec3(1.0), vec3(1.05, 0.86, 0.68) * mix(0.5, 0.12 + 0.86 * f, keep), fe.x * fe.y);
+
+  vec4 fl = uFlow[int(uCut.w + 0.5)];
+  if (CPOS.x < uWipe) fl = vec4(-1.0, fl.y, 1.0, 0.0);
+  float lod = clamp(log2(max(px * 130.0, 1.0)), 0.0, 6.0), head = fl.x - cb.g + 0.14 * sin(cb.r * 17.0 + uTime * 21.0);
+  float fill = smoothstep(-0.08, 0.08, head), deep = (uCut.y - uCut.x) * k;
+  // Zwei Schichten Plättchen: unten im Trüben, oben fast weiß
+  float n0 = waterStreaks(vec2(cb.a * 1.3, 0.3), cb.g, fl.w, lod), n1 = waterStreaks(vec2(ca.a * 1.1 + 0.4, 0.9), ca.g + 7.0, fl.w * 1.12, lod);
+  vec3 lit = key * 1.05 + amb, wet = bed * exp(-WATER_SIG * deep * 2.4);
+  wet = mix(wet, WATER_FLAKE * exp(-WATER_SIG * deep * 1.5) * lit, 1.0 - exp(-mix(0.5, 5.5, n0) * deep));
+  wet = mix(wet, WATER_FLAKE * exp(-WATER_SIG * deep * 0.5) * lit, 0.72 * n1);
+  float foam = (1.0 - step(fl.y, fl.x)) * smoothstep(5.0, 0.2, head) * smoothstep(0.3, 0.8, texture2D(uFelt, vec2(cb.g - fl.w, cb.a) * 0.33).r + 0.4 * smoothstep(1.4, 0.0, head));
+  wet = mix(wet, vec3(0.72, 0.86, 0.85) * (key + amb), foam * 0.8);
+  vec3 inside = mix(bed * 0.85 + (key + amb) * 0.05, wet, fill);
+  // gefräste Wand, matt und vom Rand her beleuchtet
+  vec3 wall = vec3(0.50) * (key * 0.6 + amb) + led;
+  wall = mix(wall, wall * vec3(0.22, 0.86, 0.80), fill);
+  vec3 outside = nickel * vec3(0.88, 0.95, 0.94);
+  // Dichtring in seiner Nut
+  float ring = abs(cb.r + 0.40);
+  outside = mix(outside, vec3(0.012) * (key + amb) + amb * 0.10 * smoothstep(0.05, 0.0, abs(cb.r + 0.37)), smoothstep(0.115 + px, 0.10, ring));
+  vec3 c = mix(mix(outside, inside, ib), wall, abs(ia - ib));
+  c += smoothstep(0.03 + px, 0.0, abs(ca.r)) * (key * 0.35 + amb * 0.4 + led * 1.6);
+  // Gravur auf der Unterseite
+  c = mix(c, vec3(0.80) * (key * 0.8 + amb) + led * 1.5, cb.b * 0.88);
+  sEmit = c * (1.0 - 0.04 - 0.96 * pow(1.0 - nv, 5.0));
+}
+`;
+
+const NORMAL_ACRYL = /* glsl */ `
+normal = normalize((viewMatrix * vec4(WDIR(normalize(mix(vec3(0.0, 1.0, 0.0), normalize(vec3(film.z, 1.0, film.w)), film.x))), 0.0)).xyz);
+`;
+
 /** Gemeinsamer Abschluss: Film, Verdeckung, kleine Leuchten. */
 const FILM = /* glsl */ `
 vec3 sWn = normalize(vWn);
@@ -320,7 +395,11 @@ vec4 film = skFilm(sZ, sWn, sHold, sVeil);
   sAlb = mix(sAlb, dc, film.x);
   sMetal *= 1.0 - film.x;
   sRough = mix(sRough, 1.0, film.x);
-  sEmit *= 1.0 - 0.8 * film.x;
+  #ifdef ACRYL
+    sEmit *= 1.0 - film.x;
+  #else
+    sEmit *= 1.0 - 0.8 * film.x;
+  #endif
 }
 diffuseColor.rgb = sAlb;
 `;
@@ -348,6 +427,13 @@ const AO_MAIN = /* glsl */ `
 }
 `;
 
+/** Hauptlicht färben, wo es vorher durch Wasser gefallen ist */
+const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'getDirectionalLightInfo( directionalLight, directLight );',
+  '$&\n\t\tdirectLight.color *= waterLight(vW, skIgn(gl_FragCoord.xy) * 6.2831853);',
+);
+if (!LIGHTS.includes('waterLight')) throw new Error('Staubkorn: Licht-Shader von three.js hat sich geändert (render/surface.ts anpassen).');
+
 const GLOW_MAIN = /* glsl */ `
 #include <lights_fragment_end>
 {
@@ -355,16 +441,8 @@ const GLOW_MAIN = /* glsl */ `
   vec3 wv2 = normalize(cameraPosition - vW);
   // Leuchtringe spiegeln sich in blanken Flächen
   if (film.x < 0.9) {
-    vec3 P = CPOS, R = CDIR(reflect(-wv2, wn)), sum = vec3(0.0);
-    float fres = pow(1.0 - clamp(dot(wn, wv2), 0.0, 1.0), 5.0), ro = material.roughness;
-    for (int i = 0; i < uRings; i++) {
-      float dn = dot(R, uRingAx[i].xyz);
-      vec3 d = uRing[i].xyz - P;
-      float t = dot(d, uRingAx[i].xyz) / (abs(dn) < 1e-3 ? 1e-3 : dn);
-      if (t <= 0.0) continue;
-      float w = uRingAx[i].w, b = w + t * ro * 0.75, e = (length(R * t - d) - uRing[i].w) / b;
-      sum += uRingCol[i] * exp(-e * e) * w / b;
-    }
+    float ro = material.roughness, fres = pow(1.0 - clamp(dot(wn, wv2), 0.0, 1.0), 5.0);
+    vec3 sum = ringGloss(CPOS, CDIR(reflect(-wv2, wn)), ro);
     reflectedLight.directSpecular += sum * (material.specularColorBlended + (1.0 - material.specularColorBlended) * fres * (1.0 - ro)) * (1.0 - film.x);
   }
   for (int i = 0; i < ${GLOW_SLOTS}; i++) {
@@ -387,7 +465,7 @@ const GLOW_MAIN = /* glsl */ `
 export function makeSurfaceMaterial(
   shared: Shared,
   kind: SurfaceKind,
-  o: { clearcoat: boolean; art?: PcbArt; board?: THREE.Matrix4; transparent?: boolean; opacity?: number; grime?: { value: number }; side?: THREE.Side; peek?: boolean; set?: boolean },
+  o: { clearcoat: boolean; art?: PcbArt; board?: THREE.Matrix4; transparent?: boolean; opacity?: number; grime?: { value: number }; side?: THREE.Side; peek?: boolean; set?: boolean; channel?: Channel },
 ): THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial {
   const coat = o.clearcoat && (kind === 'pcb' || kind === 'robot'), set = o.set || kind === 'set';
   const mat = coat
@@ -400,7 +478,8 @@ export function makeSurfaceMaterial(
     mat.transparent = true;
     mat.opacity = o.opacity ?? 0.3;
   }
-  const defines = `${kind === 'pcb' ? '#define PCB\n' : ''}${kind === 'robot' ? '#define ROBOT\n' : ''}${set ? '#define SET\n' : ''}`;
+  const flat = kind === 'pcb' || kind === 'acryl';
+  const defines = `${flat ? '#define PCB\n' : ''}${kind === 'acryl' ? '#define ACRYL\n' : ''}${kind === 'robot' ? '#define ROBOT\n' : ''}${set ? '#define SET\n' : ''}`;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
     if (kind === 'robot') s.uniforms.uGrime = o.grime ?? { value: 0.12 };
@@ -417,15 +496,21 @@ export function makeSurfaceMaterial(
       s.uniforms.uInkB = { value: o.art.inks?.[1] ?? new THREE.Color() };
       s.uniforms.uBoard = { value: o.board ?? new THREE.Matrix4() };
     }
+    if (o.channel) {
+      s.uniforms.uChan = { value: o.channel.map };
+      s.uniforms.uChanRect = { value: o.channel.rect };
+      s.uniforms.uCut = { value: o.channel.cut };
+      s.uniforms.uFins = { value: o.channel.fins };
+    }
     s.vertexShader = defines + s.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
       .replace('#include <fog_vertex>', `#include <fog_vertex>\n${VERT_MAIN}`);
     s.fragmentShader = defines + s.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}${o.peek ? GLSL_PEEK : ''}`)
-      .replace('#include <map_fragment>', (o.peek ? PEEK : '') + (kind === 'pcb' ? EVAL_PCB : EVAL_PART) + FILM)
+      .replace('#include <map_fragment>', (o.peek ? PEEK : '') + (kind === 'pcb' ? EVAL_PCB : kind === 'acryl' ? EVAL_ACRYL : EVAL_PART) + FILM)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sMetal;')
-      .replace('#include <normal_fragment_maps>', kind === 'pcb' ? NORMAL_PCB : NORMAL_PART)
+      .replace('#include <normal_fragment_maps>', kind === 'pcb' ? NORMAL_PCB : kind === 'acryl' ? NORMAL_ACRYL : NORMAL_PART)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += sEmit;')
       .replace(
         '#include <lights_physical_fragment>',
@@ -434,6 +519,7 @@ export function makeSurfaceMaterial(
           material.clearcoat *= ${kind === 'pcb' ? 'sCoat' : 'vCol.a'} * (1.0 - film.x);
         #endif`,
       )
+      .replace('#include <lights_fragment_begin>', LIGHTS)
       .replace('#include <lights_fragment_end>', GLOW_MAIN)
       .replace('#include <aomap_fragment>', AO_MAIN)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(26.0));');

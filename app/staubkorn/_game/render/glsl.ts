@@ -1,4 +1,4 @@
-import { GLOW_SLOTS, LAMP_SLOTS, LEVEL_SLOTS, POWER_SLOTS, SINK_SLOTS, VEIL_SLOTS } from './shared';
+import { FLOW_SLOTS, GLOW_SLOTS, LAMP_SLOTS, LEVEL_SLOTS, POWER_SLOTS, RING_SLOTS, SINK_SLOTS, VEIL_SLOTS } from './shared';
 
 /** Rauschen, Farbumrechnung – in allen Shadern nutzbar. */
 export const GLSL_UTIL = /* glsl */ `
@@ -144,10 +144,46 @@ vec2 peek(vec3 w){
 #endif
 `;
 
-/** Hauptlicht mit Schatten, Umgebungslicht und kleine Leuchten für die eigenen Shader. */
-export const GLSL_LIGHT = /* glsl */ `
-#ifndef SK_LIGHT
-#define SK_LIGHT
+/** Sonnenlicht, das durch Wasser gefallen ist (render/tint.ts): Faktor auf das Hauptlicht. Braucht uKeyMat */
+export const GLSL_TINT = /* glsl */ `
+#ifndef SK_TINT
+#define SK_TINT
+uniform sampler2D uWet;
+uniform vec4 uWetPar;
+vec3 tintOf(vec4 t, float z){
+  if (t.b < 0.004) return vec3(1.0);
+  float behind = smoothstep(0.7, 1.5, (z - t.a / t.b) * uWetPar.z);
+  return 1.0 + behind * (t.r * vec3(0.50, 1.0, 0.93) + t.g * vec3(0.03, 0.44, 0.44) - t.b);
+}
+// eine Abfrage, für Filz, Flusen und Teilchen
+vec3 waterLight1(vec3 w){
+  if (uWetPar.x < 0.5) return vec3(1.0);
+  vec3 c = (uKeyMat * vec4(w, 1.0)).xyz;
+  if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0) return vec3(1.0);
+  return tintOf(textureLod(uWet, c.xy, uWetPar.w), c.z);
+}
+// weich: Je weiter das Wasser weg ist, desto mehr verschwimmen die Linien
+vec3 waterLight(vec3 w, float phi){
+  if (uWetPar.x < 0.5) return vec3(1.0);
+  vec3 c = (uKeyMat * vec4(w, 1.0)).xyz;
+  if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0) return vec3(1.0);
+  vec4 t = textureLod(uWet, c.xy, uWetPar.w + 3.0);
+  if (t.b < 0.003) return vec3(1.0);
+  float px = (0.014 + 0.0085 * clamp((c.z - t.a / t.b) * uWetPar.z, 0.0, 14.0)) * uWetPar.y, lod = max(log2(px) - 0.4, 0.0);
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float a = phi + float(i) * 1.5708;
+    sum += tintOf(textureLod(uWet, c.xy + vec2(cos(a), sin(a)) * px * 0.8 / float(textureSize(uWet, 0).x), lod), c.z);
+  }
+  return sum * 0.25;
+}
+#endif
+`;
+
+/** Hauptlicht mit Schatten und Umgebungslicht für die eigenen Shader. */
+export const GLSL_KEY = /* glsl */ `
+#ifndef SK_KEY
+#define SK_KEY
 uniform vec3 uKeyDir;
 uniform vec3 uKeyCol;
 uniform sampler2D uKeyMap;
@@ -156,8 +192,6 @@ uniform vec4 uKeyPar;
 uniform samplerCube uEnv;
 uniform float uEnvLod;
 uniform float uEnvGain;
-uniform vec4 uGlowPos[${GLOW_SLOTS}];
-uniform vec3 uGlowCol[${GLOW_SLOTS}];
 float keyShadow1(vec3 w){
   vec3 c = (uKeyMat * vec4(w, 1.0)).xyz;
   if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
@@ -171,6 +205,16 @@ float keyShadow(vec3 w, float radTexel, float phi){
   return s * 0.2;
 }
 vec3 envDiffuse(vec3 n){ return textureLod(uEnv, n, uEnvLod).rgb * uEnvGain; }
+#endif
+${GLSL_TINT}`;
+
+/** Dazu die kleinen Leuchten (LEDs, Düsenring). */
+export const GLSL_LIGHT = /* glsl */ `
+${GLSL_KEY}
+#ifndef SK_LIGHT
+#define SK_LIGHT
+uniform vec4 uGlowPos[${GLOW_SLOTS}];
+uniform vec3 uGlowCol[${GLOW_SLOTS}];
 // Diffuses Licht kleiner Leuchten (LEDs, Düsenring), Ergebnis wird mit der Albedo multipliziert
 vec3 glowLight(vec3 w, vec3 n, float wrap){
   vec3 s = vec3(0.0);
@@ -183,6 +227,49 @@ vec3 glowLight(vec3 w, vec3 n, float wrap){
     s += uGlowCol[i] * f * f / (0.06 + dd) * clamp((dot(n, d) / l + wrap) / (1.0 + wrap), 0.0, 1.0);
   }
   return s;
+}
+#endif
+`;
+
+/** Leuchtringe, die sich in blanken Flächen spiegeln. P, R in PC-Koordinaten, ro = Rauheit */
+export const GLSL_RING = /* glsl */ `
+#ifndef SK_RING
+#define SK_RING
+uniform vec4 uRing[${RING_SLOTS}];
+uniform vec4 uRingAx[${RING_SLOTS}];
+uniform vec3 uRingCol[${RING_SLOTS}];
+uniform int uRings;
+vec3 ringGloss(vec3 P, vec3 R, float ro){
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < uRings; i++) {
+    float dn = dot(R, uRingAx[i].xyz);
+    vec3 d = uRing[i].xyz - P;
+    float t = dot(d, uRingAx[i].xyz) / (abs(dn) < 1e-3 ? 1e-3 : dn);
+    if (t <= 0.0) continue;
+    float w = uRingAx[i].w, b = w + t * ro * 0.75, e = (length(R * t - d) - uRing[i].w) / b;
+    sum += uRingCol[i] * exp(-e * e) * w / b;
+  }
+  return sum;
+}
+#endif
+`;
+
+/**
+ * Kühlwasser: Der Farbstoff schluckt vor allem Rot, darin schweben helle Perlmuttplättchen. Dicht unter der Wand wirken sie
+ * fast weiß, in der Tiefe sattes Petrol. Ihre Schlieren ziehen mit der Strömung.
+ */
+export const GLSL_WATER = /* glsl */ `
+#ifndef SK_WATER
+#define SK_WATER
+uniform vec4 uFlow[${FLOW_SLOTS}];
+const vec3 WATER_SIG = vec3(3.1, 0.44, 0.52);
+const vec3 WATER_FLAKE = vec3(0.34, 0.70, 0.67);
+// x = Lage im Querschnitt (cm), s = Weg im Rohr, ph = zurückgelegter Weg, lod = Unschärfe
+float waterStreaks(vec2 x, float s, float ph, float lod){
+  float a = textureLod(uFelt, vec2(x.x * 0.21 + x.y * 0.15 + 0.2, (s - ph) * 0.043), lod).a;
+  float b = textureLod(uFelt, vec2(x.y * 0.52 - x.x * 0.37 + 0.7, (s - ph * 1.24) * 0.112), lod).a;
+  float n = smoothstep(0.38, 0.72, a * 0.60 + b * 0.44);
+  return n * n * (3.0 - 2.0 * n);
 }
 #endif
 `;

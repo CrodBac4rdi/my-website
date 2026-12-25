@@ -6,6 +6,7 @@ import { TAU } from '../../core/math';
 import { Levels } from '../../world/levels';
 import type { Room, RoomBox } from '../../world/roomLight';
 import type { AirTarget, Anchor, CaseContent, Machine, V3 } from '../caseTypes';
+import { buildLoop } from './loop';
 import { BOARD, CARD, CPU, FLOOR, HUB_AT, INTAKE, LAMP, MAP, PSU, RAD, REGION, ROPE, SLOT, START, TOWER, VEIL, ZONE } from './plan';
 import { buildGround } from './play';
 import { BODY, buildShell } from './shell';
@@ -33,7 +34,8 @@ function room(q: Quality): Room {
     [[25, 0, -11.4], [27.6, 12.3, 0.9], 0.5],
     // Wasserturm, Grafikkarte, Anschlussblock, Spannungswandler, Speicher, Kühlblock
     [[T.x - T.half, 0, T.z - T.half], [T.x + T.half, T.base, T.z + T.half]],
-    [[T.x - T.r, T.base, T.z - T.r], [T.x + T.r, T.top + 1, T.z + T.r], 0.5],
+    [[T.x - T.r, T.base, T.z - T.r], [T.x + T.r, T.head, T.z + T.r], 0.6],
+    [[T.x - T.block, T.head, T.z - T.block], [T.x + T.block, T.top + 0.5, T.z + T.block]],
     [[CARD.x0, 0, CARD.z0], [CARD.x1, CARD.top, CARD.z1]],
     [[x, 0, z + 0.4], [x + 3.6, 3.7, z + 13.3]],
     [[x + 3.9, 0, z + 1.8], [x + 5.8, 2.9, z + 13.2]],
@@ -67,10 +69,10 @@ const TREASURES: readonly (readonly [TreasureKind, string, number, number, numbe
 const MACHINES: readonly Machine[] = [
   { id: 'pump', by: { region: REGION.pump }, fans: [], veil: VEIL.tower, at: { x: TOWER.x, z: TOWER.z + 4.4 }, goal: 'Saug rund um die Pumpe frei', done: 'Wasser marsch! Die Pumpe läuft' },
   { id: 'hub', by: { region: REGION.hub }, fans: ['zuluft'], rgb: true, wind: 0.8, at: HUB_AT, goal: 'Saug die Lüfterplatine ab', done: 'Der Lüfter fegt seine Bahn frei' },
-  { id: 'cpu', by: { region: REGION.cpu }, fans: [], veil: VEIL.cpu, at: { x: CPU.x, z: CPU.z + 3.4 }, goal: 'Saug rund um den Prozessor', done: 'Der Prozessor wird wieder gekühlt' },
+  { id: 'cpu', by: { region: REGION.cpu }, fans: [], veil: VEIL.cpu, at: { x: CPU.x, z: CPU.z + 3.4 }, goal: 'Saug rund um den Prozessor', done: 'Der Prozessor läuft wieder' },
   { id: 'ssd', by: { region: REGION.ssd }, fans: [], at: { x: -15.5, z: 6.6 }, goal: 'Saug die SSD unter dem Riserband ab', done: 'Die SSD ist wieder da' },
-  { id: 'gpu', by: { zone: ZONE.card }, fans: [], veil: VEIL.card, at: { x: -5.4, z: 16.4 }, goal: 'Saug die Grafikkarte ab', done: 'Wasser strömt durch die Grafikkarte' },
-  { id: 'rad', by: { air: 'rad' }, fans: ['rad1', 'rad2', 'rad3'], veil: VEIL.rad, at: { x: 7, z: -9.6 }, goal: 'Puste den Radiator frei', done: 'Der Kreislauf ist geschlossen' },
+  { id: 'gpu', by: { zone: ZONE.card }, fans: [], veil: VEIL.card, at: { x: -5.4, z: 16.4 }, goal: 'Saug die Grafikkarte ab', done: 'Die Grafikkarte läuft wieder' },
+  { id: 'rad', by: { air: 'rad' }, fans: ['rad1', 'rad2', 'rad3'], veil: VEIL.rad, at: { x: 7, z: -9.6 }, goal: 'Puste den Radiator frei', done: 'Der Radiator kühlt wieder' },
 ];
 
 /** Hier hilft nur Druckluft */
@@ -115,6 +117,7 @@ export function buildTablePc(q: Quality, maxAnisotropy: number, extraLabels: (la
     meshes: [...ground.meshes, ...shell.meshes],
     contacts: [[-22.9, 19.4], [24.9, 19.4], [-22.9, -15.8], [24.9, -15.8]].map(([x, z]) => ({ x, y: BODY.feet + 0.02, z, w: 1.5, d: 1.5, r: 0.75, soft: 3.4, k: 0.75 })),
     fans: shell.fans,
+    loop: buildLoop(ground.channel, fine),
     rings: shell.rings,
     lamps: Object.values(LAMP).map((_, i) => [
       lamp(0x14d2c4, 0x1f8bff, 2.6), lamp(0x1f9dff, 0x14d2c4, 2.6), lamp(0x14d2c4, 0x5fffd0, 2.6), lamp(0x1f7dff, 0x14d2c4, 2.8),

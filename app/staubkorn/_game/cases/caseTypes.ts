@@ -1,7 +1,10 @@
 import type * as THREE from 'three';
+import type { Channel } from '../build/channel';
 import type { PowerSpot } from '../build/kit';
+import type { Station } from '../build/waterMesh';
 import type { Contact } from '../render/contacts';
 import type { PcbArt } from '../render/surface';
+import type { Ground } from '../render/water';
 import type { Collider, Heightfield, Rect } from '../world/heightfield';
 import type { Levels } from '../world/levels';
 import type { Room } from '../world/roomLight';
@@ -9,16 +12,33 @@ import type { WindSource } from '../world/wind';
 
 export type V3 = readonly [number, number, number];
 
-/** Ein Netz in Weltkoordinaten. part = Staub aus der Karte, set = Kulisse mit eigenem Schleier, pcb = Platine */
+/** Ein Netz in Weltkoordinaten. part = Staub aus der Karte, set = Kulisse mit eigenem Schleier, pcb = Platine, acryl = Platte über einem Wasserkanal */
 export interface CaseMesh {
   name: string;
   geo: THREE.BufferGeometry;
-  kind: 'part' | 'set' | 'pcb';
+  kind: 'part' | 'set' | 'pcb' | 'acryl';
   /** wirft Schatten */
   cast: boolean;
   /** Steht neben dem PC auf der Werkbank und dreht sich nicht mit */
   fixed?: boolean;
   board?: { art: PcbArt; matrix: THREE.Matrix4; set: boolean };
+  channel?: Channel;
+}
+
+/** Wasserkreislauf. Die Abschnitte stehen in Fließrichtung, der erste beginnt am Behälter */
+export interface CaseLoop {
+  /** Rohre und Behälter, siehe build/waterMesh.ts */
+  geo: THREE.BufferGeometry;
+  /**
+   * Füllt sich, sobald `machine` läuft und der Abschnitt davor voll ist. `length` = Weg bis zum Ende (cm),
+   * `path` = Verlauf des sichtbaren Rohrs für Staubwölkchen an der Spitze
+   */
+  sections: readonly { machine: string; length: number; path: readonly Station[] }[];
+  /** Wasserstand im Behälter (y): anfangs und wenn alles gefüllt ist */
+  pool: readonly [number, number];
+  ground: Ground;
+  /** Meldung, wenn das Wasser zum ersten Mal ganz herum ist */
+  done: string;
 }
 
 export interface CaseFan {
@@ -135,6 +155,7 @@ export interface CaseContent {
   contacts: readonly Contact[];
   fans: readonly CaseFan[];
   movers?: readonly CaseMover[];
+  loop?: CaseLoop;
   rings: readonly CaseRing[];
   /** Farbpaare der Leuchtengruppen (linear, mit Helligkeit) */
   lamps: readonly { a: THREE.Color; b: THREE.Color }[];

@@ -9,6 +9,7 @@ import { Pipeline } from '../render/pipeline';
 import { createShared, GLOW_SLOTS } from '../render/shared';
 import { installSoftShadows } from '../render/shadows';
 import { makeSurfaceMaterial } from '../render/surface';
+import { WaterLight } from '../render/tint';
 import { makeDetailTexture, makeFeltTextures } from '../render/textures';
 
 /** Maßstab, für den Schattenabstand und Kantenversatz eingestellt sind (halbe Kartenbreite, Tiefe) */
@@ -51,6 +52,8 @@ export class Studio {
   readonly pipeline: Pipeline;
   readonly motes: Motes;
   readonly backdrop: Backdrop;
+  /** Sonnenlicht, das durch Wasser fällt */
+  readonly tint: WaterLight;
   /** Oberflächen für alle PCs, je einmal mit Guckloch */
   readonly plain: Record<'part' | 'set', Surface>;
   readonly holed: Record<'part' | 'set', Surface>;
@@ -113,6 +116,7 @@ export class Studio {
     this.lightX.set(0, 1, 0).cross(LIGHT.keyDir).normalize();
     this.lightY.copy(LIGHT.keyDir).cross(this.lightX).normalize();
 
+    this.tint = new WaterLight(sh, q);
     const surface = (kind: 'part' | 'set', peek: boolean) => makeSurfaceMaterial(sh, kind, { clearcoat: q.clearcoat, peek });
     this.plain = { part: surface('part', false), set: surface('set', false) };
     this.holed = { part: surface('part', true), set: surface('set', true) };
@@ -123,7 +127,7 @@ export class Studio {
     this.motes.uniforms.uClip = this.pipeline.clip;
     this.look(this.frame);
     this.trash.push(
-      detail, felt, normal, env.texture, this.backdrop, light.shadow, this.motes, this.pipeline,
+      detail, felt, normal, env.texture, this.backdrop, light.shadow, this.motes, this.pipeline, this.tint,
       ...Object.values(this.plain), ...Object.values(this.holed),
     );
   }
@@ -207,6 +211,13 @@ export class Studio {
   shoot(s: Shot) {
     const { renderer: r, camera, shared, pipeline } = this;
     r.shadowMap.autoUpdate = this.eased === 0 || this.frames++ % 2 === 0;
+    if (r.shadowMap.autoUpdate) {
+      const { light } = this;
+      light.updateMatrixWorld();
+      light.target.updateMatrixWorld();
+      light.shadow.updateMatrices(light);
+      this.tint.render(r, light.shadow.camera, this.half, this.depth);
+    }
     for (let n = this.warm ? 1 : 2; n > 0; n--) {
       // Allererstes Bild: Die Schattenkarte gab es noch nicht, daher gleich noch einmal
       r.setRenderTarget(pipeline.scene);

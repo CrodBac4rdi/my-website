@@ -12,11 +12,16 @@ import { makeRng, smoothstep } from '../../core/math';
 import { Heightfield, type Rect } from '../../world/heightfield';
 import type { CaseContent, CaseMesh } from '../caseTypes';
 import { buildBoard, buildBoardScene, POWER_LOOM } from './board';
-import { buildCard, CARD_LOOM, cardScene, cardTop } from './card';
+import { buildCard, CARD_LOOM, cardPlate, cardScene, cardTop } from './card';
 import { CHART, INKS, seaChart } from './chart';
+import { plinth } from './tower';
 import { BOARD, BRASS, BRASS_CUT, CARD, CPU, DOCK_AT, HUB_AT, LANE_Z, MAP, REGION, SLOT, START, TOP, TOWER, TRAY, VEIL, WHITE, ZONE } from './plan';
 
-type Ground = Pick<CaseContent, 'dock' | 'spots' | 'field' | 'colliders'> & { meshes: CaseMesh[] };
+type Ground = Pick<CaseContent, 'dock' | 'spots' | 'field' | 'colliders'> & {
+  meshes: CaseMesh[];
+  /** Weg des Wassers durch die Grafikkarte, cm */
+  channel: number;
+};
 
 const plane = (r: Rect, y: number) =>
   new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2).translate((r.x0 + r.x1) / 2, y, (r.z0 + r.z1) / 2);
@@ -57,6 +62,8 @@ export function buildGround(q: Quality, labels: LabelAtlas, anisotropy: number, 
   cardTop(b);
   meshes.push({ name: 'Aufbauten', geo: b.mesh.build(), kind: 'part', cast: true });
   flat('Lüfterplatine', b.art, HUB.top, 4);
+  const { geo, channel } = cardPlate(low);
+  meshes.push({ name: 'Acrylplatte', geo, kind: 'acryl', cast: false, channel });
 
   // ---- Höhenkarte -----------------------------------------------------------------------
   const colliders = [...a.colliders, ...c.colliders, ...b.colliders];
@@ -71,7 +78,7 @@ export function buildGround(q: Quality, labels: LabelAtlas, anisotropy: number, 
     // Vor dem Lüfter, in den Ecken und rund um den Start liegt es dick
     field.drift[k] = 0.5 * smoothstep(13, 23, x) * smoothstep(2, -1, z) + 0.3 * smoothstep(-23.4, -24.8, x) + 0.35 * smoothstep(19.6, 20.9, z) + 0.45 * smoothstep(5, 2.5, Math.hypot(x - START.x, z - START.z)) + 0.2 * smoothstep(-11.4, -12.5, z);
   });
-  return { meshes, dock, spots: [...a.spots, ...c.spots, ...b.spots], field, colliders };
+  return { meshes, dock, spots: [...a.spots, ...c.spots, ...b.spots], field, colliders, channel: channel.length };
 }
 
 /** Schwarze Wanne links und die weiße Platte unter der Seekarte */
@@ -110,9 +117,11 @@ function plain(k: Kit): CaseContent['dock'] {
   });
   k.place(CARD_LOOM.x, CARD_LOOM.z, Math.PI / 2, () => grommet(k, 2.7, 1.1));
 
-  // Sockel der Pumpe, siehe tower.ts
+  // Sockel des Wasserturms; Glas, Wasser und Pumpenkopf gehören zur Kulisse, siehe tower.ts
   k.place(TOWER.x, TOWER.z, 0, () => {
-    k.solid(TOWER.half * 2, TOWER.half * 2, 2.55, { cap: false, dusty: 0, round: 0.6 });
+    plinth(k);
+    k.solid(TOWER.half * 2, TOWER.half * 2, TOWER.base, { round: 0.75 });
+    k.disc(TOWER.r + 0.3, 2.55, { cap: false, dusty: 0 });
     k.spot({ id: 'pump', z: TOWER.half + 1, y: 1.5, r: 3, slots: [SLOT.pump], power: 1, color: 0x6fe8e0, region: REGION.pump });
   });
   // kleine Gummifüße der Bodenplatte: Schrauben am Rand

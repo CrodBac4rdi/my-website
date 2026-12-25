@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { CaseContent, Machine } from '../cases/caseTypes';
-import { AIRED, BALANCE, MACHINES, UPGRADES, type UpgradeId } from '../config/balance';
+import { AIRED, BALANCE, LOOPS, MACHINES, UPGRADES, type UpgradeId } from '../config/balance';
 import { clamp01, damp, makeRng, smoothstep } from '../core/math';
 import { Marks } from '../fx/marks';
 import { Puffs } from '../fx/puffs';
@@ -21,6 +21,7 @@ import { type Find, Finds } from './finds';
 import { type Goal, nextGoal } from './goals';
 import { HELPER_RADIUS, Helpers } from './helpers';
 import type { HudStore } from './hud';
+import { WaterLoop } from './loop';
 import { Machines } from './machines';
 import { PowerBank, showChase, showNumber } from './power';
 import { type Hop, type Ride, Ropes } from './ropes';
@@ -87,6 +88,7 @@ export class Play {
   readonly puffs: Puffs;
   readonly marks = new Marks();
   readonly turbo: Turbo | null;
+  readonly loop: WaterLoop | null;
   dog: Dog | null = null;
   readonly zones = new Set<number>();
   finished = false;
@@ -137,6 +139,7 @@ export class Play {
     const fans = content.fans.map((f, i) => new FanFx(shared, f, stage.rotors[i]));
     this.machines = new Machines(stage, this.power, fans, (content.movers ?? []).map((v, i) => new MoverFx(v, stage.movers[i])));
     this.turbo = content.turbo ? new Turbo(content.turbo, shared.uPower.value) : null;
+    this.loop = content.loop ? new WaterLoop(shared, content.loop) : null;
     this.ropes = new Ropes(content.anchors, content.levels, this.nav, stage.setMaterial);
     this.finds = new Finds(stage, stage.setMaterial);
     this.puffs = new Puffs(shared, q.name === 'low' ? 150 : 320);
@@ -241,6 +244,7 @@ export class Play {
     this.ropes.update(dt);
     this.breeze(dt);
     this.rush(dt);
+    this.stream(dt);
     if (!this.finished && !this.hold) this.played += dt;
     if (this.finale > 0 && this.finale < 60) this.finale += dt;
     if (this.finale > 2 && this.finale < 14) showChase(stage.shared.uPower.value, content.display, this.finale);
@@ -409,6 +413,24 @@ export class Play {
     }
   }
 
+  /** Wasserkreislauf: Wo es ins leere Rohr schießt, fliegt der Staub davon */
+  private stream(dt: number) {
+    const { loop, machines, rng, puffs, time } = this;
+    if (!loop) return;
+    const before = loop.closed;
+    loop.update(dt, (id) => machines.on.has(id), machines.dark ? 0 : 1);
+    const at = loop.tip(this.a);
+    if (at) for (let n = dt * 26; n > 0; n--) {
+      if (rng() > n) continue;
+      const a = rng() * Math.PI * 2, r = 0.7;
+      puffs.add({ kind: 0, x: at.x + Math.cos(a) * r * 0.7, y: at.y + rng.range(-0.2, r), z: at.z + Math.sin(a) * r * 0.7, vx: Math.cos(a) * 1.4, vy: rng.range(-0.6, 0.8), vz: Math.sin(a) * 1.4, life: rng.range(0.9, 1.9), size: rng.range(0.3, 0.62), grow: 2.4, drag: 1.6, fall: 1.1 }, time);
+    }
+    if (before || !loop.closed) return;
+    this.reward(loop.loop.done, LOOPS[this.content.id] ?? 0);
+    this.happy = 2.6;
+    this.host.glance(3.6);
+  }
+
   // ---- Maschinen, Bereiche, Finale -------------------------------------------------
 
   private revive(dt: number) {
@@ -435,7 +457,7 @@ export class Play {
       this.reward(`${name} ist sauber`, BALANCE.zoneBonus);
       this.happy = 2.4;
     }
-    if (!this.finished && !this.ride && !this.troubles.now && !this.waves.length && zones.size === content.zones.length && machines.on.size === machines.list.length) this.finish();
+    if (!this.finished && !this.ride && !this.troubles.now && !this.waves.length && zones.size === content.zones.length && machines.on.size === machines.list.length && (this.loop?.closed ?? true)) this.finish();
     this.goal = nextGoal(this);
   }
 
@@ -704,6 +726,7 @@ export class Play {
       for (const b of d.bunnies) bunnies.add(b.x, b.z, b.r, { stuck: b.stuck ?? false, mg: b.mg ?? 0 });
     }
     for (const m of machines.list) if (d.parts.includes(m.id)) machines.start(m, true);
+    this.loop?.settle((id) => machines.on.has(id));
     this.troubles.awake = machines.on.size > 0;
     for (const z of content.zones) if (d.zones.includes(z.id)) this.zones.add(z.id);
     this.finds.skip(d.finds);

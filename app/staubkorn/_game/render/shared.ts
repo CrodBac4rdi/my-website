@@ -12,6 +12,8 @@ export const RING_SLOTS = 8;
 export const SINK_SLOTS = 6;
 /** Staubschleier der Kulisse, einzeln abwischbar */
 export const VEIL_SLOTS = 8;
+/** Abschnitte eines Wasserkreislaufs */
+export const FLOW_SLOTS = 4;
 
 /**
  * Uniforms, die sich alle Shader teilen (per Referenz). Ein Wert ändern
@@ -55,6 +57,10 @@ export function createShared() {
     uInMax: { value: new THREE.Vector3(1e3, 1e3, 1e3) },
     /** Staub auf der Kulisse 0..1 */
     uVeil: { value: new Float32Array(VEIL_SLOTS).fill(1) },
+    /** Wasserkreislauf je Abschnitt: wie weit es schon steht (cm), Länge, Staub auf den Rohren 0..1, zurückgelegter Weg der Schlieren */
+    uFlow: { value: Array.from({ length: FLOW_SLOTS }, () => new THREE.Vector4(0, 1, 1, 0)) },
+    /** Wasserstand im Ausgleichsbehälter (y) */
+    uPool: { value: 0 },
     /** Luftstrom nach −x: Windschatten-Karte; Grundstrom, Böe, Weg der Böen, Weg der Luft */
     uWindMap: { value: null as THREE.Texture | null },
     uWind: { value: new THREE.Vector4() },
@@ -86,6 +92,9 @@ export function createShared() {
     uKeyMat: { value: new THREE.Matrix4() },
     /** Schattenkarte: Texelgröße, Bias, Halbschatten-Faktor, frei */
     uKeyPar: { value: new THREE.Vector4(1 / 2048, 0.001, 1, 0) },
+    /** Sonnenlicht hinter Wasser, siehe render/tint.ts. Par: an, Pixel je cm, Tiefe des Lichtraums (cm), Unschärfe für einfache Abfragen */
+    uWet: { value: null as THREE.Texture | null },
+    uWetPar: { value: new THREE.Vector4(0, 60, 60, 1) },
     uEnv: { value: null as THREE.Texture | null },
     uEnvLod: { value: 5 },
     uEnvGain: { value: 1 },
@@ -101,7 +110,7 @@ export function branchShared(shared: Shared, own: readonly (keyof Shared)[]): Sh
 }
 
 /** Gehört zum Studio, nicht zum einzelnen PC: Zeit, Licht, Umgebung und die gemeinsamen Muster */
-const LASTING = new Set<string>(['uTime', 'uPx', 'uGrain', 'uDetail', 'uFelt', 'uFeltN', 'uKeyDir', 'uKeyCol', 'uKeyMap', 'uKeyMat', 'uKeyPar', 'uEnv', 'uEnvLod', 'uEnvGain']);
+const LASTING = new Set<string>(['uTime', 'uPx', 'uGrain', 'uDetail', 'uFelt', 'uFeltN', 'uKeyDir', 'uKeyCol', 'uKeyMap', 'uKeyMat', 'uKeyPar', 'uWet', 'uWetPar', 'uEnv', 'uEnvLod', 'uEnvGain']);
 
 /** Alles, was ein PC eingetragen hat, zurück auf Anfang. Die Uniforms selbst bleiben dieselben Objekte. */
 export function resetShared(shared: Shared) {

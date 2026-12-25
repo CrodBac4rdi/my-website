@@ -9,13 +9,13 @@ import { angaben, oeffne, starte } from './browser.mjs';
 
 const { values: o, positionals: [ziel, vorab = 'pruef.lauf(3)', proBild = ''] } = angaben({
   url: { type: 'string', default: 'http://localhost:3000' }, q: { type: 'string', default: 'high' }, sek: { type: 'string', default: '4' }, fps: { type: 'string', default: '30' },
-  groesse: { type: 'string' }, geraet: { type: 'string' }, dpr: { type: 'string' },
+  groesse: { type: 'string' }, geraet: { type: 'string' }, dpr: { type: 'string' }, pc: { type: 'string', default: 'glas-tower' },
 });
 const fps = Number(o.fps), bilder = Math.round(Number(o.sek) * fps);
 const browser = await starte();
 const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', ziel], { stdio: ['pipe', 'inherit', 'inherit'] });
 try {
-  const { page, fehler } = await oeffne(browser, `${o.url}/staubkorn?test&q=${o.q}`, o);
+  const { page, fehler } = await oeffne(browser, `${o.url}/staubkorn?test&q=${o.q}&pc=${o.pc}`, o);
   await page.evaluate(vorab);
   await page.evaluate(`window.vorBild = (t) => { ${proBild} }`);
   for (let i = 0; i < bilder; i++) {

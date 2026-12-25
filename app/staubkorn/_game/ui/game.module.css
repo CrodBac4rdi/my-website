@@ -812,6 +812,251 @@
   border-color: transparent;
 }
 
+/* ---- Werkbank ---- */
+.hud[data-away] > * {
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: 300px;
+  background: linear-gradient(transparent, rgb(7 8 10 / 0.62) 45%, rgb(7 8 10 / 0.86));
+}
+
+.roof {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  left: var(--left);
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
+}
+
+.roof .btn {
+  text-shadow: none;
+}
+
+.roof .purse {
+  grid-area: auto;
+}
+
+.offer {
+  border-color: var(--yellow);
+}
+
+.keys {
+  display: none;
+}
+
+.pick {
+  position: absolute;
+  right: 16px;
+  bottom: var(--bottom);
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
+}
+
+.name {
+  font-size: 28px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.state {
+  margin-top: 4px;
+  color: var(--soft);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pick progress {
+  width: min(280px, 70vw);
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: var(--line);
+  appearance: none;
+}
+
+.pick progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.pick progress::-webkit-progress-value {
+  background: var(--yellow);
+}
+
+.pick progress::-moz-progress-bar {
+  background: var(--yellow);
+}
+
+.pick .row {
+  flex-wrap: nowrap;
+  margin-top: 14px;
+}
+
+.pick .btn {
+  min-height: 48px;
+  text-shadow: none;
+}
+
+.pick .square {
+  width: 48px;
+}
+
+.go {
+  min-width: 168px;
+  font-size: 16px;
+}
+
+.tip {
+  margin-top: 12px;
+  color: var(--mute);
+}
+
+.lead {
+  padding: 12px 0 4px;
+  color: var(--soft);
+  line-height: 1.45;
+}
+
+/* ---- Staubwolke vor dem Objektiv ---- */
+.cloud {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  text-align: center;
+}
+
+.cloud > i {
+  position: absolute;
+  inset: 0;
+  background: #a3988a;
+}
+
+.cloud > canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 170vmax;
+  height: 170vmax;
+  margin: -85vmax 0 0 -85vmax;
+}
+
+.cloud > div {
+  position: relative;
+  padding: 24px;
+}
+
+.cloud .name {
+  font-size: 40px;
+}
+
+.cloud .name + p {
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cloud[data-phase="in"] > i {
+  animation: cover 0.32s 0.2s ease-in both;
+}
+
+.cloud[data-phase="in"] > canvas {
+  animation: puffIn 0.52s cubic-bezier(0.3, 0.1, 0.5, 1) both;
+}
+
+.cloud[data-phase="in"] > canvas + canvas {
+  animation-delay: 0.08s;
+}
+
+.cloud[data-phase="in"] > div {
+  animation: cover 0.3s 0.22s both;
+}
+
+.cloud[data-phase="hold"] > canvas {
+  animation: drift 9s linear both;
+}
+
+.cloud[data-phase="hold"] > canvas + canvas {
+  animation: drift2 7s linear both;
+}
+
+.cloud[data-phase="out"] {
+  pointer-events: none;
+}
+
+.cloud[data-phase="out"] > i {
+  animation: cover 0.5s ease-out reverse both;
+}
+
+.cloud[data-phase="out"] > canvas {
+  animation: puffOut 0.85s cubic-bezier(0.4, 0, 0.7, 0.6) both;
+}
+
+.cloud[data-phase="out"] > canvas + canvas {
+  animation-duration: 0.7s;
+}
+
+.cloud[data-phase="out"] > div {
+  animation: cover 0.3s reverse both;
+}
+
+@keyframes cover {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes puffIn {
+  from {
+    opacity: 0;
+    transform: scale(0.45) rotate(-14deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: scale(1.35) rotate(16deg);
+  }
+}
+
+@keyframes drift2 {
+  to {
+    transform: scale(1.5) rotate(-20deg);
+  }
+}
+
+@keyframes puffOut {
+  from {
+    transform: scale(1.12) rotate(5deg);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(2.3) rotate(24deg);
+  }
+}
+
 /* ---- Handy quer ---- */
 @media (max-height: 480px) and (orientation: landscape) {
   .shade {
@@ -885,12 +1130,50 @@
   .scroll {
     padding-left: 16px;
   }
+
+  .ground {
+    height: 170px;
+  }
+
+  .pick .row {
+    margin-top: 8px;
+  }
+
+  .name {
+    font-size: 22px;
+  }
+
+  .tip {
+    display: none;
+  }
 }
 
 /* ---- Großer Schirm ---- */
 @media (min-width: 900px) and (min-height: 481px) {
   .shade {
     height: 190px;
+  }
+
+  .roof {
+    top: max(20px, env(safe-area-inset-top));
+    right: 24px;
+    left: 24px;
+  }
+
+  .keys {
+    display: contents;
+  }
+
+  .pick {
+    bottom: 28px;
+  }
+
+  .name {
+    font-size: 36px;
+  }
+
+  .cloud .name {
+    font-size: 56px;
   }
 
   .top {
@@ -1048,7 +1331,13 @@
 @media (prefers-reduced-motion: reduce) {
   .toast,
   .card,
-  .panel {
+  .panel,
+  .cloud[data-phase] > canvas,
+  .cloud[data-phase="hold"] > i {
     animation: none;
+  }
+
+  .cloud[data-phase="out"] > canvas {
+    animation: cover 0.4s reverse both;
   }
 }

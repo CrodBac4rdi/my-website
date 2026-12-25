@@ -1,10 +1,10 @@
+import type * as THREE from 'three';
 import { v3 } from '../build/kit';
 import type { LabelAtlas } from '../build/labelAtlas';
 import { MeshBuilder, roundRect, type P2, type Surface } from '../build/meshBuilder';
 import { S } from '../build/surfaces';
 import { makeRng, TAU } from '../core/math';
 import type { Contact } from '../render/contacts';
-import type { CaseMesh } from './caseTypes';
 
 /** Staub hält auf der Werkbank kaum: Hier wird gearbeitet */
 const CLEAN = 0.12;
@@ -12,46 +12,69 @@ const oak = (color: number): Surface => ({ color, rough: 0.46, metal: 0, bump: 0
 const plain = (color: number, rough: number, metal = 0): Surface => ({ color, rough, metal, bump: 0.12, pattern: 'smooth', dust: CLEAN });
 const YELLOW = plain(0xf0b414, 0.38), INK = plain(0x17181b, 0.5);
 
-/** Werkbank unter jedem Case: Leimholzplatte, Arbeitsmatte und was so herumliegt. `y` = Oberkante der Matte */
-export function workbench(labels: LabelAtlas, y: number, fine: boolean, veil: number): { meshes: CaseMesh[]; contacts: Contact[] } {
-  const m = new MeshBuilder(), rng = makeRng(77), mat = 0.24, top = y - mat;
-  m.veil = veil;
+/** Schleier der Werkbank in `uVeil`: derselbe wie der auf den Glasscheiben */
+export const BENCH_VEIL = 7;
+/** Dicke der Arbeitsmatte */
+const MAT = 0.24;
+
+/** Hinstellen samt Kontaktschatten w × b mit Eckradius r; `shift`: dessen Mitte entlang der Längsachse */
+type Put = (x: number, h: number, z: number, yaw: number, make: () => void, w: number, b: number, r: number, soft: number, shift?: number) => void;
+
+/** Was an einem Platz neben dem PC liegt und steht */
+export type Decor = (m: MeshBuilder, labels: LabelAtlas, fine: boolean, put: Put, top: number) => void;
+
+/** Platz für einen PC: seine Mitte auf der Bank, die Matte darunter (Mitte, Breite, Tiefe) und Kleinkram, beides vom Platz aus gemessen */
+export interface Place {
+  x: number;
+  mat: { x: number; z: number; w: number; d: number };
+  decor: Decor;
+}
+
+/** Eine lange Werkbank für alle PCs: Leimholzplatte, je Platz eine Arbeitsmatte und Kleinkram. y = 0 ist die Oberseite der Matten. */
+export function workbench(labels: LabelAtlas, places: readonly Place[], fine: boolean): { geo: THREE.BufferGeometry; contacts: Contact[] } {
+  const m = new MeshBuilder(), rng = makeRng(77), y = 0, top = y - MAT;
+  const from = Math.min(...places.map((p) => p.x)) - 104, to = Math.max(...places.map((p) => p.x)) + 104;
+  m.veil = BENCH_VEIL;
   // Lamellen mit wechselndem Ton und versetzten Stößen
   const W = 4.4, H = 3.4;
   for (let z = -38; z < 48; z += W) {
-    let x = -92 - rng.range(0, 34);
-    while (x < 92) {
+    let x = from - rng.range(0, 34);
+    while (x < to) {
       const L = rng.range(36, 66), t = rng.range(0.82, 1.12), warm = rng.range(-5, 5);
       const tone = [116 * t + warm, 85 * t, 60 * t - warm].map((c) => Math.round(Math.max(0, Math.min(255, c))));
       m.at(x + L / 2, top - H, z + W / 2, () => m.use(oak((tone[0] << 16) | (tone[1] << 8) | tone[2])).box(L - 0.02, H, W - 0.02, { bevel: 0.035 }));
       x += L;
     }
   }
-  // Arbeitsmatte mit Zentimeterraster
-  const w = 72, d = 47, cx = 2, cz = 4.5, line = { ...plain(0x5f7f86, 0.7), dust: CLEAN };
-  m.at(cx, top, cz, () => {
-    m.use({ color: 0x1c2e33, rough: 0.74, metal: 0, bump: 0.45, pattern: 'rubber', dust: CLEAN }).extrude(roundRect(w, d, 1.4, 8), mat, { bevel: 0.05 });
-    const x1 = w / 2 - 2, z1 = d / 2 - 2;
-    m.use(line);
-    for (let i = 0; i <= 13; i++) m.at((i / 13 - 0.5) * x1 * 2, mat - 0.004, 0, () => m.box(0.07, 0.01, z1 * 2, { bevel: 0 }));
-    for (let i = 0; i <= 8; i++) m.at(0, mat - 0.004, (i / 8 - 0.5) * z1 * 2, () => m.box(x1 * 2, 0.01, 0.07, { bevel: 0 }));
-    for (let i = 1; i < 68; i++) for (const s of [-1, 1]) m.at(-x1 + i, mat - 0.004, s * (z1 + (i % 5 ? 0.25 : 0.4)), () => m.box(0.05, 0.01, i % 5 ? 0.5 : 0.8, { bevel: 0 }));
-  });
+  const line = { ...plain(0x5f7f86, 0.7), dust: CLEAN }, contacts: Contact[] = [];
+  for (const p of places) {
+    // Arbeitsmatte mit Zentimeterraster
+    const { w, d } = p.mat;
+    m.at(p.x + p.mat.x, top, p.mat.z, () => {
+      m.use({ color: 0x1c2e33, rough: 0.74, metal: 0, bump: 0.45, pattern: 'rubber', dust: CLEAN }).extrude(roundRect(w, d, 1.4, 8), MAT, { bevel: 0.05 });
+      const x1 = w / 2 - 2, z1 = d / 2 - 2, nx = Math.round(x1 / 2.6), nz = Math.round(z1 / 2.7), h = MAT - 0.004;
+      m.use(line);
+      for (let i = 0; i <= nx; i++) m.at((i / nx - 0.5) * x1 * 2, h, 0, () => m.box(0.07, 0.01, z1 * 2, { bevel: 0 }));
+      for (let i = 0; i <= nz; i++) m.at(0, h, (i / nz - 0.5) * z1 * 2, () => m.box(x1 * 2, 0.01, 0.07, { bevel: 0 }));
+      for (let i = 1; i < x1 * 2; i++) for (const s of [-1, 1]) m.at(-x1 + i, h, s * (z1 + (i % 5 ? 0.25 : 0.4)), () => m.box(0.05, 0.01, i % 5 ? 0.5 : 0.8, { bevel: 0 }));
+    });
+    // Was so herumliegt
+    m.at(p.x, 0, 0, () => p.decor(m, labels, fine, (x, h, z, yaw, make, a, b, r, soft, shift = 0) => {
+      m.at(x, h, z, make, yaw);
+      contacts.push({ x: p.x + x + Math.cos(yaw) * shift, y: h + 0.02, z: z - Math.sin(yaw) * shift, w: a, d: b, r, soft, k: 0.62, yaw });
+    }, top));
+  }
+  return { geo: m.build(), contacts };
+}
 
-  // Was so herumliegt
-  const contacts: Contact[] = [];
-  /** Hinstellen samt Kontaktschatten w × b mit Eckradius r; `shift`: dessen Mitte entlang der Längsachse */
-  const put = (x: number, h: number, z: number, yaw: number, make: () => void, w: number, b: number, r: number, soft: number, shift = 0) => {
-    m.at(x, h, z, make, yaw);
-    contacts.push({ x: x + Math.cos(yaw) * shift, y: h + 0.02, z: z - Math.sin(yaw) * shift, w, d: b, r, soft, k: 0.62, yaw });
-  };
-  put(-15, y, 21.5, 0.32, () => screwdriver(m, fine), 17.4, 0.7, 0.3, 0.8, 9);
-  put(-10.5, y, 24.4, 0.12, () => screwdriver(m, fine, 0.72), 12.6, 0.5, 0.2, 0.6, 6.5);
-  for (const [x, z, a] of [[12.6, 19.4, 0.3], [14.7, 20.6, 2.1], [13.1, 22.2, 4.4], [16.9, 18.9, 1.2]] as const) put(x, y, z, a, () => thumbScrew(m), 1.24, 1.24, 0.62, 0.5);
+/** Am Glas-Tower: Schraubendreher, Rändelschrauben, Druckluft und ein Kaffee */
+export const towerDecor: Decor = (m, labels, fine, put, top) => {
+  put(-15, 0, 21.5, 0.32, () => screwdriver(m, fine), 17.4, 0.7, 0.3, 0.8, 9);
+  put(-10.5, 0, 24.4, 0.12, () => screwdriver(m, fine, 0.72), 12.6, 0.5, 0.2, 0.6, 6.5);
+  for (const [x, z, a] of [[12.6, 19.4, 0.3], [14.7, 20.6, 2.1], [13.1, 22.2, 4.4], [16.9, 18.9, 1.2]] as const) put(x, 0, z, a, () => thumbScrew(m), 1.24, 1.24, 0.62, 0.5);
   put(37, top, -7, 0.05, () => airCan(m, labels, fine), 6.4, 6.4, 3.2, 3.4);
   put(-38, top, 1, 3.95, () => mug(m, fine), 7.4, 7.4, 3.7, 3.4);
-  return { meshes: [{ name: 'Werkbank', geo: m.build(), kind: 'set', cast: true }], contacts };
-}
+};
 
 /** Feinmechanik-Schraubendreher, liegt entlang x */
 function screwdriver(m: MeshBuilder, fine: boolean, size = 1) {

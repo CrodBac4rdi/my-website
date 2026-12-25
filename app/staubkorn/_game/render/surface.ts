@@ -31,6 +31,10 @@ varying vec3 vOn;
 #endif
 varying vec3 vW;
 varying vec3 vWn;
+#ifdef SET
+varying vec3 vC;
+uniform mat4 uHome;
+#endif
 `;
 
 const VERT_MAIN = /* glsl */ `
@@ -44,6 +48,9 @@ const VERT_MAIN = /* glsl */ `
   skW = modelMatrix * skW;
   vW = skW.xyz;
   vWn = mat3(modelMatrix) * skN;
+  #ifdef SET
+    vC = (uHome * skW).xyz;
+  #endif
   #ifndef PCB
     vLuv = aUv; vCol = aCol; vPbr = aPbr; vMisc = aMisc; vO = position; vOn = normal;
   #endif
@@ -72,6 +79,20 @@ uniform mat4 uBoard;
 #endif
 varying vec3 vW;
 varying vec3 vWn;
+// Kulisse kann versetzt und gedreht stehen: Muster, Raumlicht und Ringe zählen in Koordinaten des PCs
+#ifdef SET
+varying vec3 vC;
+uniform mat4 uHome;
+uniform vec3 uInMin;
+uniform vec3 uInMax;
+#define CPOS vC
+#define CDIR(v) (mat3(uHome) * (v))
+#define WDIR(v) ((v) * mat3(uHome))
+#else
+#define CPOS vW
+#define CDIR(v) (v)
+#define WDIR(v) (v)
+#endif
 uniform float uTime;
 uniform vec4 uRing[${RING_SLOTS}];
 uniform vec4 uRingAx[${RING_SLOTS}];
@@ -100,10 +121,14 @@ vec4 skFilm(vec3 z, vec3 n, float hold, int veil){
     // Kulisse: oben liegt es dick, an Wänden haftet nur ein Schleier, nach unten fast nichts
     float up = smoothstep(0.05, 0.9, n.y);
     // außen am Gehäuse wischt gelegentlich jemand drüber
-    float inside = smoothstep(11.6, 9.6, vW.z) * smoothstep(22.0, 21.0, vW.x) * smoothstep(-11.4, -10.0, vW.y);
-    float m = (vW.x < uWipe ? 1.0 : uVeil[veil]) * hold * (0.13 * smoothstep(-0.9, 0.0, n.y) + 0.78 * up) * mix(0.3, 1.0, inside);
-    vec3 an = abs(n);
-    vec2 q = an.y > an.x && an.y > an.z ? vW.xz : an.x > an.z ? vW.zy : vW.xy;
+    vec3 room = smoothstep(uInMin - 0.7, uInMin + 0.7, vC) * (1.0 - smoothstep(uInMax - 0.7, uInMax + 0.7, vC));
+    float m = (vC.x < uWipe ? 1.0 : uVeil[veil]) * hold * (0.13 * smoothstep(-0.9, 0.0, n.y) + 0.78 * up) * mix(0.3, 1.0, room.x * room.y * room.z);
+    #ifdef PCB
+      vec3 at = vC, an = abs(CDIR(n));
+    #else
+      vec3 at = vO, an = abs(vOn);
+    #endif
+    vec2 q = an.y > an.x && an.y > an.z ? at.xz : an.x > an.z ? at.zy : at.xy;
   #else
     vec3 st = dustState(z.xz + n.xz * 0.03);
     float m = st.x * hold * mix(0.36, 1.0, smoothstep(-0.15, 0.7, n.y));
@@ -133,7 +158,7 @@ const PEEK = /* glsl */ `
 
 /** Bauteile: Farbe, Etikett, Mikrostruktur. */
 const EVAL_PART = /* glsl */ `
-vec3 sZ = toMap(vW);
+vec3 sZ = toMap(CPOS);
 vec3 sAlb = skLin(vCol.rgb);
 float sRough = vPbr.x, sMetal = vPbr.y;
 int sLayer = int(vMisc.x + 0.5);
@@ -170,7 +195,7 @@ vec3 sEmit = vec3(0.0);
   int pi = int(vMisc.z + 0.5);
   if (pi >= 64) {
     // RGB-Leuchte: zwei Farben wandern langsam durch die Gruppe
-    float ph = dot(vW, vec3(0.42, 0.36, 0.30)) - uTime * 1.15;
+    float ph = dot(CPOS, vec3(0.42, 0.36, 0.30)) - uTime * 1.15;
     sEmit = mix(uLamp[pi - 64], uLampB[pi - 64], 0.5 + 0.5 * sin(ph)) * (0.86 + 0.14 * sin(ph * 2.3 + 1.0)) * (vMisc.w / 16.0);
   } else if (pi > 0) sEmit = sAlb * uPower[pi] * (vMisc.w / 16.0);
 }
@@ -194,8 +219,8 @@ const NORMAL_PART = /* glsl */ `
 
 /** Platine: Lötstopplack über Kupfer und Glasgewebe, blanke Pads, Siebdruck, Durchkontaktierungen. */
 const EVAL_PCB = /* glsl */ `
-vec3 sZ = toMap(vW);
-vec2 sP = (uBoard * vec4(vW, 1.0)).xz;
+vec3 sZ = toMap(CPOS);
+vec2 sP = (uBoard * vec4(CPOS, 1.0)).xz;
 const int sVeil = 0;
 vec2 auv = (sP - uArtRect.xy) * uArtRect.zw;
 vec2 atx = 1.0 / uArtSize;
@@ -241,7 +266,7 @@ const NORMAL_PCB = /* glsl */ `
   vec2 op = (vec2(textureLod(uFelt, sP * 0.9, 2.0).a, textureLod(uFelt, sP * 0.9 + 0.5, 2.0).a) - 0.5) * 0.03;
   vec3 sN = normalize(vec3(-sGrad.x - op.x, 1.0, -sGrad.y - op.y));
   sN = normalize(mix(sN, normalize(vec3(film.z, 1.0, film.w)), film.x));
-  normal = normalize((viewMatrix * vec4(transpose(mat3(uBoard)) * sN, 0.0)).xyz);
+  normal = normalize((viewMatrix * vec4(WDIR(transpose(mat3(uBoard)) * sN), 0.0)).xyz);
 }
 `;
 
@@ -273,7 +298,7 @@ const AO_MAIN = /* glsl */ `
   #else
     float ambientOcclusion = skyAt(sZ + sWn * 0.045);
   #endif
-  vec4 room = roomAt(vW + sWn * 0.8);
+  vec4 room = roomAt(CPOS + CDIR(sWn) * 0.8);
   reflectedLight.directDiffuse += material.diffuseContribution * room.rgb * (0.3 + 0.7 * ambientOcclusion);
   ambientOcclusion *= room.a;
   reflectedLight.indirectDiffuse *= computeMultiBounceOcclusion(ambientOcclusion, material.diffuseContribution);
@@ -294,11 +319,11 @@ const GLOW_MAIN = /* glsl */ `
   vec3 wv2 = normalize(cameraPosition - vW);
   // Leuchtringe spiegeln sich in blanken Flächen
   if (film.x < 0.9) {
-    vec3 R = reflect(-wv2, wn), sum = vec3(0.0);
+    vec3 P = CPOS, R = CDIR(reflect(-wv2, wn)), sum = vec3(0.0);
     float fres = pow(1.0 - clamp(dot(wn, wv2), 0.0, 1.0), 5.0), ro = material.roughness;
     for (int i = 0; i < uRings; i++) {
       float dn = dot(R, uRingAx[i].xyz);
-      vec3 d = uRing[i].xyz - vW;
+      vec3 d = uRing[i].xyz - P;
       float t = dot(d, uRingAx[i].xyz) / (abs(dn) < 1e-3 ? 1e-3 : dn);
       if (t <= 0.0) continue;
       float w = uRingAx[i].w, b = w + t * ro * 0.75, e = (length(R * t - d) - uRing[i].w) / b;

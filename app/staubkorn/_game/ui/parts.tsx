@@ -34,3 +34,21 @@ export function Button({ act, fast, className = css.btn, ...rest }: ButtonProps)
     />
   );
 }
+
+const span = (s: number) => {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return [h && `${h} Std.`, m && `${m} Min.`].filter(Boolean).join(' ');
+};
+
+/** Willkommen zurück: Was in der Zwischenzeit hereinkam */
+export function Away({ gain, seconds, who, act }: { gain: number; seconds: number; who: string; act: () => void }) {
+  return (
+    <div className={css.dialog} role="dialog" aria-label="Willkommen zurück">
+      <div>
+        <p className={css.big}>+{mg(gain)} mg</p>
+        <p>{`So viel hat ${who} in ${span(seconds)} erwirtschaftet, während du weg warst.`}</p>
+        <Button act={act} className={cx(css.btn, css.yellow)} autoFocus>Weiter</Button>
+      </div>
+    </div>
+  );
+}

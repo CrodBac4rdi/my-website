@@ -2,17 +2,17 @@
  * Ein Bild aus dem Spiel, vorher beliebiges JavaScript in der Seite:
  *   node app/staubkorn/_pruefung/bild.mjs start.png "pruef.lauf(3); pruef.zeig()"
  *   node app/staubkorn/_pruefung/bild.mjs - "pruef.automatik()" --q low        (nur Ergebnis)
- *   ... --q high|mid|low|ultra  --groesse 1600x900  --dpr 2  --geraet "iPhone 15 Pro"  --url http://localhost:3000
+ *   ... --pc glas-tower|…|bank (bank = Werkstatt)  --q high|mid|low|ultra  --groesse 1600x900  --dpr 2  --geraet "iPhone 15 Pro"  --url http://localhost:3000
  */
 import { angaben, oeffne, starte } from './browser.mjs';
 
 const { values: o, positionals: [ziel, code = 'pruef.lauf(3); pruef.zeig()'] } = angaben({
   url: { type: 'string', default: 'http://localhost:3000' }, q: { type: 'string', default: 'high' },
-  groesse: { type: 'string' }, dpr: { type: 'string' }, geraet: { type: 'string' },
+  groesse: { type: 'string' }, dpr: { type: 'string' }, geraet: { type: 'string' }, pc: { type: 'string', default: 'glas-tower' },
 });
 const browser = await starte();
 try {
-  const { page, fehler } = await oeffne(browser, `${o.url}/staubkorn?test&q=${o.q}`, o);
+  const { page, fehler } = await oeffne(browser, `${o.url}/staubkorn?test&q=${o.q}&pc=${o.pc}`, o);
   const ergebnis = await page.evaluate(code);
   if (ziel && ziel !== '-') {
     // Einblendungen der Oberfläche auslaufen lassen

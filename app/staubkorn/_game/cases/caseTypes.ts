@@ -1,8 +1,6 @@
 import type * as THREE from 'three';
 import type { PowerSpot } from '../build/kit';
 import type { Contact } from '../render/contacts';
-import type { LightRig } from '../render/environment';
-import type { Grade } from '../render/pipeline';
 import type { PcbArt } from '../render/surface';
 import type { Collider, Heightfield, Rect } from '../world/heightfield';
 import type { Levels } from '../world/levels';
@@ -18,6 +16,8 @@ export interface CaseMesh {
   kind: 'part' | 'set' | 'pcb';
   /** wirft Schatten */
   cast: boolean;
+  /** Steht neben dem PC auf der Werkbank und dreht sich nicht mit */
+  fixed?: boolean;
   board?: { art: PcbArt; matrix: THREE.Matrix4; set: boolean };
 }
 
@@ -49,8 +49,9 @@ export interface Spot {
 /** Zwei Stellen (Karte), zwischen denen sich der Roboter am Seil bewegt */
 export interface Anchor {
   id: string;
-  /** Wohin es hinauf geht */
+  /** Wohin es hinauf geht, für Knopf und Auftrag: „Grafikkarte“, „zur Grafikkarte“ */
   name: string;
+  to: string;
   a: Spot;
   b: Spot;
   /** Seil und Fahrweg (Welt), beide von a nach b */
@@ -65,6 +66,8 @@ export interface Machine {
   by: { region: number } | { zone: number } | { air: string };
   /** Lüfter, die dann anlaufen */
   fans: readonly string[];
+  /** Schleier der Kulisse, der dann verschwindet */
+  veil?: number;
   /** Schaltet die Beleuchtung ein */
   rgb?: boolean;
   /** Pustet die verstopften Durchfahrten frei */
@@ -130,16 +133,22 @@ export interface CaseContent {
   display: number;
   /** Dauerhaft an: [Slot, Leistung] */
   always: readonly (readonly [number, number])[];
-  rig: LightRig;
-  grade: Grade;
   /** Staubige Luft für die Lichtschächte */
   air: THREE.Box3;
+  /** Innenraum: Hier liegt der Schleier dick, außen wischt gelegentlich jemand drüber */
+  inner: THREE.Box3;
+  /** Höhe der Werkbank unter dem PC (Oberseite der Matte) */
+  bench: number;
+  /** Blickrichtung zu Spielbeginn */
+  yaw: number;
+  /** Was die Aufträge und der Ausbau in diesem PC sagen: erster Auftrag, wofür Druckluft, wofür der Haken */
+  words: { first: string; air: string; hook: string };
   /** Halbe Kantenlänge der Schattenkarte im Spiel und in der Totale; Tiefe zum Licht hin und dahinter */
   shadow: { play: number; wide: number; ahead: number; behind: number };
   /** Totale: Blickpunkt, Ausschnitt in cm, Richtung */
   overview: { at: V3; w: number; h: number; yaw: number; pitch: number; swing: number };
-  /** Glasscheiben, die nur von außen zu sehen sind: Mitte, Breite (x), Höhe (y) */
-  panes: readonly { at: V3; w: number; h: number }[];
+  /** Glasscheiben, die nur von außen zu sehen sind: Mitte, Breite (x), Höhe (y). `flat` = liegt, Höhe läuft dann in z */
+  panes: readonly { at: V3; w: number; h: number; flat?: boolean }[];
   start: { x: number; z: number; yaw: number };
   dock: { x: number; z: number; yaw: number; jar: { x: number; y: number; z: number; r: number; h: number } };
   anchors: readonly Anchor[];

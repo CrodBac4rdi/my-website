@@ -26,6 +26,8 @@ export class Input {
   pointer: { x: number; y: number } | null = null;
   /** false: Finger steuern nicht den Roboter, sondern nur `pointer` */
   sticks = true;
+  /** Werkbank: Jeder Zeiger dreht, `turn` und `tilt` zählen dann in Bildbreiten */
+  bench = false;
   readonly left: Stick = { active: false, ox: 0, oy: 0, x: 0, y: 0 };
   readonly right: Stick = { active: false, ox: 0, oy: 0, x: 0, y: 0 };
   /** Kamera-Änderungen seit dem letzten Bild */
@@ -85,6 +87,11 @@ export class Input {
   private down(e: PointerEvent) {
     const r = this.el.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (this.bench) {
+      this.touch = e.pointerType === 'touch';
+      this.drag ??= { id: e.pointerId, x, y };
+      return;
+    }
     if (e.pointerType !== 'touch') {
       this.touch = false;
       this.setCursor(e);
@@ -130,6 +137,13 @@ export class Input {
   private move(e: PointerEvent) {
     const r = this.el.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (this.bench) {
+      if (this.drag?.id !== e.pointerId) return;
+      this.turn += (x - this.drag.x) / r.width;
+      this.tilt += (y - this.drag.y) / r.height;
+      Object.assign(this.drag, { x, y });
+      return;
+    }
     if (e.pointerType !== 'touch') {
       this.setCursor(e);
       if (this.drag && this.drag.id === e.pointerId) {
@@ -170,7 +184,16 @@ export class Input {
     p.y = y;
   }
 
+  /** Wird der PC auf der Werkbank gerade gehalten? */
+  get held() {
+    return this.bench && this.drag !== null;
+  }
+
   private up(e: PointerEvent) {
+    if (this.bench) {
+      if (this.drag?.id === e.pointerId) this.drag = null;
+      return;
+    }
     if (e.pointerType !== 'touch') {
       if (e.button === 0 || e.type === 'pointercancel') this.suckHeld = false;
       if (this.drag?.id === e.pointerId) this.drag = null;
@@ -186,6 +209,7 @@ export class Input {
     this.keys.clear();
     this.suckHeld = false;
     this.drag = null;
+    this.turn = this.tilt = 0;
     this.pointers.clear();
     Object.assign(this.left, { active: false, x: 0, y: 0 });
     Object.assign(this.right, { active: false, x: 0, y: 0 });

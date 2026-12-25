@@ -1,16 +1,34 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Game } from '../game/game';
+import { Bench } from './Bench';
+import { Cloud } from './Cloud';
 import css from './game.module.css';
 import { Hud } from './Hud';
 import { LoadingScreen } from './LoadingScreen';
+import { Meter } from './Overlay';
 
 // Mauszeiger als Zielring: zeichnet das Betriebssystem, also ohne Verzögerung
 const ring = (c: string, w: number) => `<circle cx='16' cy='16' r='9' fill='none' stroke='${c}' stroke-width='${w}'/><circle cx='16' cy='16' r='1.6' fill='${c}'/>`;
 const CURSOR = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'>${ring('#10111d', 4)}${ring('#f3ede1', 2)}</svg>`)}") 16 16, crosshair`;
 
 type Trouble = 'start' | 'lost';
+
+/** Werkbank oder PC, dazwischen die Staubwolke */
+function Screens({ game, onBroken }: { game: Game; onBroken: () => void }) {
+  const v = useSyncExternalStore(game.view.subscribe, game.view.get, game.view.get), { session } = game;
+  useEffect(() => {
+    if (v.broken) onBroken();
+  }, [v.broken, onBroken]);
+  return (
+    <>
+      {v.mode === 'case' && session ? <Hud key={v.round} session={session} /> : v.mode !== 'out' && <Bench game={game} v={v} />}
+      {v.cloud && <Cloud c={v.cloud} />}
+      {/[?&]fps\b/.test(window.location.search) && <Meter game={game} />}
+    </>
+  );
+}
 
 export default function StaubkornApp() {
   const host = useRef<HTMLDivElement>(null);
@@ -57,6 +75,7 @@ export default function StaubkornApp() {
     };
   }, [round]);
 
+  const broken = useCallback(() => setTrouble('start'), []);
   const restart = () => {
     setTrouble(null);
     setGame(null);
@@ -81,7 +100,7 @@ export default function StaubkornApp() {
           </div>
         </div>
       ) : game ? (
-        <Hud game={game} onRestart={restart} />
+        <Screens game={game} onBroken={broken} />
       ) : (
         <LoadingScreen />
       )}

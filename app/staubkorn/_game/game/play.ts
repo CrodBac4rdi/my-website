@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { CaseContent, Machine } from '../cases/caseTypes';
-import { AIRED, BALANCE, MACHINES, type UpgradeId } from '../config/balance';
+import { AIRED, BALANCE, MACHINES, UPGRADES, type UpgradeId } from '../config/balance';
 import { clamp01, damp, makeRng, smoothstep } from '../core/math';
 import { Marks } from '../fx/marks';
 import { Puffs } from '../fx/puffs';
@@ -15,7 +15,7 @@ import type { Level } from '../world/levels';
 import { Nav } from '../world/nav';
 import { Air, bunch, bunnyRadius } from './air';
 import { Dog } from './dog';
-import { Economy, UPGRADE_IDS } from './economy';
+import { Economy, type Levels, UPGRADE_IDS } from './economy';
 import { FanFx } from './fanFx';
 import { type Find, Finds } from './finds';
 import { type Goal, nextGoal } from './goals';
@@ -47,6 +47,10 @@ export interface PlayHost {
   shake: (amount: number) => void;
   /** Kurz den ganzen PC zeigen, Sekunden */
   glance: (seconds: number) => void;
+  /** Faktor auf allen Ertrag aus der Werkstatt */
+  gain: () => number;
+  /** Ausbau, mit dem der Roboter mindestens beginnt */
+  start: Partial<Levels>;
 }
 
 /** Stelle, die noch zu putzen ist; `level`: Etage, von der aus sie gewählt wurde */
@@ -159,7 +163,15 @@ export class Play {
     this.trash.push(glass, shell.geometry, fill, this.tether.geometry, this.robot, this.ropes, this.finds, this.puffs, this.marks, this.helpers, this.kit, ...fans);
     this.robot.place(content.start.x, content.start.z, content.start.yaw, content.field.at(content.start.x, content.start.z));
     this.prevNozzle.copy(this.robot.nozzle);
+    this.equip();
     this.refit(true);
+  }
+
+  /** Vorteile aus der Werkstatt gelten von Anfang an */
+  private equip() {
+    const { level } = this.eco;
+    for (const id of UPGRADE_IDS) level[id] = Math.max(level[id], Math.min(UPGRADES[id].price.length, this.host.start[id] ?? 0));
+    Object.assign(this.eco.base, this.host.start);
   }
 
   get level() {
@@ -168,13 +180,13 @@ export class Play {
 
   /** mg pro Sekunde, die von selbst hereinkommen */
   get rate() {
-    return this.machines.rate * (this.finished ? BALANCE.finishedFactor : 1) * this.troubles.factor;
+    return this.machines.rate * (this.finished ? BALANCE.finishedFactor : 1) * this.troubles.factor * this.host.gain();
   }
 
   /** mg pro Sekunde, während das Spiel zu ist */
   get offlineRate() {
     const O = BALANCE.offline;
-    return this.machines.rate * (this.finished ? BALANCE.finishedFactor * O.finished : O.open);
+    return this.machines.rate * (this.finished ? BALANCE.finishedFactor * O.finished : O.open) * this.host.gain();
   }
 
   /** Durchfahrten sind zu, solange dort Wollmäuse klemmen */
@@ -207,12 +219,13 @@ export class Play {
 
     this.vacuum(dt);
     this.dock(dt);
-    this.eco.earn(this.rate * dt);
+    // Ein fertiger PC zahlt ins gemeinsame Glas, siehe jar.ts
+    if (!this.finished) this.eco.earn(this.rate * dt);
     this.crew(dt);
     this.air.update(dt, time, {
       loose: (mg, x, z, dx, dz) => this.scatter(mg, x, z, dx, dz),
       hit: (t) => {
-        const gain = AIRED[t.id] ?? 100;
+        const gain = AIRED[this.content.id]?.[t.id] ?? 100;
         this.reward(`${t.name} freigepustet`, gain);
         this.happy = 1.6;
       },
@@ -285,7 +298,7 @@ export class Play {
         this.happy = 1.1;
         this.wow = 0;
         this.host.shake(0.02);
-        this.pop(`+${Math.round(mg)}`, this.home);
+        this.pop(`+${Math.round(mg * this.host.gain())}`, this.home);
       },
     });
   }
@@ -296,6 +309,7 @@ export class Play {
 
   private collect(mg: number) {
     const { eco } = this, before = eco.full;
+    mg *= this.host.gain();
     const got = Math.min(mg, eco.capacity - eco.tank);
     eco.tank += got;
     if (!before && eco.full) this.host.hud.toast('Tank voll');
@@ -327,7 +341,7 @@ export class Play {
   private crew(dt: number) {
     const { troubles, time } = this, t = troubles.now;
     const slow = this.machines.dark ? 1 : t?.kind === 'heat' && t.phase === 'zuSpaet' ? 0.5 : 0;
-    this.eco.earn(this.helpers.update(dt, time, slow));
+    this.eco.earn(this.helpers.update(dt, time, slow) * this.host.gain());
     this.dog?.update(dt, time, this.finds, () => this.host.hud.toast(`${DOG_NAME} hat etwas gewittert`));
   }
 
@@ -403,7 +417,7 @@ export class Play {
     const { stage, rng, time } = this, { x, z } = m.at, y = this.content.field.at(x, z);
     this.machines.start(m);
     this.loose.push({ m, t: 0 });
-    this.reward(m.done, MACHINES[m.id]?.gain ?? 0);
+    this.reward(m.done, MACHINES[this.content.id]?.[m.id]?.gain ?? 0);
     this.happy = 2.2;
     if ('region' in m.by) stage.tufts.burst(x, y + 0.1, z, 1.2, time + 0.5, 34);
     if (m.rgb) this.host.glance(3.4);
@@ -448,7 +462,7 @@ export class Play {
     // Kulisse: Der Schleier an der Wand folgt dem Fortschritt, am Ende verschwindet alles
     const v = shared.uVeil.value, over = this.finale > 1.2;
     v[0] = Math.min(v[0], damp(v[0], over ? 0 : 1 - 0.75 * dust.cleaned, over ? 1.6 : 0.6, dt));
-    if (this.machines.on.has('pump')) v[6] = damp(v[6], 0, 0.5, dt);
+    for (const m of content.machines) if (m.veil !== undefined && this.machines.on.has(m.id)) v[m.veil] = damp(v[m.veil], 0, 0.5, dt);
     if (over) for (let i = 1; i < v.length; i++) v[i] = damp(v[i], 0, i === 7 ? 1.1 : 1.6, dt);
     this.machines.party = damp(this.machines.party, this.finale > 1 && this.finale < 24 ? 1 : 0, 1.4, dt);
     if (this.finale > 1.3 && this.front === Infinity) {
@@ -641,7 +655,7 @@ export class Play {
       ropes: [...this.ropes.open],
       veil: Array.from(stage.shared.uVeil.value, (v) => Math.round(v * 100) / 100),
       bunnies: stage.bunnies.list.filter((b) => b.alive && !b.off && !b.life).map((b) => ({ x: +b.x.toFixed(2), z: +b.z.toFixed(2), r: +b.r.toFixed(2), ...(b.stuck && { stuck: true }), ...(b.mg && { mg: Math.round(b.mg) }) })),
-      finished: this.finished, played: Math.round(this.played),
+      finished: this.finished, cleaned: Math.round(stage.dust.cleaned * 1000) / 1000, played: Math.round(this.played),
       rate: this.offlineRate, hints,
     };
   }
@@ -651,6 +665,7 @@ export class Play {
     const { eco, stage, machines, content } = this, { dust, bunnies, strands } = stage;
     Object.assign(eco, { bank: d.bank, tank: d.tank, earned: d.earned });
     for (const id of UPGRADE_IDS) eco.level[id] = d.level[id];
+    this.equip();
     eco.tank = Math.min(eco.tank, eco.capacity);
     if (d.dust === null || !dust.restore(unpackDust(d.dust))) {
       // Karte beschädigt oder der Case wurde seitdem umgebaut: Fertig bleibt fertig, Angefangenes beginnt von vorn

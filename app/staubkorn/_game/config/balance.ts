@@ -90,17 +90,21 @@ export const BALANCE = {
 } as const;
 
 /** Laufende Teile je Case: Bonus beim Anlaufen, danach Dauerertrag in mg pro Sekunde */
-export const MACHINES: Record<string, { gain: number; rate: number }> = {
-  hub: { gain: 130, rate: 0.3 },
-  control: { gain: 220, rate: 0.4 },
-  strip: { gain: 280, rate: 0.5 },
-  drive: { gain: 180, rate: 0.35 },
-  card: { gain: 360, rate: 0.6 },
-  pump: { gain: 340, rate: 0.6 },
+export const MACHINES: Record<string, Record<string, { gain: number; rate: number }>> = {
+  'glas-tower': {
+    hub: { gain: 130, rate: 0.3 },
+    control: { gain: 220, rate: 0.4 },
+    strip: { gain: 280, rate: 0.5 },
+    drive: { gain: 180, rate: 0.35 },
+    card: { gain: 360, rate: 0.6 },
+    pump: { gain: 340, rate: 0.6 },
+  },
 };
 
-/** Bonus für mit Druckluft freigepustete Teile */
-export const AIRED: Record<string, number> = { pump: 80, ram: 110, vrm: 110, front: 130, gpu: 130 };
+/** Bonus für mit Druckluft freigepustete Teile, je Case */
+export const AIRED: Record<string, Record<string, number>> = {
+  'glas-tower': { pump: 80, ram: 110, vrm: 110, front: 130, gpu: 130 },
+};
 
 /**
  * Ausbau. `price[n]` kostet der Schritt auf Stufe n + 1; Wertelisten beginnen bei Stufe 0.
@@ -116,3 +120,24 @@ export const UPGRADES = {
 } as const;
 
 export type UpgradeId = keyof typeof UPGRADES;
+
+/** Werkstatt: Fertige PCs füllen das Staubglas, davon kauft man Vorteile, die in jedem PC gelten. */
+export const WORKSHOP = {
+  /** So viel mehr zahlt ein fertiger PC ein, solange das Spiel offen ist (gegenüber `offline.finished`) */
+  live: 2,
+  /** `price[n]` kostet der Schritt auf Stufe n + 1 */
+  perks: {
+    yield: { price: [900, 2200, 4800, 9500, 18000] },
+    motor: { price: [1500, 6000] },
+    pot: { price: [1200, 4500] },
+    crew: { price: [2600, 9000] },
+    nose: { price: [3200] },
+    night: { price: [2000, 5200, 12000] },
+  },
+  /** Mehr Ertrag je Stufe */
+  yield: 0.1,
+  /** Mehr Ertrag fertiger PCs je Stufe, offen wie geschlossen */
+  night: 0.35,
+} as const;
+
+export type PerkId = keyof typeof WORKSHOP.perks;

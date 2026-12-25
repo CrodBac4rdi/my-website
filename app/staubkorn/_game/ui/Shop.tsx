@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { BALANCE, UPGRADES, type UpgradeId } from '../config/balance';
-import type { Game } from '../game/game';
+import type { Session } from '../game/session';
 import type { HudState } from '../game/hud';
 import { DOG_NAME, HELPERS } from '../robot/minis';
 import css from './game.module.css';
@@ -13,7 +13,7 @@ export const NAMES: Record<UpgradeId, string> = {
 };
 
 /** Was die nächste Stufe bringt; auf der letzten Stufe, was man hat */
-function effect(id: UpgradeId, n: number): string {
+function effect(id: UpgradeId, n: number, hook: string): string {
   const U = UPGRADES, last = n >= U[id].price.length;
   const step = (a: number, b: number | undefined, unit: string) => (last || b === undefined ? `${num(a)} ${unit}` : `${num(a)} auf ${num(b)} ${unit}`);
   switch (id) {
@@ -26,7 +26,7 @@ function effect(id: UpgradeId, n: number): string {
     case 'air':
       return n === 0 ? 'Fegt Staub weg und putzt, wo die Düse nicht hinkommt' : `Reicht ${step(U.air.reach[n] * 10, U.air.reach[n + 1] * 10, 'mm')}${last ? '' : `, lädt in ${num(U.air.cooldown[n + 1])} s`}`;
     case 'hook':
-      return 'Zieht dich hinauf zu Grafikkarte und SSD';
+      return hook;
     case 'helper':
       return last ? `${HELPERS.map((h) => h.name).join(', ')} saugen mit` : `${HELPERS[n].name} saugt von allein mit`;
     case 'dog':
@@ -34,7 +34,7 @@ function effect(id: UpgradeId, n: number): string {
   }
 }
 
-function Pips({ level, max }: { level: number; max: number }) {
+export function Pips({ level, max }: { level: number; max: number }) {
   return (
     <span className={css.pips} role="img" aria-label={`Stufe ${level} von ${max}`}>
       {Array.from({ length: max }, (_, i) => <i key={i} data-on={i < level || undefined} />)}
@@ -42,40 +42,36 @@ function Pips({ level, max }: { level: number; max: number }) {
   );
 }
 
-export function Shop({ game, s, onRestart }: { game: Game; s: HudState; onRestart: () => void }) {
+export function Shop({ session, s }: { session: Session; s: HudState }) {
   const [sure, setSure] = useState(false);
-  const renew = (all: boolean) => {
-    game.renew(all);
-    onRestart();
-  };
   return (
     <section className={css.panel} aria-label="Ausbau">
       <header>
-        <h2 className={css.big}>Ausbau</h2>
-        <p>{mg(s.bank)} mg</p>
-        <Button act={() => game.shop(false)} className={cx(css.btn, css.square)} aria-label="Ausbau schließen">
+        <h2 className={css.big}>{s.done ? session.content.name : 'Ausbau'}</h2>
+        {!s.done && <p>{mg(s.bank)} mg</p>}
+        <Button act={() => session.shop(false)} className={cx(css.btn, css.square)} aria-label="Ausbau schließen">
           <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="m3 3 10 10M13 3 3 13" /></svg>
         </Button>
       </header>
       <div className={css.scroll}>
-        <ul>
+        {!s.done && <ul>
           {s.shop.map((o) => (
             <li key={o.id} className={css.ware}>
               <h3>
                 {NAMES[o.id]}
                 <Pips level={o.level} max={o.max} />
               </h3>
-              <p>{effect(o.id, o.level)}</p>
+              <p>{effect(o.id, o.level, session.play.content.words.hook)}</p>
               {o.price === null ? (
                 <span className={css.owned}>Voll ausgebaut</span>
               ) : (
-                <Button act={() => game.buy(o.id)} disabled={!o.ok} className={cx(css.btn, o.ok && css.yellow)} aria-label={`${NAMES[o.id]} für ${mg(o.price)} mg kaufen`}>
+                <Button act={() => session.buy(o.id)} disabled={!o.ok} className={cx(css.btn, o.ok && css.yellow)} aria-label={`${NAMES[o.id]} für ${mg(o.price)} mg kaufen`}>
                   {mg(o.price)} mg
                 </Button>
               )}
             </li>
           ))}
-        </ul>
+        </ul>}
         <div className={css.stand}>
           <h3>Dieser PC</h3>
           <dl>
@@ -89,16 +85,16 @@ export function Shop({ game, s, onRestart }: { game: Game; s: HudState; onRestar
             <dd>{s.parts[0]} von {s.parts[1]}</dd>
             <dt>Fundstücke</dt>
             <dd>{s.finds[0]} von {s.finds[1]}</dd>
-            <dt>Von allein kommen</dt>
+            <dt>{s.done ? 'Füllt das Staubglas mit' : 'Von allein kommen'}</dt>
             <dd>{mg(s.rate)} mg pro Minute</dd>
             <dt>Bei geschlossenem Spiel</dt>
             <dd>{mg(s.idle)} mg pro Minute</dd>
           </dl>
           <div className={css.row}>
-            {s.done && <Button act={() => renew(false)}>Neu verstauben</Button>}
+            {s.done && <Button act={() => session.renew(false)}>Neu verstauben</Button>}
             {sure ? (
               <>
-                <Button act={() => renew(true)} className={cx(css.btn, css.yellow)}>Wirklich alles löschen</Button>
+                <Button act={() => session.renew(true)} className={cx(css.btn, css.yellow)}>Wirklich alles löschen</Button>
                 <Button act={() => setSure(false)}>Behalten</Button>
               </>
             ) : (
@@ -112,18 +108,28 @@ export function Shop({ game, s, onRestart }: { game: Game; s: HudState; onRestar
 }
 
 /** Der schnelle Weg: die Empfehlung direkt kaufen, sonst das Menü öffnen */
-export function Build({ game, s }: { game: Game; s: HudState }) {
+export function Build({ session, s }: { session: Session; s: HudState }) {
   const o = s.offer;
+  if (s.done)
+    return (
+      <div className={css.build} data-solid>
+        <Button act={() => session.leave()} className={cx(css.btn, css.yellow)}>Zur Werkstatt</Button>
+        <Button act={() => session.shop(true)} fast>
+          <Key>U</Key>
+          Dieser PC
+        </Button>
+      </div>
+    );
   return (
     <div className={css.build} data-solid>
       {o && (
-        <Button act={() => game.buy(o.id)} className={cx(css.btn, css.yellow, css.quick)}>
+        <Button act={() => session.buy(o.id)} className={cx(css.btn, css.yellow, css.quick)}>
           <Key>B</Key>
           {NAMES[o.id]}
           <small>{mg(o.price ?? 0)} mg</small>
         </Button>
       )}
-      <Button act={() => game.shop(true)} fast>
+      <Button act={() => session.shop(true)} fast>
         <Key>U</Key>
         Ausbau
       </Button>

@@ -29,6 +29,12 @@ const PERCHES: readonly Perch[] = (() => {
 /** Hilft kein Platz, schaut sie von schräg oben durch das Guckloch */
 const LAST: Perch = { up: 0.6, near: 0.63, side: 0 };
 
+/** Ausschnitt der Totale für dieses Seitenverhältnis: Sichtfeld in Grad, Abstand und Neigung */
+export function framing(o: CaseContent['overview'], aspect: number) {
+  const portrait = smoothstep(1.15, 0.5, aspect), fov = 36 + 9 * portrait, tan = Math.tan((fov * Math.PI) / 360);
+  return { fov, dist: Math.max(o.h / 2 / tan, o.w / 2 / (tan * aspect)) * 1.07, pitch: o.pitch + 0.05 * portrait, portrait };
+}
+
 type Room = Level['room'];
 type Dot = { x: number; y: number; z: number };
 
@@ -169,11 +175,9 @@ export class CameraRig {
     let dist = Math.hypot(dx, dy, dz);
     this.heading = Math.atan2(dx, dz);
     if (k > 0) {
-      const o = this.content.overview, portrait = smoothstep(1.15, 0.5, c.aspect);
+      const o = this.content.overview, { dist: far, pitch: high } = framing(o, c.aspect);
       if (!this.still) this.wideTime += dt;
-      const tan = Math.tan((c.fov * Math.PI) / 360);
-      const far = Math.max(o.h / 2 / tan, o.w / 2 / (tan * c.aspect)) * 1.07;
-      const tip = lerp(Math.asin(clamp(dy / dist, -1, 1)), o.pitch + 0.05 * portrait, k);
+      const tip = lerp(Math.asin(clamp(dy / dist, -1, 1)), high, k);
       // langsam hin und her schwenken; ganz herum sähe man nur das Rückblech
       const yaw = this.heading + wrapAngle(o.yaw - o.swing * Math.cos(this.wideTime * 0.16) - this.heading) * k;
       dist = Math.exp(lerp(Math.log(dist), Math.log(far), k));

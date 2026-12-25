@@ -10,7 +10,6 @@ import { buildWall } from './board';
 import { CARD, DUCT, FLOOR, FRONT_FANS, MAP, PUMP, REGION, SLOT, STRIP_X, TOP_FANS, VEIL, ZONE } from './plan';
 import { buildGround, CONTROL_AT, DRIVE_AT, GRILLE_AT, HUB_AT, ROPE_CARD, ROPE_DRIVE } from './play';
 import { buildShell } from './shell';
-import { workbench } from '../workshop';
 
 /** Punkte auf einem Leuchtring */
 const ringOf = (at: V3, axis: 'x' | 'y' | 'z', r: number, n = 6): V3[] =>
@@ -66,7 +65,7 @@ const MACHINES: readonly Machine[] = [
   { id: 'strip', by: { region: REGION.strip }, fans: ['front2', 'front3'], wind: 0.7, at: { x: 16.4, z: 0.9 }, goal: 'Saug den Streifen vor den Frontlüftern', done: 'Alle Frontlüfter laufen, Vorsicht Wind' },
   { id: 'card', by: { zone: ZONE.card }, fans: ['karte1', 'karte2', 'karte3'], at: { x: -4.4, z: 19.6 }, goal: 'Saug die Grafikkarte ab', done: 'Die Grafikkarte läuft wieder' },
   { id: 'drive', by: { region: REGION.drive }, fans: [], at: DRIVE_AT, goal: 'Saug die SSD ab', done: 'Die SSD ist wieder da' },
-  { id: 'pump', by: { air: 'pump' }, fans: ['oben1', 'oben2', 'oben3', 'heck'], at: { x: PUMP.x, z: 12.2 }, goal: 'Puste die Pumpe an der Wand frei', done: 'Die Pumpe läuft, oben zieht es kräftig' },
+  { id: 'pump', by: { air: 'pump' }, fans: ['oben1', 'oben2', 'oben3', 'heck'], veil: VEIL.rad, at: { x: PUMP.x, z: 12.2 }, goal: 'Puste die Pumpe an der Wand frei', done: 'Die Pumpe läuft, oben zieht es kräftig' },
 ];
 
 /** Hier hilft nur Druckluft */
@@ -83,12 +82,12 @@ function anchors(): Anchor[] {
   const c = ROPE_CARD, d = ROPE_DRIVE, bz = c.b.z + CARD.z, top = CARD.y + 0.42;
   return [
     {
-      id: 'karte', name: 'Grafikkarte', a: c.a, b: c.b,
+      id: 'karte', name: 'Grafikkarte', to: 'zur Grafikkarte', a: c.a, b: c.b,
       rope: [[c.a.x, 0.05, c.a.z + 0.62], [c.tip[0], 9, 7.45], [c.tip[0], c.tip[1] - 0.2, c.tip[2] + 0.1]],
       ride: [[c.a.x, 0, c.a.z], [c.a.x, 5, 7.05], [c.a.x, 17.4, 6.5], [c.a.x, 19.0, 5.9], [c.b.x, 19.1, 4.4], [c.b.x, top, bz]],
     },
     {
-      id: 'ssd', name: 'SSD', a: d.a, b: d.b,
+      id: 'ssd', name: 'SSD', to: 'zur SSD', a: d.a, b: d.b,
       rope: [[d.a.x - 0.62, 0.05, d.a.z], [-9.1, 1.3, d.tip[2]], [d.tip[0] - 0.08, d.tip[1] - 0.2, d.tip[2]]],
       ride: [[d.a.x, 0, d.a.z], [-9.5, 0.9, d.a.z], [-8.9, 1.55, d.a.z], [-7.7, 1.45, d.b.z], [d.b.x, 0.86, d.b.z]],
     },
@@ -103,7 +102,6 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
   labels.detail = 0.5;
   const wall = buildWall(q, labels, maxAnisotropy, seed + 10);
   const shell = buildShell(labels, fine);
-  const bench = workbench(labels, -12.2, fine, VEIL.glass);
   labels.detail = 0.8;
   const treasures = TREASURES.map(([kind, name, x, z, yaw]) => ({ id: kind, name, geo: treasure(kind, labels), x, z, yaw }));
   labels.detail = 1;
@@ -121,9 +119,9 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
       { id: ZONE.floor, name: 'Bodenblech' }, { id: ZONE.front, name: 'Lüfterfront' }, { id: ZONE.drive, name: 'SSD' }, { id: ZONE.card, name: 'Grafikkarte' },
     ],
     labels: labels.texture(maxAnisotropy),
-    meshes: [...ground.meshes, ...wall, ...shell.meshes, ...bench.meshes],
+    meshes: [...ground.meshes, ...wall, ...shell.meshes],
     // Gehäuse steht auf Füßen: dunkel darunter, weicher Saum davor
-    contacts: [...bench.contacts, { x: 0.6, y: -12.18, z: 0.6, w: 41, d: 19.6, r: 1.2, soft: 5.5, k: 0.8 }],
+    contacts: [{ x: 0.6, y: -12.18, z: 0.6, w: 41, d: 19.6, r: 1.2, soft: 5.5, k: 0.8 }],
     fans: shell.fans,
     rings: shell.rings,
     lamps: [
@@ -138,27 +136,11 @@ export function buildGlassTower(q: Quality, maxAnisotropy: number, extraLabels: 
     spots: ground.spots,
     display: SLOT.display,
     always: [[SLOT.standby, 0.9], [SLOT.dock, 1]],
-    rig: {
-      keyDir: new THREE.Vector3(0.7, 0.52, 0.5).normalize(),
-      keyColor: new THREE.Color(1.0, 0.87, 0.7),
-      keyIntensity: 9.2,
-      keySoftness: 0.05,
-      windowColor: new THREE.Color(0.86, 0.94, 1.0),
-      windowPower: 13,
-      lampColor: new THREE.Color(1.0, 0.62, 0.32),
-      lampPower: 7,
-      ambientTop: new THREE.Color(0.066, 0.094, 0.135),
-      ambientSide: new THREE.Color(0.034, 0.047, 0.067),
-      ambientFloor: new THREE.Color(0.022, 0.021, 0.02),
-      envIntensity: 1,
-    },
-    grade: {
-      exposure: 1.12,
-      shadows: new THREE.Color(0.93, 0.98, 1.09),
-      highlights: new THREE.Color(1.03, 1.0, 0.96),
-      contrast: 1.16, saturation: 1.18, vignette: 0.75, bloom: 0.06, shafts: 0.0045,
-    },
     air: new THREE.Box3(new THREE.Vector3(-20.4, 0, -8.8), new THREE.Vector3(18.4, 35, 10.4)),
+    inner: new THREE.Box3(new THREE.Vector3(-1e3, -10.7, -1e3), new THREE.Vector3(21.5, 1e3, 10.6)),
+    bench: -12.2,
+    yaw: 0.5,
+    words: { first: 'Saug den Staub vom Boden', air: 'für die Pumpe', hook: 'Zieht dich hinauf zu Grafikkarte und SSD' },
     shadow: { play: 7.6, wide: 34, ahead: 52, behind: 15 },
     overview: { at: [0.8, 14.2, 1.5], w: 47, h: 62, yaw: 0.42, pitch: 0.1, swing: 0.24 },
     panes: [{ at: [0.7, 15.1, 10.98], w: 41.6, h: 51 }],

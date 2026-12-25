@@ -1,10 +1,21 @@
-import type { Machine } from '../cases/caseTypes';
+import type { CaseContent, Machine } from '../cases/caseTypes';
 import { BALANCE, MACHINES } from '../config/balance';
 import { clamp01, damp, lerp, makeRng, smoothstep } from '../core/math';
-import { LAMP_SLOTS } from '../render/shared';
+import { LAMP_SLOTS, type Shared } from '../render/shared';
 import type { FanFx } from './fanFx';
 import type { PowerBank } from './power';
 import type { Stage } from './stage';
+
+/** Farben der Leuchtengruppen für dieses Bild. `level` 0..1 je Gruppe, `party`: Welle durchs Gehäuse beim Finale */
+export function paintLamps(to: Pick<Shared, 'uLamp' | 'uLampB' | 'uRingCol'>, { lamps, rings }: Pick<CaseContent, 'lamps' | 'rings'>, level: (i: number) => number, time: number, party = 0) {
+  lamps.forEach((c, i) => {
+    const breath = 0.5 + 0.5 * Math.sin(time * 0.42 + i * 1.3), wave = 0.5 + 0.5 * Math.sin(time * 2.6 - i * 1.15);
+    const k = lerp(breath, wave, party), v = level(i) * (0.86 + 0.14 * Math.sin(time * 0.9 + i * 2)) * (1 + party * 0.55 * wave);
+    to.uLamp.value[i].set(lerp(c.a.r, c.b.r, k), lerp(c.a.g, c.b.g, k), lerp(c.a.b, c.b.b, k)).multiplyScalar(v);
+    to.uLampB.value[i].set(lerp(c.b.r, c.a.r, k), lerp(c.b.g, c.a.g, k), lerp(c.b.b, c.a.b, k)).multiplyScalar(v);
+  });
+  rings.forEach((r, i) => to.uRingCol.value[i].copy(to.uLamp.value[r.lamp]));
+}
 
 /** Alles, was nach der Reinigung wieder läuft: Lüfter, Leuchten, Dauerertrag */
 export class Machines {
@@ -31,7 +42,7 @@ export class Machines {
   /** mg pro Sekunde */
   get rate() {
     let r = 0;
-    for (const id of this.on) r += MACHINES[id]?.rate ?? 0;
+    for (const id of this.on) r += MACHINES[this.stage.content.id]?.[id]?.rate ?? 0;
     return r;
   }
 
@@ -72,7 +83,7 @@ export class Machines {
     for (const f of this.fans) f.update(dt);
     const on = this.rgb && !this.dark;
     let sum = 0;
-    content.lamps.forEach((c, i) => {
+    content.lamps.forEach((_, i) => {
       const l = this.lamp[i];
       l.t = on ? l.t + dt : 0;
       // eine Gruppe nach der anderen, mit kurzem Zögern beim Zünden
@@ -80,14 +91,9 @@ export class Machines {
       const aim = t <= 0 ? 0 : t < 0.5 ? (this.rng() < 0.5 * (1 - t / 0.5) ? 0.1 : 0.4 + t) : 1;
       l.v = on ? (t < 0.5 ? aim : damp(l.v, 1, 5, dt)) : damp(l.v, 0, 9, dt);
       sum += l.v;
-      const breath = 0.5 + 0.5 * Math.sin(time * 0.42 + i * 1.3), wave = 0.5 + 0.5 * Math.sin(time * 2.6 - i * 1.15);
-      const k = lerp(breath, wave, this.party), v = l.v * (0.86 + 0.14 * Math.sin(time * 0.9 + i * 2)) * (1 + this.party * 0.55 * wave);
-      const a = shared.uLamp.value[i], b = shared.uLampB.value[i];
-      a.set(lerp(c.a.r, c.b.r, k), lerp(c.a.g, c.b.g, k), lerp(c.a.b, c.b.b, k)).multiplyScalar(v);
-      b.set(lerp(c.b.r, c.a.r, k), lerp(c.b.g, c.a.g, k), lerp(c.b.b, c.a.b, k)).multiplyScalar(v);
     });
-    this.glow = sum / content.lamps.length;
-    content.rings.forEach((r, i) => shared.uRingCol.value[i].copy(shared.uLamp.value[r.lamp]));
+    paintLamps(shared, content, (i) => this.lamp[i].v, time, this.party);
+    this.glow = content.lamps.length ? sum / content.lamps.length : 0;
     // Stromausfall löscht auch alle kleinen Leuchten
     this.power.dim = damp(this.power.dim, this.dark ? 0.04 : 1, this.dark ? 12 : 4, dt);
   }

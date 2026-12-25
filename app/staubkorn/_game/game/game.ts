@@ -1,72 +1,109 @@
 import * as THREE from 'three';
-import { buildGlassTower } from '../cases/glassTower';
-import type { Spot } from '../cases/caseTypes';
-import { BALANCE, UPGRADES, type UpgradeId } from '../config/balance';
+import { caseInfo, type CaseInfo, CASES } from '../cases';
+import { type PerkId, WORKSHOP } from '../config/balance';
 import { FRAME, isTouchDevice, pickQuality, type Quality } from '../config/quality';
-import { clamp, clamp01, damp, lerp, smoothstep } from '../core/math';
+import { clamp, clamp01 } from '../core/math';
 import { buildMinis, type MiniGeometry } from '../robot/minis';
 import { buildRobot, type RobotGeometry } from '../robot/model';
-import type { Robot, RobotInput } from '../robot/robot';
-import { CameraRig } from './cameraRig';
-import { UPGRADE_IDS } from './economy';
-import { HudStore, type Marker, type Offer } from './hud';
+import { Store } from './hud';
 import { Input } from './input';
-import { Play } from './play';
-import { dustyAgain, SaveSlot } from './save';
-import { Stage } from './stage';
+import { Jar, PERK_IDS } from './jar';
+import { Session, type SessionHost } from './session';
+import { Studio } from './studio';
+import { Workshop } from './workshop';
 
-const APERTURE = 0.145;
-/** Blende in der Totale: Werkstatt und vordere Tischkante verschwimmen */
-const APERTURE_WIDE = 1.15;
-/** Abstand zwischen zwei Sicherungen in s */
+/** Abstand zwischen zwei Sicherungen an der Werkbank (s) */
 const SAVE_EVERY = 10;
 /** Abwesenheit unter einer Minute ist keine Meldung wert */
 const AWAY_MIN = 60;
 
-/** Fenster, Eingabe, Kamera, Bild und Speichern. Die Spielregeln stehen in play.ts. */
-export class Game {
+/** Karte eines PCs auf der Werkbank */
+export interface PcCard {
+  id: string;
+  name: string;
+  hint: string;
+  /** 0..1 */
+  clean: number;
+  started: boolean;
+  done: boolean;
+  /** mg pro Minute ins Staubglas */
+  rate: number;
+}
+
+/** Vorteil, den man in der Werkstatt kaufen kann */
+export interface PerkOffer {
+  id: PerkId;
+  level: number;
+  max: number;
+  /** null = voll ausgebaut */
+  price: number | null;
+  ok: boolean;
+}
+
+/** Zustand der Werkstatt für die Oberfläche */
+export interface ViewState {
+  /** `in` und `out`: unterwegs, die Staubwolke verdeckt den Umbau */
+  mode: 'bench' | 'in' | 'case' | 'out';
+  /** PC im Blick */
+  index: number;
+  pcs: readonly PcCard[];
+  /** Staubglas in mg, Zufluss in mg pro Minute offen und geschlossen */
+  jar: number;
+  rate: number;
+  idle: number;
+  perks: readonly PerkOffer[];
+  /** Werkstatt-Ausbau offen */
+  open: boolean;
+  /** Ertrag, während das Spiel zu war */
+  away: { gain: number; seconds: number } | null;
+  cloud: { name: string; hint: string; phase: 'in' | 'hold' | 'out' } | null;
+  /** Zählt bei jeder neuen Runde hoch */
+  round: number;
+  touch: boolean;
+  /** Der Aufbau ist gescheitert */
+  broken: boolean;
+}
+
+type Scene = 'bench' | 'case';
+
+/** Fenster, Eingabe, Bildschleife und der Wechsel zwischen Werkbank und PC. Was im PC passiert, steht in session.ts. */
+export class Game implements SessionHost {
   readonly renderer: THREE.WebGLRenderer;
-  readonly stage: Stage;
   readonly q: Quality;
-  readonly hud: HudStore;
-  readonly play: Play;
-  readonly robot: Robot;
-  readonly rig: CameraRig;
+  readonly studio: Studio;
   readonly input: Input;
-  slot: SaveSlot;
+  readonly jar: Jar;
+  readonly bench: Workshop;
+  readonly view: Store<ViewState>;
+  readonly touch = isTouchDevice();
+  readonly calm: boolean;
+  session: Session | null = null;
   time = 0;
   /** Testbetrieb: Bilder nur auf Zuruf */
   auto = true;
   ready = false;
-  aperture = APERTURE;
-  private readonly ray = new THREE.Raycaster();
-  private readonly ndc = new THREE.Vector2();
-  private readonly col = new THREE.Color();
-  private wipe = { on: false, from: null as { x: number; y: number } | null };
-  /** Totale, bis wieder jemand steuert */
-  private showcase = false;
-  /** Kurzer Blick auf alles, Rest in Sekunden */
-  private glance = 0;
-  private intro = 0;
+  css = { w: 1, h: 1 };
+  private readonly direct: CaseInfo | null;
+  /** Umbau läuft, die Bildschleife steht */
+  private halt = false;
+  private moving = false;
   private raf = 0;
   private last = 0;
   private scale = 1;
+  /** Gemessene Auflösung je Schauplatz, 0 = noch nicht gemessen */
+  private readonly scales: Record<Scene, number> = { bench: 0, case: 0 };
   /** Regler der Auflösung: `ceil` ruckelte zuletzt und bleibt `patience` Messungen lang tabu */
   private readonly perf = { sum: 0, n: 0, rest: 0, ceil: Infinity, patience: 0 };
-  private readonly touch = isTouchDevice();
   private goal = FRAME.fast;
   private fps = 0;
   private gone = false;
-  private css = { w: 1, h: 1 };
+  private checked = false;
   private readonly resize: ResizeObserver;
-  private readonly calm: boolean;
-  private saveIn = SAVE_EVERY;
   private leftAt = 0;
   private pub = 0;
-  private readonly botW = new THREE.Vector3();
-  private readonly nozW = new THREE.Vector3();
-  private readonly mark = new THREE.Vector3();
-  private readonly eye = new THREE.Vector3();
+  private saveIn = SAVE_EVERY;
+  /** Beginn eines Tipps, um ihn vom Drehen zu unterscheiden */
+  private tap: { x: number; y: number; t: number } | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' });
@@ -76,71 +113,62 @@ export class Game {
     this.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const query = new URLSearchParams(window.location.search);
     this.auto = !query.has('test');
-    this.hud = new HudStore(this.touch);
-    const fine = this.q.name !== 'low';
-    let robot!: RobotGeometry, minis!: MiniGeometry;
-    const content = buildGlassTower(this.q, this.renderer.capabilities.getMaxAnisotropy(), (labels) => {
-      robot = buildRobot(labels, fine);
-      minis = buildMinis(labels, fine);
+    // `?pc=` geht ohne Umweg über die Werkbank in einen PC (Prüfwerkzeuge)
+    this.direct = caseInfo(query.get('pc'));
+    this.jar = new Jar(CASES.map((c) => c.id), this.auto || query.has('stand'));
+    this.view = new Store<ViewState>({
+      mode: this.direct ? 'case' : 'bench', index: 0, pcs: [], jar: 0, rate: 0, idle: 0, perks: [], open: false, away: null, cloud: null, round: 0, touch: this.touch, broken: false,
     });
-    this.stage = new Stage(this.renderer, content, this.q);
-    this.play = new Play(this.stage, { hud: this.hud, shake: (a) => this.rig.shake(a), glance: (s) => this.look(s) }, { robot, minis });
-    this.robot = this.play.robot;
-    this.rig = new CameraRig(this.stage.camera, content);
+    this.studio = new Studio(this.renderer, this.q);
     this.input = new Input(canvas);
-    this.input.onAction = (k) => {
-      // Klicken gehört beim Vergleichen zur Naht, nicht zum Roboter
-      if (k === 'look' || (k === 'suck' && !this.wipe.on)) this.show(false);
-      this.hud.hintDone(k);
-    };
+    this.input.onAction = (k) => this.session?.action(k);
     this.input.onKey = (code, down) => {
       if (down) this.key(code);
     };
-    this.rig.yaw = 0.5;
-    this.rig.snap(this.robot.pos, content.levels.list[0]);
-    this.rig.still = this.calm;
-    if (this.calm) this.intro = 99;
-    else {
-      // Los geht es mit dem Blick auf alles, was zu tun ist
-      this.rig.overview(true, 0);
-      this.rig.overview(false, 3);
-      this.hud.set({ wide: true });
+    this.bench = new Workshop(this.studio, this.input, this.jar, this.calm);
+    const gain = this.jar.credit(Date.now());
+    if (gain && gain.seconds > AWAY_MIN && gain.gain >= 10) this.view.set({ away: gain });
+    if (this.direct) {
+      this.begin(this.direct);
+      this.session!.fadeIn = true;
     }
-    this.slot = new SaveSlot(this.auto || query.has('stand') ? `staubkorn-${content.id}` : null);
-    this.resume();
     document.addEventListener('visibilitychange', this.onVisible);
     window.addEventListener('pagehide', this.onLeave);
+    canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('pointerup', this.onUp);
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(canvas);
     this.fit();
   }
 
-  // ---- Spielstand ------------------------------------------------------------------
+  // ---- Prüfskripte greifen hier auf die laufende Runde zu ----------------------------
 
-  private resume() {
-    const d = this.slot.load();
-    if (!d) return;
-    this.play.load(d);
-    const { hints } = this.hud.state;
-    this.hud.set({ hints: { drive: hints.drive && !d.hints.includes('drive'), suck: hints.suck && !d.hints.includes('suck'), look: hints.look && !d.hints.includes('look') }, summary: this.play.finished });
-    this.credit((Date.now() - d.at) / 1000, d.rate);
+  get play() {
+    return this.session!.play;
   }
 
-  /** Dauerertrag für die Zeit, in der das Spiel zu war */
-  private credit(seconds: number, rate: number) {
-    const time = Math.min(seconds, BALANCE.offline.hours * 3600), gain = Math.floor(time * rate);
-    if (!(seconds > AWAY_MIN) || gain < 10) return;
-    this.play.eco.earn(gain);
-    this.hud.set({ away: { gain, seconds: Math.round(time) } });
+  get stage() {
+    return this.session!.stage;
   }
 
-  save() {
+  get rig() {
+    return this.session!.rig;
+  }
+
+  get robot() {
+    return this.session!.robot;
+  }
+
+  get hud() {
+    return this.session!.hud;
+  }
+
+  // ---- Speichern -------------------------------------------------------------------
+
+  private save() {
     if (this.gone) return;
-    const { hints } = this.hud.state;
-    const ok = this.slot.store(this.play.save((['drive', 'suck', 'look'] as const).filter((k) => !hints[k])));
-    if (!ok && this.hud.state.saves) this.hud.toast('Dein Browser speichert den Spielstand nicht');
-    this.hud.set({ saves: ok });
-    this.saveIn = SAVE_EVERY;
+    if (this.session) this.session.save();
+    else this.jar.save();
   }
 
   private readonly onLeave = () => this.save();
@@ -151,42 +179,238 @@ export class Game {
       this.input.release();
       this.save();
     } else if (this.leftAt) {
-      this.credit((Date.now() - this.leftAt) / 1000, this.play.offlineRate);
+      const now = Date.now(), seconds = (now - this.leftAt) / 1000, gain = this.jar.credit(now);
+      this.session?.credit(seconds);
+      if (gain && seconds > AWAY_MIN && gain.gain >= 10 && !this.session) this.view.set({ away: gain });
       this.leftAt = 0;
       this.last = 0;
     }
   };
 
-  /** Neu verstauben: Geld und Ausbau bleiben. `all`: ganz von vorn. Danach muss das Spiel neu aufgebaut werden. */
-  renew(all = false) {
-    if (all) this.slot.clear();
-    else {
-      this.slot.store(dustyAgain(this.play.save(['drive', 'suck', 'look'])));
-    }
-    this.gone = true;
+  // ---- Werkbank und PC ---------------------------------------------------------------
+
+  /** Baut die Runde an einem PC auf. Dauert ein paar hundert Millisekunden am Stück. */
+  private begin(info: CaseInfo) {
+    const { q, renderer } = this, fine = q.name !== 'low', index = CASES.indexOf(info);
+    let robot!: RobotGeometry, minis!: MiniGeometry;
+    const content = info.build(q, renderer.capabilities.getMaxAnisotropy(), (labels) => {
+      robot = buildRobot(labels, fine);
+      minis = buildMinis(labels, fine);
+    });
+    this.input.bench = false;
+    this.input.sticks = true;
+    this.input.release();
+    this.jar.last = info.id;
+    this.bench.open(index);
+    this.session = new Session(this, content, { robot, minis });
+    this.studio.shafts = 1;
+    this.view.set({ mode: 'case', index, open: false, away: null, round: this.view.state.round + 1 });
   }
+
+  private end() {
+    this.session?.dispose();
+    this.session = null;
+  }
+
+  private readonly wait = (seconds: number) => new Promise<void>((done) => setTimeout(done, this.calm ? Math.min(seconds, 0.35) * 1000 : seconds * 1000));
+  /** Erst wenn das letzte Bild wirklich zu sehen ist: Der Umbau danach blockiert kurz */
+  private readonly painted = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+
+  /** Umbau hinter der Staubwolke: neue Szene aufbauen, Shader übersetzen, Tempo messen */
+  private async rebuild(scene: Scene, build: () => void | Promise<void>) {
+    this.halt = true;
+    await this.painted();
+    if (this.gone) return;
+    await build();
+    if (this.gone) return;
+    this.step(1 / 60);
+    await (this.session ? this.session.stage.compile() : this.studio.compile());
+    if (this.gone) return;
+    this.tune(scene);
+    this.halt = false;
+    this.last = 0;
+  }
+
+  private fail(e: unknown) {
+    console.error(e);
+    if (!this.gone) this.view.set({ broken: true });
+  }
+
+  /** Kamera fliegt auf den PC zu, eine Staubwolke zieht vorbei, dahinter geht der Flug im PC weiter */
+  async enter(index = this.bench.index) {
+    const info = CASES[index];
+    if (this.moving || this.session || !info || !this.ready) return;
+    this.moving = true;
+    this.bench.select(index);
+    this.input.release();
+    this.view.set({ mode: 'in', index, open: false, away: null });
+    try {
+      this.bench.approach();
+      await this.wait(0.7);
+      this.cloud(info, 'in');
+      await this.wait(0.55);
+      this.cloud(info, 'hold');
+      await this.rebuild('case', () => this.begin(info));
+      if (this.gone) return;
+      this.part(info);
+    } catch (e) {
+      this.fail(e);
+    }
+    this.moving = false;
+  }
+
+  /** Zurück an die Werkbank */
+  async leave() {
+    const { session } = this;
+    if (this.moving || !session) return;
+    this.moving = true;
+    const info = CASES[this.bench.index];
+    try {
+      session.depart(1.3);
+      this.view.set({ mode: 'out' });
+      await this.wait(1.0);
+      this.cloud(null, 'in');
+      await this.wait(0.55);
+      this.cloud(null, 'hold');
+      await this.rebuild('bench', async () => {
+        session.save();
+        const at = session.rig.target.clone();
+        this.end();
+        await this.bench.fill(this.painted);
+        this.bench.close(at);
+        this.input.bench = true;
+        this.view.set({ mode: 'bench' });
+      });
+      if (this.gone) return;
+      this.part(info);
+    } catch (e) {
+      this.fail(e);
+    }
+    this.moving = false;
+  }
+
+  /** Denselben PC neu aufbauen: frisch verstaubt oder ganz von vorn */
+  async renew(all: boolean) {
+    const { session } = this;
+    if (this.moving || !session) return;
+    this.moving = true;
+    const info = CASES[this.bench.index];
+    try {
+      this.cloud(info, 'in');
+      await this.wait(0.55);
+      this.cloud(info, 'hold');
+      await this.rebuild('case', () => {
+        session.forget(all);
+        this.end();
+        this.begin(info);
+      });
+      if (this.gone) return;
+      this.part(info);
+    } catch (e) {
+      this.fail(e);
+    }
+    this.moving = false;
+  }
+
+  private cloud(info: CaseInfo | null, phase: 'in' | 'hold') {
+    this.view.set({ cloud: { name: info?.name ?? '', hint: info?.hint ?? '', phase } });
+  }
+
+  /** Die Wolke zieht ab */
+  private part(info: CaseInfo) {
+    const { cloud } = this.view.state;
+    this.view.set({ cloud: { name: cloud?.name ?? info.name, hint: cloud?.hint ?? '', phase: 'out' } });
+    setTimeout(() => {
+      if (!this.gone && this.view.state.cloud?.phase === 'out') this.view.set({ cloud: null });
+    }, 900);
+  }
+
+  select(index: number) {
+    if (this.moving || this.session) return;
+    this.bench.select(clamp(index, 0, CASES.length - 1));
+    this.view.set({ index: this.bench.index });
+  }
+
+  /** Werkstatt-Ausbau */
+  shop(open: boolean) {
+    this.view.set({ open });
+  }
+
+  buy(id: PerkId) {
+    if (this.jar.buy(id)) this.pub = 1;
+  }
+
+  closeAway() {
+    this.view.set({ away: null });
+  }
+
+  private key(code: string) {
+    if (this.moving) return;
+    if (this.session) return this.session.key(code);
+    const { open, away } = this.view.state;
+    if (code === 'Escape') this.view.set({ open: false, away: null });
+    if (code === 'KeyU') this.shop(!open);
+    if (open || away) return;
+    if (code === 'KeyA' || code === 'ArrowLeft') this.select(this.bench.index - 1);
+    if (code === 'KeyD' || code === 'ArrowRight') this.select(this.bench.index + 1);
+    if (code === 'Enter' || code === 'Space' || code === 'KeyW' || code === 'ArrowUp') void this.enter();
+  }
+
+  /** Tipp auf einen PC: Der Nachbar kommt nach vorn, in den vorderen geht es hinein */
+  private readonly onDown = (e: PointerEvent) => {
+    this.tap = this.session || this.moving ? null : { x: e.clientX, y: e.clientY, t: performance.now() };
+  };
+
+  private readonly onUp = (e: PointerEvent) => {
+    const { tap } = this;
+    this.tap = null;
+    if (!tap || this.session || this.moving || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 9 || performance.now() - tap.t > 450) return;
+    if (this.view.state.open || this.view.state.away) return;
+    const r = this.canvas.getBoundingClientRect(), i = this.bench.hit(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+    if (i === null) return;
+    if (i === this.bench.index) void this.enter();
+    else this.select(i);
+  };
 
   // ---- Bild und Tempo --------------------------------------------------------------
 
-  /** Hinter dem Ladebildschirm: Shader übersetzen, erstes Bild rechnen, Tempo messen. Dann loslaufen. */
+  /** Hinter dem Ladebildschirm: Werkbank aufbauen, Shader übersetzen, Tempo messen. Dann loslaufen. */
   async start() {
+    if (!this.direct) {
+      await this.bench.fill(this.painted);
+      if (this.gone) return;
+      const at = Math.max(0, CASES.findIndex((c) => c.id === this.jar.last));
+      this.bench.face(at, this.calm ? 1 : 1.35);
+      this.input.bench = true;
+      this.view.set({ index: at });
+    }
     this.step(1 / 60);
     if (this.auto) {
-      await this.stage.compile();
+      await (this.session ? this.session.stage.compile() : this.studio.compile());
       if (this.gone) return;
-      this.draw();
-      this.checkDepth();
-      this.measure();
+      this.tune(this.session ? 'case' : 'bench');
       this.raf = requestAnimationFrame(this.frame);
     }
     this.ready = true;
   }
 
+  /** Erstes Bild eines Schauplatzes: einmal zeichnen, beim ersten Besuch messen */
+  private tune(scene: Scene) {
+    Object.assign(this.perf, { sum: 0, n: 0, rest: 1, ceil: Infinity, patience: 0 });
+    if (!this.auto) return;
+    this.draw();
+    if (!this.checked) this.checkDepth();
+    if (this.scales[scene]) this.setScale(this.scales[scene]);
+    else this.measure();
+    this.scales[scene] = this.scale;
+  }
+
   private checkDepth() {
-    const { camera, pipeline } = this.stage;
-    if (pipeline.depthWorks(0.5, 0.5, camera.position.distanceTo(this.rig.target))) return;
+    this.checked = true;
+    const { camera, pipeline } = this.studio, at = this.session ? this.session.rig.target : this.bench.middle;
+    if (pipeline.depthWorks(0.5, 0.5, camera.position.distanceTo(at))) return;
     pipeline.dropMsaa();
-    this.stage.shared.uGrain.value = 1;
+    this.studio.shared.uGrain.value = 1;
     this.draw();
   }
 
@@ -203,8 +427,10 @@ export class Game {
       spent += ms;
       best = Math.min(best, ms);
     }
-    this.setScale(Math.sqrt((this.goal * 0.84) / best));
-    if (this.touch && this.scale < 0.85) this.steady(Math.sqrt((FRAME.steady * 0.84) / best));
+    // Gemessen wurde mit der Auflösung, die gerade gilt
+    const at = this.scale, fit = (goal: number) => at * Math.sqrt((goal * 0.84) / best), fast = this.goal === FRAME.fast;
+    this.setScale(fit(this.goal));
+    if (this.touch && fast && fit(FRAME.fast) < 0.85) this.steady(fit(FRAME.steady));
   }
 
   /** Handys, die 60 Bilder nicht schaffen, laufen gleichmäßig mit 30 und zeigen dafür mehr Pixel. */
@@ -219,13 +445,13 @@ export class Game {
     s = clamp(s, 0.5, Math.min(d, this.q.maxPixelRatio) / Math.min(d, this.q.pixelRatio));
     if (Math.abs(s - this.scale) < 0.015) return false;
     this.scale = s;
+    this.scales[this.session ? 'case' : 'bench'] = s;
     this.applySize();
     return true;
   }
 
   private fit() {
-    const w = Math.max(2, this.canvas.clientWidth), h = Math.max(2, this.canvas.clientHeight);
-    this.css = { w, h };
+    this.css = { w: Math.max(2, this.canvas.clientWidth), h: Math.max(2, this.canvas.clientHeight) };
     this.applySize();
   }
 
@@ -236,11 +462,12 @@ export class Game {
     const w = Math.max(2, Math.round((this.css.w * dpr * cap) / 2) * 2), h = Math.max(2, Math.round((this.css.h * dpr * cap) / 2) * 2);
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
-    this.stage.setSize(w, h);
+    this.studio.setSize(w, h);
   }
 
   private readonly frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
+    if (this.halt) return;
     if (!this.last) this.last = now;
     const ms = now - this.last;
     if (this.goal === FRAME.steady && ms < this.goal - 4) return;
@@ -267,14 +494,14 @@ export class Game {
       p.rest--;
       return;
     }
-    const { goal, scale, stage } = this;
+    const { goal, scale, studio } = this;
     if (avg > goal * 1.18) {
       p.ceil = scale;
       p.patience = 40;
       if (this.setScale(scale * clamp(Math.sqrt(goal / avg), 0.78, 0.94))) p.rest = 1;
       if (this.touch && goal === FRAME.fast && this.scale < 0.8) return this.steady(this.scale * 1.35);
       // erst Pixel sparen, dann an Schatten und Filz
-      if ((this.scale < 0.78 && stage.eased === 0) || (this.scale < 0.62 && stage.eased === 1)) stage.ease();
+      if ((this.scale < 0.78 && studio.eased === 0) || (this.scale < 0.62 && studio.eased === 1)) studio.eased++;
     } else if (avg < goal * 1.03) {
       // Luft nach oben: in kleinen Schritten schärfer werden
       const up = scale * 1.06;
@@ -283,305 +510,76 @@ export class Game {
     }
   }
 
-  // ---- Simulation ---------------------------------------------------------------
-
   step(dt: number) {
     this.time += dt;
-    const { stage, robot, input, rig, play } = this, { shared, content } = stage;
-    shared.uTime.value = this.time;
-    if (this.intro < 3) this.intro += dt;
-    if (this.glance > 0) {
-      this.glance -= dt;
-      if (this.glance <= 0 && !this.showcase) rig.overview(false, 1.3);
+    this.studio.shared.uTime.value = this.time;
+    this.jar.earn(dt);
+    // An der Werkbank sichert sonst niemand das Staubglas
+    if (!this.session && (this.saveIn -= dt) <= 0) {
+      this.saveIn = SAVE_EVERY;
+      this.jar.save();
     }
-
-    // Kamera
-    rig.yaw += input.turn + input.turnKeys * 1.9 * dt;
-    rig.tilt = clamp(rig.tilt + input.tilt, -0.2, 0.75);
-    rig.zoom = clamp(rig.zoom * input.zoom, 0.55, 1.9);
-    input.turn = input.tilt = 0;
-    input.zoom = 1;
-
-    const cmd = this.command(dt);
-    robot.viewer.copy(stage.camera.position).sub(robot.lift);
-    stage.beginGlows();
-    this.lamps();
-    play.step(dt, this.time, cmd);
-    this.updateWipe(dt);
-
-    const f = robot.forward(), { level } = play;
-    const bot = this.botW.copy(robot.pos).add(robot.lift), nozzle = this.nozW.copy(robot.nozzle).add(robot.lift);
-    rig.update(dt, bot, nozzle, { x: f.x * robot.speed, z: f.z * robot.speed }, level, robot.flying);
-    stage.aimLight(rig.target, rig.wide);
-    shared.uNoz.value.set(robot.nozzle.x, robot.nozzle.y, robot.nozzle.z, robot.flying ? 0 : robot.suction * (play.eco.full ? 0.35 : 1));
-    shared.uNozR.value = play.eco.radius;
-    shared.uSink.value[0].copy(robot.nozzle);
-    shared.uBot.value.set(robot.pos.x, robot.pos.y, robot.pos.z, 0.56);
-    shared.uPeekA.value.set(bot.x, bot.y + 0.42, bot.z, rig.peek);
-    shared.uPeekB.value.set(nozzle.x, nozzle.y + 0.12, nozzle.z);
-    this.spots(dt);
-    stage.pipeline.exposure = content.grade.exposure * (1 + smoothstep(1.2, 4, play.finale) * smoothstep(24, 16, play.finale) * (0.1 + 0.25 * rig.wide));
-    if (play.finale > 4.5 && play.finale < 5) this.hud.set({ summary: true });
-    if (play.finale > 0 && play.finale < 0.1) this.show(true);
+    if (this.session) {
+      this.session.step(dt, this.time);
+      this.bench.frame(this.session.rig.wide, this.session.content.bench);
+    } else this.bench.step(dt, this.time);
     this.publish(dt);
-    this.saveIn -= dt;
-    if (this.saveIn <= 0) this.save();
   }
-
-  /** Eingabe → Fahrt und Düse in Weltrichtungen */
-  private command(dt: number): RobotInput {
-    const { input, rig, robot } = this;
-    const cmd: RobotInput = { moveX: 0, moveZ: 0, aim: null, suck: false };
-    const d = input.drive();
-    if (d.x !== 0 || d.y !== 0) this.show(false);
-    if (this.intro <= 1.5 || this.glance > 0 || this.play.showtime) return cmd;
-    const c = Math.cos(rig.heading), s = Math.sin(rig.heading);
-    cmd.moveX = d.x * c - d.y * s;
-    cmd.moveZ = -d.x * s - d.y * c;
-    if (input.touch) {
-      const r = input.right;
-      if (r.active) {
-        cmd.suck = true;
-        const l = Math.hypot(r.x, r.y);
-        if (l > 0.16) {
-          const reach = 0.75 + (BALANCE.suction.reach - 0.75) * smoothstep(0.16, 1, l);
-          const x = r.x / l, y = -r.y / l;
-          cmd.aim = { x: robot.pos.x + (x * c - y * s) * reach, z: robot.pos.z + (-x * s - y * c) * reach };
-        }
-      }
-      // Kamera zieht in Fahrtrichtung nach, der rechte Daumen hat zu tun
-      if (Math.abs(d.x) > 0.25) rig.yaw -= d.x * 0.62 * dt;
-    } else {
-      cmd.suck = input.suckHeld || input.space;
-      if (input.cursor && !input.space) cmd.aim = this.pick(input.cursor.x, input.cursor.y);
-    }
-    return cmd;
-  }
-
-  private key(code: string) {
-    if (code === 'KeyV') this.toggleWipe();
-    if (code === 'KeyF') this.blow();
-    if (code === 'KeyR') this.climb();
-    if (code === 'KeyU') this.shop(!this.hud.state.open);
-    if (code === 'KeyB' && this.hud.state.offer) this.buy(this.hud.state.offer.id);
-    if (code === 'Escape') {
-      if (this.hud.state.open) this.shop(false);
-      else if (this.wipe.on) this.toggleWipe();
-    }
-  }
-
-  private get free() {
-    return this.intro > 1.5 && this.glance <= 0 && !this.play.showtime && !this.wipe.on;
-  }
-
-  blow() {
-    if (!this.free) return;
-    this.show(false);
-    this.play.blow();
-  }
-
-  climb() {
-    if (!this.free) return;
-    this.show(false);
-    if (!this.play.climb() && this.play.station()) this.shop(true);
-  }
-
-  buy(id: UpgradeId) {
-    if (!this.play.buy(id)) return;
-    this.pub = 1;
-    this.saveIn = Math.min(this.saveIn, 1);
-  }
-
-  shop(open: boolean) {
-    this.play.hold = open;
-    this.hud.set({ open });
-  }
-
-  closeAway() {
-    this.hud.set({ away: null });
-  }
-
-  closeSummary() {
-    this.hud.set({ summary: false });
-    this.show(false);
-  }
-
-  private pick(x: number, y: number): { x: number; z: number } | null {
-    this.ray.setFromCamera(this.ndc.set(x, y), this.stage.camera);
-    const { origin: o, direction: d } = this.ray.ray;
-    o.sub(this.robot.lift);
-    // durchs Guckloch zielt man auf das, was dahinter liegt
-    const over = this.rig.peek > 0.5 ? this.robot.pos.y + 2 : Infinity;
-    const hit = this.stage.content.field.raycast(o.x, o.y, o.z, d.x, d.y, d.z, 40, over);
-    if (hit) return { x: hit.x, z: hit.z };
-    if (d.y > -0.02) return null;
-    const t = -o.y / d.y;
-    return { x: o.x + d.x * t, z: o.z + d.z * t };
-  }
-
-  /** Totale des ganzen PCs, bis wieder jemand steuert */
-  private show(on: boolean) {
-    if (on === this.showcase || (!on && this.play.showtime)) return;
-    this.showcase = on;
-    this.rig.overview(on, on ? 2.6 : 1.2);
-  }
-
-  /** Kurzer Blick auf den ganzen PC */
-  private look(seconds: number) {
-    if (this.calm || this.showcase) return;
-    this.glance = seconds;
-    this.rig.overview(true, 1.1);
-  }
-
-  toggleWipe() {
-    const w = this.wipe;
-    w.on = !w.on;
-    w.from = this.input.pointer;
-    this.input.sticks = !w.on;
-    if (w.on) this.input.release();
-    // Ist alles geschafft, vergleicht die Naht den ganzen PC
-    if (w.on && this.play.finished) this.show(true);
-    this.hud.set({ wiping: w.on });
-  }
-
-  /** Die Naht zwischen Vorher und Nachher folgt Maus oder Finger. */
-  private updateWipe(dt: number) {
-    const w = this.wipe, u = this.stage.shared.uWipe, mid = this.rig.target.x, half = 7 + 16 * this.rig.wide;
-    if (!w.on && u.value < -900) return;
-    if (u.value < -900) u.value = mid - half;
-    if (!w.on) {
-      u.value -= dt * (13 + 24 * this.rig.wide);
-      if (u.value < mid - half) u.value = -1000;
-      return;
-    }
-    const p = this.input.pointer;
-    // In der Totale steht die Wand senkrecht: Dort zählt der Bildschirmort auf Höhe der Bildmitte
-    const at = (x: number) => (this.rig.wide > 0.5 ? this.across(x) : (this.pick(x, p!.y)?.x ?? mid));
-    const goal = p && p !== w.from ? at(p.x) : mid;
-    u.value = damp(u.value, clamp(goal, mid - half, mid + half), 7, dt);
-  }
-
-  /** x in der Ebene der Rückwand unter einem Bildschirmpunkt (−1..1) */
-  private across(x: number) {
-    const { origin: o, direction: d } = (this.ray.setFromCamera(this.ndc.set(x, 0), this.stage.camera), this.ray.ray);
-    return Math.abs(d.z) < 1e-3 ? o.x : o.x - (d.x / d.z) * o.z;
-  }
-
-  /** Lampen des Roboters */
-  private lamps() {
-    const { stage, robot, col, play } = this;
-    const wake = this.intro > 1.7 ? (this.intro < 2.3 && Math.sin(this.intro * 60) > 0.2 ? 0.2 : 1) : 0;
-    robot.power(wake, play.eco.full);
-    const n = robot.nozzle, L = robot.lift, dark = play.machines.dark ? 2.2 : 1;
-    col.setRGB(1, 0.86, 0.62);
-    stage.glow(n.x, n.y + 0.1 + L.y, n.z + L.z, 1.25, col, wake * (0.035 + 0.2 * robot.suction) * dark);
-    // Arbeitslicht am Arm: In der Sonne fällt es nicht auf, unter der Grafikkarte sieht man damit etwas
-    col.setRGB(1, 0.9, 0.74);
-    stage.glow(lerp(robot.pos.x, n.x, 0.7), robot.pos.y + 2.2 + L.y, lerp(robot.pos.z, n.z, 0.7) + L.z, 10, col, wake * 2.2);
-  }
-
-  /** Leuchtende Bauteile werfen Licht auf ihre Umgebung, die nächsten zuerst */
-  private spots(dt: number) {
-    const { stage, col, play: { power } } = this, { content } = stage, { target } = this.rig;
-    power.update(dt);
-    const lit = content.spots
-      .filter((s) => power.level(s.slots[0]) > 0.05)
-      .map((s) => ({ s, w: content.levels.toWorld(this.mark.set(s.x, s.y, s.z)).clone() }))
-      .sort((a, b) => a.w.distanceTo(target) - b.w.distanceTo(target));
-    for (const { s, w } of lit) {
-      col.set(s.color);
-      stage.glow(w.x, w.y + 0.35, w.z, 3.4, col, power.level(s.slots[0]) * 0.55);
-    }
-  }
-
-  // ---- Anzeige ---------------------------------------------------------------------
 
   private publish(dt: number) {
     this.pub += dt;
-    if (this.pub < 0.09) return;
+    if (this.pub < 0.12) return;
     this.pub = 0;
-    const { play, hud } = this, { eco, stage, content } = play, c = stage.dust.cleaned, t = play.troubles.now;
-    const shop: Offer[] = UPGRADE_IDS.map((id) => ({ id, level: eco.level[id], max: UPGRADES[id].price.length, price: eco.price(id), ok: eco.canBuy(id) }));
-    const offer = eco.offer, hop = play.station();
-    const tenth = (v: number) => Math.round(v * 200) / 200;
-    hud.set({
-      tank: Math.round(eco.tank), capacity: eco.capacity, bank: Math.floor(eco.bank), rate: Math.round(play.rate * 60), idle: Math.round(play.offlineRate * 60), earned: Math.round(eco.earned),
-      cleaned: c > 0.998 ? 1 : Math.floor(c * 1000) / 1000,
-      zones: content.zones.map((z) => ({ id: z.id, name: z.name, clean: tenth(stage.dust.zoneCleaned(z.id)), done: play.zones.has(z.id) })),
-      parts: [play.machines.on.size, play.machines.list.length],
-      goal: play.goal && { text: play.goal.text, progress: play.goal.progress === null ? null : tenth(play.goal.progress), shop: play.goal.shop ?? false },
-      alarm: t && { kind: t.kind, phase: t.phase, place: t.name, left: Math.ceil(Math.max(0, t.left)), time: tenth(clamp01(t.left / (t.phase === 'warnt' ? BALANCE.event.fall.warn : t.total))), cleaned: tenth(t.cleaned) },
-      shop, offer: offer ? shop.find((o) => o.id === offer)! : null, air: eco.level.air,
-      rope: hop && { label: hop.up ? `Hinauf: ${hop.anchor.name}` : 'Hinunter', ready: eco.level.hook > 0, price: eco.price('hook') ?? 0 },
-      finds: [play.finds.found, play.finds.list.length],
-      seconds: Math.floor(play.played), atDock: play.atDock, wide: this.rig.wide > 0.4, done: play.finished, touch: this.input.touch || (hud.state.touch && !this.input.cursor),
+    const { jar } = this;
+    this.view.set({
+      jar: Math.floor(jar.bank), rate: Math.round(jar.rate(true) * 60), idle: Math.round(jar.rate(false) * 60),
+      touch: this.input.touch || (this.view.state.touch && !this.input.cursor),
+      perks: PERK_IDS.map((id) => {
+        const price = jar.price(id);
+        return { id, level: jar.perks[id], max: WORKSHOP.perks[id].price.length, price, ok: price !== null && jar.bank >= price };
+      }),
+      ...(this.session ? {} : {
+        pcs: CASES.map(({ id, name, hint }) => {
+          const d = jar.pc(id);
+          return { id, name, hint, clean: Math.floor((d?.cleaned ?? 0) * 100) / 100, started: !!d && (d.cleaned > 0.001 || d.earned > 0), done: !!d?.finished, rate: Math.round(jar.rateOf(id, true) * 60) };
+        }),
+      }),
     });
   }
 
-  /** Wegweiser: Alarm, Auftrag, Fundort, Depot. Liegt das Ziel woanders, zeigen sie zum Seil. */
-  markers(): Marker[] {
-    const { play } = this, { robot, content, troubles: { now: t }, goal, dog } = play, out: Marker[] = [];
-    if (this.showcase || this.glance > 0 || this.intro < 2 || play.ride || this.wipe.on) return out;
-    const add = (id: string, text: string, tone: Marker['tone'], at: Spot, hide: number) => {
-      // Ein Störfall ist größer als ein Fleck: Da reicht der Arm vom Nachbargebiet aus nicht
-      const hop = id === 'alarm' ? play.ropes.toward(play.nav.areaAt(robot.pos.x, robot.pos.z), play.nav.areaAt(at.x, at.z), true) : play.ropes.leg(robot.pos, at);
-      const to = hop ? (hop.up ? hop.anchor.a : hop.anchor.b) : at;
-      if (Math.hypot(to.x - robot.pos.x, to.z - robot.pos.z) < (hop ? 1.2 : hide)) return;
-      out.push({ id, text: hop && id !== 'alarm' ? 'Zum Seil' : text, tone, ...this.locate(to, 1.5) });
-    };
-    if (t) add('alarm', t.name || 'Lawine', t.kind === 'fall' ? 'dock' : 'alarm', t, t.r * 0.8);
-    if (play.eco.full || goal?.id === 'depot') add('depot', 'Depot', 'dock', content.dock, 1.2);
-    else if (goal?.at && !t) add('goal', 'Hier lang', 'goal', goal.at, 3.4);
-    const p = dog?.pointing;
-    if (p?.state === 'verborgen') add('find', 'Fund', 'find', p.item, 1.6);
-    return out;
-  }
-
-  private locate(at: Spot, lift: number) {
-    const { w, h } = this.css, { content } = this.stage, ground = content.field.at(at.x, at.z);
-    const project = (up: number) => {
-      const v = content.levels.toWorld(this.mark.set(at.x, ground + up, at.z)).project(this.stage.camera), behind = v.z > 1, k = behind ? -0.5 : 0.5;
-      return { x: (v.x * k + 0.5) * w, y: (0.5 - v.y * k) * h, behind };
-    };
-    const s = project(lift), low = h < 480, tall = h > w;
-    const x = clamp(s.x, tall ? 52 : 96, w - (tall ? 52 : 96)), y = clamp(s.y, low ? 92 : tall ? 210 : 140, h - (low ? 70 : tall ? 250 : 120));
-    const off = Math.hypot(s.x - x, s.y - y);
-    return { x, y, angle: off > 10 || s.behind ? Math.atan2(s.y - y, s.x - x) : null, spot: project(0) };
-  }
-
-  /** Bildschirmort eines Weltpunkts in CSS-Pixeln, null = hinter der Kamera */
-  screen(x: number, y: number, z: number) {
-    const v = this.eye.set(x, y, z).project(this.stage.camera);
-    return v.z > 1 ? null : { x: (v.x * 0.5 + 0.5) * this.css.w, y: (0.5 - v.y * 0.5) * this.css.h };
-  }
-
   draw(target: THREE.WebGLRenderTarget | null = null) {
-    this.stage.pipeline.fade = this.calm ? 1 : smoothstep(0, 0.8, this.intro);
-    const { focus, wide } = this.rig;
-    this.stage.render(focus, this.aperture * (APERTURE_WIDE / APERTURE) ** wide, this.rig.target, this.time, wide, target);
+    if (this.session) this.session.draw(target);
+    else this.bench.draw(target);
   }
 
   // ---- Prüfwerkzeuge ---------------------------------------------------------------
 
   /** Freie Kamera für Testbilder */
-  view(w: number, h: number, pos: [number, number, number], target: [number, number, number], fov = 32, aperture = APERTURE, wide = 0) {
+  shot(w: number, h: number, pos: [number, number, number], target: [number, number, number], fov = 32, aperture = 0.145, wide = 0) {
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
-    const s = this.stage;
-    s.setSize(w, h);
-    s.camera.fov = fov;
-    s.camera.position.set(...pos);
-    s.camera.lookAt(...target);
-    s.camera.updateProjectionMatrix();
-    const t = new THREE.Vector3(...target);
-    s.aimLight(t, wide);
-    s.render(s.camera.position.distanceTo(t), aperture, t, this.time, wide);
+    const { studio } = this, { camera } = studio;
+    studio.setSize(w, h);
+    camera.fov = fov;
+    camera.position.set(...pos);
+    camera.lookAt(...target);
+    camera.updateProjectionMatrix();
+    const at = new THREE.Vector3(...target), shot = { focus: camera.position.distanceTo(at), aperture, at, wide };
+    studio.aimLight(at, wide);
+    if (this.session) this.session.stage.render(shot, this.time);
+    else {
+      studio.prepare(shot);
+      studio.shoot(shot);
+    }
     return this.renderer.info.render.triangles;
   }
 
   get stats() {
-    const i = this.renderer.info;
-    return { fps: this.fps, calls: i.render.calls, tris: i.render.triangles, quality: this.q.name, scale: this.scale, eased: this.stage.eased, size: this.stage.pipeline.size.toArray(), tank: this.play.eco.tank, bank: this.play.eco.bank, cleaned: clamp01(this.stage.dust.cleaned) };
+    const i = this.renderer.info, s = this.session;
+    return {
+      fps: this.fps, calls: i.render.calls, tris: i.render.triangles, quality: this.q.name, scale: this.scale, eased: this.studio.eased, size: this.studio.pipeline.size.toArray(),
+      ...(s && { tank: s.play.eco.tank, bank: s.play.eco.bank, cleaned: clamp01(s.stage.dust.cleaned) }),
+    };
   }
 
   dispose() {
@@ -591,9 +589,12 @@ export class Game {
     this.resize.disconnect();
     document.removeEventListener('visibilitychange', this.onVisible);
     window.removeEventListener('pagehide', this.onLeave);
+    this.canvas.removeEventListener('pointerdown', this.onDown);
+    this.canvas.removeEventListener('pointerup', this.onUp);
     this.input.dispose();
-    this.play.dispose();
-    this.stage.dispose();
+    this.end();
+    this.bench.dispose();
+    this.studio.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }

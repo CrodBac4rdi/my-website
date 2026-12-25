@@ -105,19 +105,11 @@ const same = (a: unknown, b: unknown): boolean => {
   return keys.length === Object.keys(y).length && keys.every((k) => same(x[k], y[k]));
 };
 
-export class HudStore {
-  state: HudState;
-  readonly pops: Pop[] = [];
+/** Zustand, den React liest und das Spiel schreibt */
+export class Store<T extends object> {
   private readonly subs = new Set<() => void>();
-  private nextId = 1;
 
-  constructor(touch: boolean) {
-    this.state = {
-      tank: 0, capacity: 1, bank: 0, rate: 0, idle: 0, cleaned: 0, zones: [], parts: [0, 0], goal: null, alarm: null, shop: [], offer: null, air: 0, rope: null,
-      finds: [0, 0], atDock: false, wiping: false, wide: false, done: false, summary: false, open: false, away: null, seconds: 0, earned: 0, toasts: [],
-      hints: { drive: true, suck: true, look: true }, touch, saves: true,
-    };
-  }
+  constructor(public state: T) {}
 
   subscribe = (fn: () => void) => {
     this.subs.add(fn);
@@ -129,8 +121,8 @@ export class HudStore {
   get = () => this.state;
 
   /** Meldet nur echte Änderungen und behält unveränderte Teile, damit React nichts umsonst zeichnet. */
-  set(part: Partial<HudState>) {
-    const next: Record<string, unknown> = { ...this.state };
+  set(part: Partial<T>) {
+    const next = { ...this.state } as Record<string, unknown>;
     let changed = false;
     for (const [k, v] of Object.entries(part))
       if (!same(next[k], v)) {
@@ -138,8 +130,21 @@ export class HudStore {
         changed = true;
       }
     if (!changed) return;
-    this.state = next as unknown as HudState;
+    this.state = next as unknown as T;
     for (const f of this.subs) f();
+  }
+}
+
+export class HudStore extends Store<HudState> {
+  readonly pops: Pop[] = [];
+  private nextId = 1;
+
+  constructor(touch: boolean) {
+    super({
+      tank: 0, capacity: 1, bank: 0, rate: 0, idle: 0, cleaned: 0, zones: [], parts: [0, 0], goal: null, alarm: null, shop: [], offer: null, air: 0, rope: null,
+      finds: [0, 0], atDock: false, wiping: false, wide: false, done: false, summary: false, open: false, away: null, seconds: 0, earned: 0, toasts: [],
+      hints: { drive: true, suck: true, look: true }, touch, saves: true,
+    });
   }
 
   toast(text: string, gain?: number) {

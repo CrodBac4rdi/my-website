@@ -37,7 +37,7 @@ export class FanFx {
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
-        varying vec3 vW; varying vec2 vP; varying vec3 vL; varying vec3 vV; uniform float uBlur; uniform float uTurn; uniform float uR;
+        varying vec3 vW; varying vec2 vP; varying vec3 vL; varying vec3 vV; uniform float uBlur; uniform float uTurn; uniform float uR; uniform mat4 uHome;
         ${GLSL_UTIL}${GLSL_LIGHT}${GLSL_ROOM}
         void main(){
           float r = length(vP) / uR, a = atan(vP.y, vP.x);
@@ -45,7 +45,7 @@ export class FanFx {
           float fan = pow(abs(cos(a - atan(vL.z, vL.x))), 10.0) * 0.8 + pow(abs(cos(a - atan(vV.z, vV.x))), 14.0) * 0.35;
           float streak = 0.88 + 0.12 * sin(a * 11.0 + uTurn * 0.37 + r * 3.0);
           float sh = keyShadow1(vW + uKeyDir * 0.4);
-          vec4 room = roomAt(vW);
+          vec4 room = roomAt((uHome * vec4(vW, 1.0)).xyz);
           vec3 c = vec3(0.012) + vec3(0.05) * envDiffuse(vec3(0.0, 1.0, 0.0)) * room.a + uKeyCol * sh * 0.055 * fan * streak + room.rgb * 0.10 * (0.4 + fan) * streak;
           float k = uBlur * 0.72 * smoothstep(1.0, 0.985, r);
           gl_FragColor = vec4(c * k, k);

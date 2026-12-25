@@ -24,6 +24,8 @@ export interface SaveData {
   veil: number[];
   bunnies: { x: number; z: number; r: number; stuck?: boolean; mg?: number }[] | null;
   finished: boolean;
+  /** 0..1, für die Werkbank. Fehlt in alten Spielständen */
+  cleaned: number;
   /** Spielzeit in s */
   played: number;
   /** mg pro Sekunde, während das Spiel zu ist */
@@ -50,7 +52,7 @@ export const unpackDust = (s: string) => {
 
 /** Frisch verstaubt: Geld und Ausbau bleiben, alles andere beginnt von vorn */
 export const dustyAgain = <T extends Omit<SaveData, 'v' | 'at'>>(d: T): T => ({
-  ...d, tank: 0, dust: null, parts: [], zones: [], aired: [], finds: [], ropes: [], veil: [], bunnies: null, finished: false, played: 0, rate: 0,
+  ...d, tank: 0, dust: null, parts: [], zones: [], aired: [], finds: [], ropes: [], veil: [], bunnies: null, finished: false, cleaned: 0, played: 0, rate: 0,
 });
 
 /** Spielstand im Browser. `key` null: nur im Speicher (Testbetrieb). */
@@ -71,7 +73,7 @@ export class SaveSlot {
         dust: typeof d.dust === 'string' ? d.dust : null,
         parts: list(d.parts, text), zones: list(d.zones, (x) => typeof x === 'number'), aired: list(d.aired, text), finds: list(d.finds, text), ropes: list(d.ropes, text),
         veil: list(d.veil, (x) => typeof x === 'number'), bunnies: Array.isArray(d.bunnies) ? d.bunnies.filter((b) => [b?.x, b?.z, b?.r].every(Number.isFinite)) : null,
-        finished: d.finished === true, played: num(d.played), rate: num(d.rate), hints: list(d.hints, text),
+        finished: d.finished === true, cleaned: d.finished === true ? 1 : Math.min(1, num(d.cleaned)), played: num(d.played), rate: num(d.rate), hints: list(d.hints, text),
       };
     } catch {
       return null;

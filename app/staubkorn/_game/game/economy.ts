@@ -16,6 +16,8 @@ export class Economy {
   /** insgesamt eingenommen, auch schon Ausgegebenes */
   earned = 0;
   readonly level: Levels = { suction: 0, tank: 0, speed: 0, air: 0, hook: 0, helper: 0, dog: 0 };
+  /** Davon kommt so viel aus der Werkstatt und wurde hier nicht gekauft */
+  readonly base: Levels = { suction: 0, tank: 0, speed: 0, air: 0, hook: 0, helper: 0, dog: 0 };
 
   get radius() {
     return UPGRADES.suction.radius[this.level.suction];
@@ -35,6 +37,16 @@ export class Economy {
 
   get full() {
     return this.tank >= this.capacity;
+  }
+
+  /** Schon einmal etwas in diesem PC gekauft? */
+  get bought() {
+    return UPGRADE_IDS.some((id) => this.level[id] > this.base[id]);
+  }
+
+  /** Was der günstigste nächste Schritt kostet */
+  get cheapest() {
+    return Math.min(...UPGRADE_IDS.map((id) => this.price(id) ?? Infinity));
   }
 
   price(id: UpgradeId): number | null {

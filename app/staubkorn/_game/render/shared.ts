@@ -38,6 +38,8 @@ export function createShared() {
     uRoomB: { value: null as THREE.Texture | null },
     uRoomMin: { value: new THREE.Vector3() },
     uRoomInv: { value: new THREE.Vector3(1, 1, 1) },
+    /** 1 = Raumlicht gilt, 0 = freier Himmel. Auf der Werkbank blendet es beim Wechsel des PCs um */
+    uRoomOn: { value: 1 },
     uLamp: { value: Array.from({ length: LAMP_SLOTS }, () => new THREE.Vector3()) },
     /** zweite Farbe jeder Gruppe, nur auf den Leuchtflächen selbst zu sehen */
     uLampB: { value: Array.from({ length: LAMP_SLOTS }, () => new THREE.Vector3()) },
@@ -46,6 +48,11 @@ export function createShared() {
     uRingAx: { value: Array.from({ length: RING_SLOTS }, () => new THREE.Vector4(0, 1, 0, 0.2)) },
     uRingCol: { value: Array.from({ length: RING_SLOTS }, () => new THREE.Vector3()) },
     uRings: { value: 0 },
+    /** Welt → Koordinaten des PCs. Im Spiel dasselbe, auf der Werkbank steht er versetzt und gedreht */
+    uHome: { value: new THREE.Matrix4() },
+    /** Innenraum des PCs: Darin liegt der Schleier dick, außen wischt gelegentlich jemand drüber */
+    uInMin: { value: new THREE.Vector3(-1e3, -1e3, -1e3) },
+    uInMax: { value: new THREE.Vector3(1e3, 1e3, 1e3) },
     /** Staub auf der Kulisse 0..1 */
     uVeil: { value: new Float32Array(VEIL_SLOTS).fill(1) },
     /** Luftstrom nach −x: Windschatten-Karte; Grundstrom, Böe, Weg der Böen, Weg der Luft */
@@ -86,3 +93,18 @@ export function createShared() {
 }
 
 export type Shared = ReturnType<typeof createShared>;
+
+/** Eigene Werte für ein paar Uniforms, der Rest bleibt gemeinsam: So stehen mehrere PCs mit eigenem Licht und Staub auf der Werkbank. */
+export function branchShared(shared: Shared, own: readonly (keyof Shared)[]): Shared {
+  const fresh = createShared();
+  return { ...shared, ...Object.fromEntries(own.map((k) => [k, fresh[k]])) };
+}
+
+/** Gehört zum Studio, nicht zum einzelnen PC: Zeit, Licht, Umgebung und die gemeinsamen Muster */
+const LASTING = new Set<string>(['uTime', 'uPx', 'uGrain', 'uDetail', 'uFelt', 'uFeltN', 'uKeyDir', 'uKeyCol', 'uKeyMap', 'uKeyMat', 'uKeyPar', 'uEnv', 'uEnvLod', 'uEnvGain']);
+
+/** Alles, was ein PC eingetragen hat, zurück auf Anfang. Die Uniforms selbst bleiben dieselben Objekte. */
+export function resetShared(shared: Shared) {
+  const fresh = createShared();
+  for (const key of Object.keys(fresh) as (keyof Shared)[]) if (!LASTING.has(key)) (shared[key] as { value: unknown }).value = fresh[key].value;
+}

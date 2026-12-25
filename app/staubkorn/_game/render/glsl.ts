@@ -40,12 +40,13 @@ uniform sampler3D uRoomB;
 uniform vec3 uRoomMin;
 uniform vec3 uRoomInv;
 uniform vec3 uLamp[${LAMP_SLOTS}];
+uniform float uRoomOn;
 // rgb = Licht der Leuchten, a = Anteil des Umgebungslichts. Gespeichert als Wurzel, damit das Dunkel fein abgestuft ist
 vec4 roomAt(vec3 w){
   vec3 p = (w - uRoomMin) * uRoomInv;
   vec4 a = textureLod(uRoomA, p, 0.0), b = textureLod(uRoomB, p, 0.0);
   a *= a; b *= b;
-  return vec4(a.g * uLamp[0] + a.b * uLamp[1] + a.a * uLamp[2] + b.r * uLamp[3] + b.g * uLamp[4] + b.b * uLamp[5] + b.a * uLamp[6], a.r);
+  return vec4((a.g * uLamp[0] + a.b * uLamp[1] + a.a * uLamp[2] + b.r * uLamp[3] + b.g * uLamp[4] + b.b * uLamp[5] + b.a * uLamp[6]) * uRoomOn, mix(1.0, a.r, uRoomOn));
 }
 #endif
 `;

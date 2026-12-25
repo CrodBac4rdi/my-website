@@ -1,12 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useRef, useSyncExternalStore } from 'react';
-import type { Game } from '../game/game';
 import type { Alarm, HudState } from '../game/hud';
+import type { Session } from '../game/session';
 import css from './game.module.css';
-import { Meter, Overlay } from './Overlay';
-import { Button, cx, Key, mg } from './parts';
+import { Overlay } from './Overlay';
+import { Away, Button, cx, Key, mg } from './parts';
 import { Build, Shop } from './Shop';
 
 function Tank({ tank, capacity }: { tank: number; capacity: number }) {
@@ -70,29 +69,23 @@ function Hints({ s }: { s: HudState }) {
   );
 }
 
-const span = (s: number) => {
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  return [h && `${h} Std.`, m && `${m} Min.`].filter(Boolean).join(' ');
-};
-
-export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) {
-  const s = useSyncExternalStore(game.hud.subscribe, game.hud.get, game.hud.get);
+export function Hud({ session }: { session: Session }) {
+  const s = useSyncExternalStore(session.hud.subscribe, session.hud.get, session.hud.get);
   const ring = useRef<SVGCircleElement>(null);
   const teach = s.hints.drive || s.hints.suck, busy = s.wiping || s.wide || (s.summary && s.done);
   return (
     <div className={css.hud}>
       <div className={css.shade} />
-      <Overlay game={game} touch={s.touch} teach={teach && !s.wide} ring={ring} />
-      {/[?&]fps\b/.test(window.location.search) && <Meter game={game} />}
+      <Overlay session={session} touch={s.touch} teach={teach && !s.wide} ring={ring} />
       <div className={css.top}>
-        <Link href="/" className={cx(css.btn, css.square, css.back)} aria-label="Spiel verlassen, zurück zur Startseite">
+        <Button act={() => session.leave()} className={cx(css.btn, css.square, css.back)} aria-label="Zurück zur Werkstatt">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M11 3.5 5.5 9l5.5 5.5" />
           </svg>
-        </Link>
+        </Button>
         <p className={css.purse}>
           <span className={css.big}>{mg(s.bank)} mg</span>
-          {s.parts[0] > 0 && <small>{s.rate > 0 ? `+${mg(s.rate)} pro Minute` : 'Kein Strom'}</small>}
+          {s.parts[0] > 0 && <small>{s.rate > 0 ? `${s.done ? 'im Staubglas, ' : ''}+${mg(s.rate)} pro Minute` : 'Kein Strom'}</small>}
         </p>
         <Tank tank={s.tank} capacity={s.capacity} />
         <Job s={s} />
@@ -100,7 +93,7 @@ export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) 
           <span className={css.big}>{Math.floor(s.cleaned * 100)} %</span>
           <small>sauber</small>
         </p>
-        <Button act={() => game.toggleWipe()} className={cx(css.btn, css.compare)} aria-pressed={s.wiping} aria-label={s.wiping ? 'Nachher zeigen' : 'Vorher zeigen'}>
+        <Button act={() => session.toggleWipe()} className={cx(css.btn, css.compare)} aria-pressed={s.wiping} aria-label={s.wiping ? 'Nachher zeigen' : 'Vorher zeigen'}>
           <span>{s.wiping ? 'Nachher zeigen' : 'Vorher zeigen'}</span>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden>
             <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -113,20 +106,20 @@ export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) 
         <>
           <div className={css.tools} data-solid>
             {s.air > 0 && (
-              <Button act={() => game.blow()} fast className={css.tool} aria-label="Druckluft">
+              <Button act={() => session.blow()} fast className={css.tool} aria-label="Druckluft">
                 <svg viewBox="0 0 64 64" aria-hidden><circle ref={ring} cx="32" cy="32" r="31" fill="none" stroke="#ffd23f" strokeWidth="2.4" pathLength={1} strokeDasharray="1" /></svg>
                 <span>Luft</span>
                 <Key>F</Key>
               </Button>
             )}
             {s.rope && (
-              <Button act={() => game.climb()} fast className={cx(css.rope, !s.rope.ready && css.locked)}>
+              <Button act={() => session.climb()} fast className={cx(css.rope, !s.rope.ready && css.locked)}>
                 <Key>R</Key>
                 {s.rope.ready ? s.rope.label : <span>Greifhaken <small>{mg(s.rope.price)} mg</small></span>}
               </Button>
             )}
           </div>
-          <Build game={game} s={s} />
+          <Build session={session} s={s} />
         </>
       )}
 
@@ -144,32 +137,16 @@ export function Hud({ game, onRestart }: { game: Game; onRestart: () => void }) 
           <div>
             <p className={css.big}>Blitzsauber</p>
             <p>{mg(s.earned)} mg in {Math.floor(s.seconds / 60)}:{String(s.seconds % 60).padStart(2, '0')} Minuten</p>
-            <p>Der PC läuft weiter: {mg(s.rate)} mg pro Minute, bei geschlossenem Spiel {mg(s.idle)}&nbsp;mg</p>
+            <p>Der PC läuft weiter und füllt dein Staubglas: {mg(s.rate)} mg pro Minute, bei geschlossenem Spiel {mg(s.idle)}&nbsp;mg</p>
           </div>
           <div className={css.row}>
-            <Button act={() => game.closeSummary()} className={cx(css.btn, css.dark)}>Weiterspielen</Button>
-            <Button
-              act={() => {
-                game.renew();
-                onRestart();
-              }}
-              className={cx(css.btn, css.plain)}
-            >
-              Neu verstauben
-            </Button>
+            <Button act={() => session.leave()} className={cx(css.btn, css.dark)}>Zur Werkstatt</Button>
+            <Button act={() => session.closeSummary()} className={cx(css.btn, css.plain)}>Umsehen</Button>
           </div>
         </div>
       )}
-      {s.open && <Shop game={game} s={s} onRestart={onRestart} />}
-      {s.away && (
-        <div className={css.dialog} role="dialog" aria-label="Willkommen zurück">
-          <div>
-            <p className={css.big}>+{mg(s.away.gain)} mg</p>
-            <p>So viel hat der PC in {span(s.away.seconds)} erwirtschaftet, während du weg warst.</p>
-            <Button act={() => game.closeAway()} className={cx(css.btn, css.yellow)} autoFocus>Weiter</Button>
-          </div>
-        </div>
-      )}
+      {s.open && <Shop session={session} s={s} />}
+      {s.away && <Away {...s.away} who="der PC" act={() => session.closeAway()} />}
     </div>
   );
 }

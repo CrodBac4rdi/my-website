@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { clamp, clamp01, damp } from '../core/math';
 import type { Game } from '../game/game';
+import type { Session } from '../game/session';
 import type { Stick } from '../game/input';
 import css from './game.module.css';
 
@@ -30,7 +31,7 @@ function dodge(x: number, y: number, hw: number, hh: number, boxes: readonly DOM
 }
 
 /** Alles, was pro Bild wandert, geht am React-Zustand vorbei direkt ins DOM. */
-export function Overlay({ game, touch, teach, ring }: { game: Game; touch: boolean; teach: boolean; ring: RefObject<SVGCircleElement | null> }) {
+export function Overlay({ session, touch, teach, ring }: { session: Session; touch: boolean; teach: boolean; ring: RefObject<SVGCircleElement | null> }) {
   const left = useRef<HTMLDivElement>(null), right = useRef<HTMLDivElement>(null), signs = useRef<HTMLDivElement>(null), pops = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let raf = 0, last = performance.now(), frame = 0, boxes: DOMRect[] = [];
@@ -40,11 +41,11 @@ export function Overlay({ game, touch, teach, ring }: { game: Game; touch: boole
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const w = game.canvas.clientWidth, h = game.canvas.clientHeight, y = h - Math.min(150, h * 0.3);
-      place(left.current, game.input.left, touch && teach, w * 0.2, y);
-      place(right.current, game.input.right, touch && teach, w * 0.8, y);
+      const w = session.canvas.clientWidth, h = session.canvas.clientHeight, y = h - Math.min(150, h * 0.3);
+      place(left.current, session.input.left, touch && teach, w * 0.2, y);
+      place(right.current, session.input.right, touch && teach, w * 0.8, y);
 
-      const marks = game.markers(), box = signs.current;
+      const marks = session.markers(), box = signs.current;
       if (box && frame++ % 10 === 0) {
         boxes = [...box.closest(`.${css.hud}`)!.querySelectorAll('[data-solid]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
         for (const id of shifts.keys()) if (!marks.some((m) => m.id === id)) shifts.delete(id);
@@ -70,22 +71,22 @@ export function Overlay({ game, touch, teach, ring }: { game: Game; touch: boole
           arrow.style.transform = `rotate(${a}rad) translate(0, ${r}px)`;
         });
 
-      const list = game.hud.pops;
+      const list = session.hud.pops;
       for (const p of list) p.t += dt;
       while (list.length && list[0].t > 1.2) list.shift();
       if (pops.current)
         [...pops.current.children].forEach((c, i) => {
-          const el = c as HTMLElement, p = list[i], at = p && game.rig.wide < 0.4 && game.screen(p.x, p.y, p.z);
+          const el = c as HTMLElement, p = list[i], at = p && session.rig.wide < 0.4 && session.screen(p.x, p.y, p.z);
           el.style.opacity = at ? String(clamp01((1.2 - p.t) * 3)) : '0';
           if (!at) return;
           if (el.textContent !== p.text) el.textContent = p.text;
           el.style.transform = `translate(${at.x}px, ${at.y - 46 * (1 - Math.exp(-p.t * 3))}px) translate(-50%, -50%) scale(${0.7 + 0.3 * Math.min(1, p.t * 7)})`;
         });
-      if (ring.current) ring.current.style.strokeDashoffset = String(1 - game.play.air.ready);
+      if (ring.current) ring.current.style.strokeDashoffset = String(1 - session.play.air.ready);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [game, touch, teach, ring]);
+  }, [session, touch, teach, ring]);
   return (
     <div className={css.fill} aria-hidden>
       <div ref={left} className={css.stick}><i /></div>

@@ -7,6 +7,7 @@
 
   const info = () => {
     const g = spiel(), r = (v) => +v.toFixed(2);
+    if (!g.session) return { ...g.stats, zeit: r(g.time), vorn: g.view.state.index };
     return { ...g.stats, ort: g.robot.pos.toArray().map(r), duese: g.robot.nozzle.toArray().map(r), zeit: r(g.time), laeuft: [...g.play.machines.on] };
   };
 
@@ -47,7 +48,7 @@
     g.rig.overview(false, 0);
     g.rig.yaw = dreh;
     g.rig.snap({ x, y: field.at(x, z) + l.y, z: z + l.z }, l);
-    g.intro = 9;
+    g.session.intro = 9;
   };
 
   /** Staub auf einen Rest setzen (0.1 = 10 % bleiben liegen), überall oder nur in einem Bereich. */
@@ -84,7 +85,7 @@
     const zu = (x, z) => g.robot.blockers.some((b) => Math.hypot(b.x - x, b.z - z) < b.r * 0.86 + 0.45);
     const aufgegeben = new Set(), stand = { fuhren: 0, unerreicht: [] };
     let aim = null, fahrt = [0, 0], fleck = null, weg = [], dran = 0, uhr = 0, plan = '', denk = 0, sog = false, kaufIn = 2, klemmt = 0;
-    g.pick = () => aim;
+    g.session.pick = () => aim;
     g.input.cursor = { x: 0, y: 0 };
     g.input.drive = () => {
       const c = Math.cos(g.rig.heading), s = Math.sin(g.rig.heading);
@@ -260,7 +261,7 @@
     /** Steuerung wieder an Maus, Tasten und Finger übergeben */
     const stopp = () => {
       saugen(false);
-      delete g.pick;
+      delete g.session.pick;
       delete g.input.drive;
       g.input.cursor = null;
     };

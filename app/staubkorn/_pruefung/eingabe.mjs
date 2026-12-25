@@ -6,11 +6,12 @@
  *   node app/staubkorn/_pruefung/eingabe.mjs stand           # Spielstand und Ertrag bei geschlossenem Spiel
  *   node app/staubkorn/_pruefung/eingabe.mjs finale          # Zusatz --ruhig: reduzierte Bewegung
  *   node app/staubkorn/_pruefung/eingabe.mjs seite           # steht das Spiel ohne die Website da?
+ *   node app/staubkorn/_pruefung/eingabe.mjs werkstatt       # Drehen, Wechseln, Hineinfahren, Staubglas; Zusatz --touch
  * Alle dürfen gleichzeitig laufen. Rückgabewert 1, sobald etwas fehlschlägt.
  */
 import { angaben, oeffne, starte } from './browser.mjs';
 
-const { values: o, positionals: [art = 'pc'] } = angaben({ url: { type: 'string', default: 'http://localhost:3000' }, ruhig: { type: 'boolean', default: false } });
+const { values: o, positionals: [art = 'pc'] } = angaben({ url: { type: 'string', default: 'http://localhost:3000' }, ruhig: { type: 'boolean', default: false }, touch: { type: 'boolean', default: false } });
 const browser = await starte();
 let schlecht = 0;
 const pruefe = (name, gut, wert = '') => {
@@ -18,7 +19,7 @@ const pruefe = (name, gut, wert = '') => {
   console.log(`${gut ? 'OK  ' : 'FEHL'} ${name} ${wert}`);
 };
 
-const { page, context, fehler } = await oeffne(browser, `${o.url}/staubkorn?debug&q=low`, art === 'touch' ? { geraet: 'iPhone 13', groesse: '320x480', dpr: 1 } : { groesse: '480x270', ruhig: o.ruhig });
+const { page, context, fehler } = await oeffne(browser, `${o.url}/staubkorn?debug&q=low${art === 'seite' || art === 'werkstatt' ? '' : '&pc=glas-tower'}`, art === 'touch' || o.touch ? { geraet: 'iPhone 13', groesse: '320x480', dpr: 1 } : { groesse: '480x270', ruhig: o.ruhig });
 const lies = () =>
   page.evaluate(() => {
     const g = window.__staubkorn, { eco, machines, zones, finds, troubles } = g.play;
@@ -86,7 +87,7 @@ const pc = async (a) => {
   await keyboard.press('Slash');
   await page.waitForTimeout(300);
   pruefe('Tastenkürzel der Website bleiben aus', (await page.locator('[role=dialog]').count()) === 0);
-  pruefe('Zurück-Link', (await page.getByRole('link', { name: /Spiel verlassen/ }).getAttribute('href')) === '/');
+  pruefe('Weg zurück zur Werkstatt', await page.getByRole('button', { name: 'Zurück zur Werkstatt' }).isVisible());
 };
 
 const touch = async (a) => {
@@ -199,7 +200,7 @@ const stand = async () => {
     const d = JSON.parse(localStorage.getItem(key));
     d.at -= h * 3.6e6;
     // Beim Verlassen soll nicht noch einmal gespeichert werden
-    g.save = () => {};
+    g.save = g.session.save = () => {};
     localStorage.setItem(key, JSON.stringify(d));
     return d.rate;
   }, [KEY, stunden]);
@@ -223,7 +224,7 @@ const stand = async () => {
   }
   pruefe('Weiter schließt die Meldung', s.weg === null);
   await page.evaluate((key) => {
-    window.__staubkorn.save = () => {};
+    window.__staubkorn.save = window.__staubkorn.session.save = () => {};
     localStorage.setItem(key, '{"v":1,"at":"kaputt","level":{"suction":99},"dust":"%%%","bunnies":[null]}');
   }, KEY);
   await neuLaden();
@@ -249,8 +250,8 @@ const finale = async () => {
   pruefe('Der automatische Spieler wird fertig', lauf.fertig, lauf.fertig ? `${(lauf.sekunden / 60).toFixed(1)} Minuten` : JSON.stringify(lauf));
   await page.waitForTimeout(300);
   s = await lies();
-  const neu = page.getByRole('button', { name: 'Neu verstauben' });
-  pruefe('Finale lässt sich nicht aus Versehen abbrechen', s.weit === 1 && (await neu.count()) === 0);
+  const knopf = (name) => page.getByRole('button', { name, exact: true });
+  pruefe('Finale lässt sich nicht aus Versehen abbrechen', s.weit === 1 && (await knopf('Umsehen').count()) === 0);
   await page.evaluate(() => {
     for (let i = 0; i < 230; i++) window.__staubkorn.step(1 / 60);
   });
@@ -272,8 +273,9 @@ const finale = async () => {
   s = await bis((s) => s.naht < rechts.naht - 2);
   pruefe('Naht folgt der Maus, auch nach einem Klick', s.naht < rechts.naht - 2 && s.weit === 1, `${rechts.naht.toFixed(2)} → ${s.naht.toFixed(2)}`);
   await page.getByRole('button', { name: 'Nachher zeigen' }).click();
-  await neu.click();
-  await page.waitForFunction(() => window.__staubkorn?.ready && !window.__staubkorn.hud.state.done, null, { timeout: 60_000 });
+  await keyboard.press('KeyU');
+  await knopf('Neu verstauben').click();
+  await page.waitForFunction(() => window.__staubkorn.session && !window.__staubkorn.session.hud.state.done && !window.__staubkorn.view.state.cloud, null, { timeout: 60_000 });
   s = await lies();
   pruefe('Neu verstauben: Staub ist zurück, der Ausbau bleibt', s.sauber < 0.01 && s.tank < 5 && s.stufen.hook === 1 && !s.laeuft.length, `${(s.sauber * 100).toFixed(1)} %`);
 };
@@ -310,9 +312,136 @@ const seite = async () => {
   pruefe('Zurück im Spiel ist sie wieder weg', !s.fremd.length && !s.scrollt, s.fremd.join(' '));
 };
 
+/** Werkbank: drehen, wechseln, hinein und zurück, Staubglas und Vorteile */
+const werkstatt = async () => {
+  const { mouse, keyboard } = page, knopf = (name) => page.getByRole('button', { name });
+  const sieh = () => page.evaluate(() => {
+    const g = window.__staubkorn, { memory: m, programs } = g.renderer.info, v = g.view.state;
+    return {
+      modus: v.mode, vorn: v.index, pcs: v.pcs.length, wolke: v.cloud?.phase ?? null, im: g.session?.content.id ?? null, dreh: g.bench.current?.yaw, neig: g.bench.lean, sauber: v.pcs[v.index]?.clean,
+      glas: g.jar.bank, vorteile: { ...g.jar.perks }, geo: m.geometries, tex: m.textures, prog: programs.length, zurueck: v.away, offen: v.open, t: g.time,
+    };
+  });
+  const warte = async (wenn, ms = 25_000) => {
+    const ende = Date.now() + ms;
+    let s = await sieh();
+    while (!wenn(s) && Date.now() < ende) {
+      await page.waitForTimeout(100);
+      s = await sieh();
+    }
+    return s;
+  };
+  const neuLaden = async () => {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__staubkorn?.ready, null, { timeout: 60_000 });
+    await page.addScriptTag({ path: new URL('seite.js', import.meta.url).pathname });
+  };
+  let zieh;
+  if (o.touch) {
+    const cdp = await context.newCDPSession(page);
+    const finger = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y]) => ({ id: 1, x, y })) });
+    zieh = async (x0, y0, x1, y1) => {
+      await finger('touchStart', [x0, y0]);
+      for (let i = 1; i <= 6; i++) await finger('touchMove', [x0 + ((x1 - x0) * i) / 6, y0 + ((y1 - y0) * i) / 6]);
+      await finger('touchEnd');
+    };
+  } else
+    zieh = async (x0, y0, x1, y1) => {
+      await mouse.move(x0, y0);
+      await mouse.down();
+      await mouse.move(x1, y1, { steps: 6 });
+      await mouse.up();
+    };
+  let s = await warte((s) => s.t > 0.5);
+  pruefe('Das Spiel beginnt an der Werkbank', s.modus === 'bench' && s.im === null && (await knopf(/Losputzen/).isVisible()), `${s.pcs} PCs`);
+  await zieh(120, 130, 220, 130);
+  s = await warte((s) => Math.abs(s.dreh) > 0.4, 8000);
+  pruefe('Ziehen dreht den PC', s.dreh > 0.4, s.dreh.toFixed(2));
+  await zieh(120, 100, 120, 160);
+  s = await warte((s) => s.neig > 0.1, 8000);
+  pruefe('Senkrecht ziehen neigt den Blick', s.neig > 0.1, s.neig.toFixed(2));
+  const anfang = s.vorn;
+  for (let i = 0; i < s.pcs; i++) await page.evaluate(() => window.__staubkorn.select(window.__staubkorn.view.state.index - 1));
+  s = await sieh();
+  pruefe('Links ist am ersten PC Schluss', s.vorn === 0 && (await knopf('Vorheriger PC').isDisabled()));
+  if (s.pcs > 1) {
+    await knopf('Nächster PC').click();
+    s = await warte((s) => s.vorn === 1);
+    pruefe('Knopf wechselt den PC', s.vorn === 1);
+    if (!o.touch) {
+      await keyboard.press('KeyD');
+      s = await warte((s) => s.vorn === Math.min(2, s.pcs - 1));
+      await keyboard.press('ArrowLeft');
+      await keyboard.press('ArrowLeft');
+      s = await warte((s) => s.vorn === 0);
+      pruefe('Tasten wechseln den PC', s.vorn === 0);
+    }
+  }
+  await page.evaluate((i) => window.__staubkorn.select(i), anfang);
+  const name = await page.evaluate(() => window.__staubkorn.view.state.pcs[window.__staubkorn.view.state.index]);
+  await knopf(/Losputzen/).click();
+  s = await warte((s) => s.wolke === 'hold');
+  pruefe('Staubwolke nennt den PC', s.wolke === 'hold' && (await page.getByRole('status').getByText(name.name).isVisible()));
+  s = await warte((s) => s.im && s.wolke === null);
+  pruefe('Hinein in den PC', s.im === name.id && s.modus === 'case', s.im ?? '');
+  await page.evaluate(() => {
+    window.pruef.putz(0.6);
+    window.pruef.lauf(3);
+  });
+  const zuhause = async () => {
+    await knopf('Zurück zur Werkstatt').click();
+    return warte((s) => s.modus === 'bench' && s.wolke === null && s.im === null);
+  };
+  s = await zuhause();
+  pruefe('Zurück an der Werkbank', s.modus === 'bench' && s.im === null);
+  s = await warte((s) => s.sauber > 0.2);
+  pruefe('Die Karte zeigt den Fortschritt', s.sauber > 0.2 && (await page.getByText(/% sauber/).isVisible()) && (await knopf('Weiterputzen').isVisible()), `${s.sauber * 100} %`);
+  // Nichts darf sich ansammeln, wenn man oft wechselt
+  const mess = [];
+  for (let i = 0; i < 2; i++) {
+    await knopf('Weiterputzen').click();
+    await warte((s) => s.im && s.wolke === null);
+    s = await zuhause();
+    mess.push([s.geo, s.tex, s.prog]);
+  }
+  pruefe('Kein Speicher bleibt hängen', mess[1][0] <= mess[0][0] && mess[1][1] <= mess[0][1] && mess[1][2] <= mess[0][2], JSON.stringify(mess));
+  await page.evaluate(() => (window.__staubkorn.jar.bank = 1000));
+  await knopf(/Werkstatt/).click();
+  s = await warte((s) => s.offen);
+  pruefe('Zu Teures ist gesperrt', await knopf(/^Starker Motor für/).isDisabled());
+  await knopf(/^Feiner Filter für/).click();
+  s = await warte((s) => s.vorteile.yield === 1);
+  pruefe('Vorteil kaufen', s.vorteile.yield === 1 && s.glas < 200, `${s.glas.toFixed(0)} mg übrig`);
+  await knopf('Werkstatt schließen').click();
+  await neuLaden();
+  s = await sieh();
+  pruefe('Vorteile bleiben nach dem Neuladen', s.vorteile.yield === 1 && s.vorn === anfang);
+  // Ein fertiger PC, das Spiel war drei Stunden zu
+  const rate = 0.5;
+  await page.evaluate((r) => {
+    const g = window.__staubkorn, id = g.view.state.pcs[g.view.state.index].id, d = g.jar.pc(id), k = 'staubkorn-werkstatt';
+    g.jar.store(id, { ...d, finished: true, cleaned: 1, rate: r, bank: 0, tank: 0 });
+    g.jar.save();
+    const w = JSON.parse(localStorage.getItem(k));
+    w.at -= 3 * 3.6e6;
+    g.save = g.jar.save = () => {};
+    localStorage.setItem(k, JSON.stringify(w));
+  }, rate);
+  await neuLaden();
+  s = await sieh();
+  pruefe('Fertiger PC verdient auch bei geschlossenem Spiel', !!s.zurueck && Math.abs(s.zurueck.gain - rate * 3 * 3600) < 20, `+${s.zurueck?.gain} mg`);
+  await knopf('Weiter').click();
+  const vorher = await sieh();
+  s = await warte((s) => s.glas > vorher.glas + 0.5);
+  pruefe('Das Staubglas füllt sich beim Zuschauen', s.glas > vorher.glas + 0.5 && (await knopf('Reinschauen').isVisible()));
+};
+
 try {
-  if (art !== 'finale') await bis((s) => s.t > 1.6);
-  await { pc, touch, ausbau, stand, finale, seite }[art](await lies());
+  if (art === 'werkstatt' || art === 'seite') await { werkstatt, seite }[art]();
+  else {
+    if (art !== 'finale') await bis((s) => s.t > 1.6);
+    await { pc, touch, ausbau, stand, finale }[art](await lies());
+  }
   pruefe('Keine Fehler in der Konsole', fehler.length === 0, fehler.slice(0, 3).join(' | '));
 } finally {
   await browser.close();

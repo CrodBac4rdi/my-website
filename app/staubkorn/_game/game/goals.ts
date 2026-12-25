@@ -1,5 +1,5 @@
 import type { Spot } from '../cases/caseTypes';
-import { BALANCE, UPGRADES, type UpgradeId } from '../config/balance';
+import { BALANCE, type UpgradeId } from '../config/balance';
 import { clamp01 } from '../core/math';
 import type { Play } from './play';
 
@@ -21,12 +21,12 @@ export function nextGoal(p: Play): Goal | null {
   const { eco, machines, ropes, robot, content } = p, { dust } = p.stage;
   if (p.finished) return null;
   const dock = { x: content.dock.x, z: content.dock.z };
-  const bought = Object.values(eco.level).some((l) => l > 0), first = UPGRADES.tank.price[0];
+  const { bought, cheapest: first } = eco;
   if (eco.full) return { id: 'depot', text: 'Tank voll. Bring den Staub zum Depot', at: dock, progress: null };
   if (!bought) {
     if (eco.bank >= first) return { id: 'kaufen', text: 'Kauf dein erstes Upgrade', at: null, progress: null, shop: true };
     if (eco.bank + eco.tank >= first) return { id: 'depot', text: 'Bring den Staub zum Depot', at: dock, progress: null };
-    return { id: 'saugen', text: 'Saug den Staub vom Boden', at: null, progress: clamp01((eco.bank + eco.tank) / first) };
+    return { id: 'saugen', text: content.words.first, at: null, progress: clamp01((eco.bank + eco.tank) / first) };
   }
   /** Erst sparen, dann kaufen */
   const need = (id: UpgradeId, why: string): Goal => {
@@ -39,12 +39,12 @@ export function nextGoal(p: Play): Goal | null {
   const go = (id: string, text: string, at: Spot, progress: number | null): Goal => {
     const hop = ropes.leg(robot.pos, at);
     if (!hop) return { id, text, at, progress };
-    if (hop.up && !eco.level.hook) return need('hook', `für den Weg zur ${hop.anchor.name}`);
-    return { id: `${id}-seil`, text: hop.up ? `Mit dem Haken hinauf zur ${hop.anchor.name}` : 'Mit dem Seil wieder hinunter', at: hop.up ? hop.anchor.a : hop.anchor.b, progress: null };
+    if (hop.up && !eco.level.hook) return need('hook', `für den Weg ${hop.anchor.to}`);
+    return { id: `${id}-seil`, text: hop.up ? `Mit dem Haken hinauf ${hop.anchor.to}` : 'Mit dem Seil wieder hinunter', at: hop.up ? hop.anchor.a : hop.anchor.b, progress: null };
   };
   for (const m of machines.list) {
     if (machines.on.has(m.id)) continue;
-    if ('air' in m.by && !eco.level.air) return need('air', 'für die Pumpe');
+    if ('air' in m.by && !eco.level.air) return need('air', content.words.air);
     return go(m.id, m.goal, m.at, 'air' in m.by ? null : machines.progress(m));
   }
   let best = -1, zone = null as (typeof content.zones)[number] | null;

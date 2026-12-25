@@ -8,7 +8,7 @@ Dieses Dokument hält den Stand fest, damit eine neue Session ohne Vorwissen wei
 | Etappe | Inhalt | Stand |
 | --- | --- | --- |
 | 1 | Roboter, Saugen und Staub auf einem Stück Mainboard | fertig, abgenommen |
-| 2 | Case 2 (Glas-Tower) komplett mit Upgrades, Helfern und Spielstand | fertig, wartet auf Rückmeldung |
+| 2 | Case 2 (Glas-Tower) komplett mit Upgrades, Helfern und Spielstand | fertig und live, wartet auf Rückmeldung |
 | 3 | Werkstatt, Case 1 und Case 4 | offen |
 | 4 | Case 3 und 5 | offen |
 | 5 | Case 6 und 7, Sound, Balancing, Leistung | offen |
@@ -137,7 +137,7 @@ In der Seite hilft `pruef`: `setz(x, z, yaw, dreh)` stellt den Roboter hin, `kau
 
 ### Vor dem Live-Schalten
 
-1. `npx tsc --noEmit`, `npx eslint app/staubkorn`, `npm run build`, dann alle Prüfungen oben gegen `next start`.
+1. `npx tsc --noEmit`, `npx eslint app/staubkorn`, `npm run build`, dann alle Prüfungen oben gegen `next start`. Den Server nach jedem Build neu starten: Ein alter liefert veraltete Dateien, und das Spiel startet nicht.
 2. `git diff --stat main` darf nur `app/staubkorn/`, `STAUBKORN.md`, `package.json` und `package-lock.json` nennen, die beiden letzten nur mit `three`.
 3. HORIZON mit und ohne neuen Stand vergleichen: beide Stände bauen, dieselben Seiten am PC und auf dem iPhone fotografieren und die CSS-Dateien gegenüberstellen.
 

@@ -100,6 +100,7 @@ export class Stage {
       const pane = add(new THREE.PlaneGeometry(p.w, p.h), makePaneMaterial(sh, this.paneFade), false, 'Glasscheibe');
       pane.position.set(...p.at);
       if (p.flat) pane.rotation.x = -Math.PI / 2;
+      if (p.turned) pane.rotation.y = Math.PI / 2;
       pane.updateMatrix();
       pane.receiveShadow = false;
       pane.renderOrder = 9;

@@ -13,6 +13,8 @@ export interface BoardArtOptions {
   maskOverGlass: number;
   /** Papieretikett statt Platine: matt, glatt bedruckt, ohne Glasgewebe */
   paper?: boolean;
+  /** Mehrfarbiger Druck auf lackierter Platte: Farbe für „pad“ (unter den Linien) und für „silk“ */
+  inks?: readonly [pad: number, silk: number];
 }
 
 const CLEAR = 0.024;
@@ -343,7 +345,8 @@ export class BoardArt {
       size: new THREE.Vector2(W, H),
       maskOverCopper: new THREE.Color(this.opt.maskOverCopper),
       maskOverGlass: new THREE.Color(this.opt.maskOverGlass),
-      paper: this.opt.paper ? 1 : 0,
+      paper: this.opt.paper || this.opt.inks ? 1 : 0,
+      inks: this.opt.inks?.map((c) => new THREE.Color(c)),
     };
   }
 

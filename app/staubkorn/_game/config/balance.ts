@@ -109,12 +109,21 @@ export const MACHINES: Record<string, Record<string, { gain: number; rate: numbe
     card: { gain: 360, rate: 0.6 },
     pump: { gain: 340, rate: 0.6 },
   },
+  'table-pc': {
+    pump: { gain: 130, rate: 0.3 },
+    hub: { gain: 220, rate: 0.4 },
+    cpu: { gain: 260, rate: 0.5 },
+    ssd: { gain: 180, rate: 0.35 },
+    gpu: { gain: 360, rate: 0.6 },
+    rad: { gain: 340, rate: 0.6 },
+  },
 };
 
 /** Bonus für mit Druckluft freigepustete Teile, je Case */
 export const AIRED: Record<string, Record<string, number>> = {
   'buero-tower': { psu: 80, ram: 110, cards: 130, front: 120, cd: 120 },
   'glas-tower': { pump: 80, ram: 110, vrm: 110, front: 130, gpu: 130 },
+  'table-pc': { rad: 80, ram: 120, vrm: 120 },
 };
 
 /**

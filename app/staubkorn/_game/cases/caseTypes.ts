@@ -159,8 +159,8 @@ export interface CaseContent {
   shadow: { play: number; wide: number; ahead: number; behind: number };
   /** Totale: Blickpunkt, Ausschnitt in cm, Richtung */
   overview: { at: V3; w: number; h: number; yaw: number; pitch: number; swing: number };
-  /** Glasscheiben, die nur von außen zu sehen sind: Mitte, Breite (x), Höhe (y). `flat` = liegt, Höhe läuft dann in z */
-  panes: readonly { at: V3; w: number; h: number; flat?: boolean }[];
+  /** Glasscheiben, die nur von außen zu sehen sind: Mitte, Breite (x), Höhe (y). `flat` = liegt, Höhe läuft dann in z; `turned` = Breite läuft in z */
+  panes: readonly { at: V3; w: number; h: number; flat?: boolean; turned?: boolean }[];
   start: { x: number; z: number; yaw: number };
   dock: { x: number; z: number; yaw: number; jar: { x: number; y: number; z: number; r: number; h: number } };
   anchors: readonly Anchor[];

@@ -91,6 +91,7 @@ export class StandIn {
       const mat = makePaneMaterial(sh, { value: 1 }), pane = add(new THREE.PlaneGeometry(p.w, p.h), mat, false);
       pane.position.set(...p.at);
       if (p.flat) pane.rotation.x = -Math.PI / 2;
+      if (p.turned) pane.rotation.y = Math.PI / 2;
       pane.updateMatrix();
       pane.receiveShadow = false;
       pane.renderOrder = 9;

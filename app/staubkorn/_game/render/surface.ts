@@ -16,6 +16,8 @@ export interface PcbArt {
   maskOverGlass: THREE.Color;
   /** 1 = Papieretikett */
   paper: number;
+  /** Weitere Druckfarben statt blankem Metall und weißem Siebdruck, Oberfläche dann lackiert */
+  inks?: readonly THREE.Color[];
 }
 
 const VERT_PARS = /* glsl */ `
@@ -78,6 +80,9 @@ uniform vec2 uArtSize;
 uniform vec3 uMaskCu;
 uniform vec3 uMaskGl;
 uniform float uPaper;
+uniform vec3 uInkA;
+uniform vec3 uInkB;
+uniform float uInks;
 uniform mat4 uBoard;
 #endif
 varying vec3 vW;
@@ -197,6 +202,8 @@ vec3 sT, sB; vec2 sUv, sDx, sDy;
 }
 vec2 lDx = dFdx(vLuv), lDy = dFdy(vLuv);
 if (sTube) { sUv = vLuv; sDx = lDx; sDy = lDy; }
+// Holz mit Maserung quer
+else if (int(vMisc.x + 0.5) == 8 && vCol.a > 0.5) { sUv = sUv.yx; sDx = sDx.yx; sDy = sDy.yx; vec3 k = sT; sT = sB; sB = k; }
 float sSc = DET_SCALE[sLayer];
 // Holz: jede Lamelle ist aus einem anderen Brett
 if (sLayer == 8) sUv += floor(fract(vCol.rg * vec2(97.3, 71.9)) * 40.0) * vec2(3.7, 1.9);
@@ -269,16 +276,24 @@ vec3 sAlb = mix(uMaskGl * (0.72 + 0.5 * weave), uMaskCu * (0.9 + 0.2 * fl.a), cu
 float sRough = mix(mix(0.36, 0.30, cu), 0.56, uPaper) + 0.10 * (fl.a - 0.5);
 float sMetal = cu * 0.42 * (1.0 - uPaper);
 vec3 metalCol = mix(vec3(0.72, 0.72, 0.73), vec3(0.90, 0.62, 0.25), art2.g);
-sAlb = mix(sAlb, metalCol, ex);
-sMetal = mix(sMetal, 1.0, ex);
-sRough = mix(sRough, 0.30 + 0.14 * fl.r, ex);
-sAlb = mix(sAlb, vec3(0.70, 0.71, 0.66), ink);
-sMetal *= 1.0 - ink;
-sRough = mix(sRough, 0.62, ink);
+if (uInks > 0.5) {
+  // Mehrfarbendruck: Flächen zuerst, Linien obenauf, darüber Lack
+  sAlb = mix(mix(mix(uMaskGl, uInkB, ink), uInkA, ex), uMaskCu, cu * 0.94) * (0.97 + 0.06 * fl.a);
+  sRough = 0.40 + 0.12 * (fl.a - 0.5);
+  sMetal = 0.0;
+  ex = ink = 0.0;
+} else {
+  sAlb = mix(sAlb, metalCol, ex);
+  sMetal = mix(sMetal, 1.0, ex);
+  sRough = mix(sRough, 0.30 + 0.14 * fl.r, ex);
+  sAlb = mix(sAlb, vec3(0.70, 0.71, 0.66), ink);
+  sMetal *= 1.0 - ink;
+  sRough = mix(sRough, 0.62, ink);
+}
 float hole = smoothstep(0.35, 0.95, art2.r);
 sAlb *= 1.0 - 0.82 * hole;
 float sHold = 1.0;
-float sCoat = (1.0 - ex) * (1.0 - ink * 0.7) * (1.0 - 0.85 * uPaper);
+float sCoat = (1.0 - ex) * (1.0 - ink * 0.7) * (1.0 - 0.85 * uPaper + 0.35 * uInks);
 vec3 sEmit = vec3(0.0);
 `;
 
@@ -397,6 +412,9 @@ export function makeSurfaceMaterial(
       s.uniforms.uMaskCu = { value: o.art.maskOverCopper };
       s.uniforms.uMaskGl = { value: o.art.maskOverGlass };
       s.uniforms.uPaper = { value: o.art.paper };
+      s.uniforms.uInks = { value: o.art.inks ? 1 : 0 };
+      s.uniforms.uInkA = { value: o.art.inks?.[0] ?? new THREE.Color() };
+      s.uniforms.uInkB = { value: o.art.inks?.[1] ?? new THREE.Color() };
       s.uniforms.uBoard = { value: o.board ?? new THREE.Matrix4() };
     }
     s.vertexShader = defines + s.vertexShader

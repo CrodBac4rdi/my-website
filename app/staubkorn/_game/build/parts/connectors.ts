@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TAU } from '../../core/math';
 import type { Kit } from '../kit';
 import { v3 } from '../kit';
-import { circle, roundRect, smoothPath, type Surface } from '../meshBuilder';
+import { circle, type MeshBuilder, roundRect, smoothPath, type Surface } from '../meshBuilder';
 import { glow, S, segment, wire } from '../surfaces';
 
 /** Knopfzelle im Halter */
@@ -216,16 +216,18 @@ const SEG: readonly (readonly [number, number, number, number])[] = [
   [-0.115, 0.12, 0.042, 0.18], [-0.115, -0.12, 0.042, 0.18], [0, 0, 0.19, 0.042],
 ];
 
+/** Zwei Ziffern aus je sieben Leuchtsegmenten, `k` = Vergrößerung (1 = 0,5 cm hoch) */
+export function digits(m: MeshBuilder, slot: number, k = 1) {
+  for (let d = 0; d < 2; d++)
+    SEG.forEach(([x, z, w, h], s) => m.at(((d - 0.5) * 0.56 + x - z * 0.12) * k, 0, z * k, () => m.use(segment(slot + d * 7 + s)).box(w * k, 0.006, h * k, { bevel: 0.002 })));
+}
+
 /** Zweistellige Fehlercode-Anzeige: zeigt im Spiel den Reinigungsgrad. 14 Slots ab `slot`. */
 export function debugDisplay(k: Kit, slot: number) {
   const m = k.mesh;
   m.use(S.plasticGrey).box(1.28, 0.34, 0.86, { bevel: 0.02 });
   m.use({ color: 0x0c0c0e, rough: 0.22, metal: 0, bump: 0.1, pattern: 'scratched' }).box(1.2, 0.012, 0.78, { y: 0.338, bevel: 0.004 });
-  for (let d = 0; d < 2; d++)
-    for (let s = 0; s < 7; s++) {
-      const [x, z, w, h] = SEG[s];
-      m.at((d - 0.5) * 0.56 + x - z * 0.12, 0, z, () => m.use(segment(slot + d * 7 + s)).box(w, 0.006, h, { y: 0.347, bevel: 0.002 }));
-    }
+  m.at(0, 0.347, 0, () => digits(m, slot));
   k.art.rectLine(0, 0, 1.38, 0.96, 0.016);
   k.art.text('SAUBER %', 0, -0.57, 0.11, { weight: 700 });
   k.solid(1.28, 0.86, 0.35);

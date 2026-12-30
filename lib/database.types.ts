@@ -372,6 +372,30 @@ export type Database = {
         }
         Relationships: []
       }
+      staubkorn_saves: {
+        Row: {
+          backup: Json | null
+          rev: number
+          save: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          backup?: Json | null
+          rev?: number
+          save: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          backup?: Json | null
+          rev?: number
+          save?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_activities: {
         Row: {
           activity_type: string

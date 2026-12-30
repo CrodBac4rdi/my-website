@@ -1,5 +1,8 @@
-import type { Metadata, Viewport } from 'next';
+import type { Metadata } from 'next';
 import { StaubkornLoader } from './Loader';
+import { Rahmen } from './Rahmen';
+
+export { viewport } from './Rahmen';
 
 const title = 'Staubkorn';
 const description = 'Ein Reinigungsroboter, kaum größer als ein Fingernagel, saugt verstaubte PCs wieder sauber.';
@@ -20,35 +23,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
-  viewportFit: 'cover',
-  themeColor: '#07080a',
-};
-
-/**
- * Kopf, Fuß und Hinweise der Website stecken im gemeinsamen Layout. Hier bleiben sie von der ersten
- * Sekunde an weg, und nichts kann scrollen. Beim Verlassen verschwindet das Element samt Wirkung.
- */
-const STANDALONE = `
-html { overflow: hidden; overscroll-behavior: none; background: #07080a; }
-body { min-height: 0; background: none; }
-body > main { position: static; padding: 0; }
-body > :not(main, nextjs-portal) { display: none !important; }
-`;
-
-/** Nur für Vorleseprogramme */
-const HIDDEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' } as const;
-
 export default function StaubkornPage() {
-  return (
-    <>
-      <style>{STANDALONE}</style>
-      <h1 style={HIDDEN}>{title}</h1>
-      <StaubkornLoader />
-    </>
-  );
+  return <Rahmen title={title}><StaubkornLoader /></Rahmen>;
 }

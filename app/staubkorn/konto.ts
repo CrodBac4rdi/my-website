@@ -18,6 +18,9 @@ const refusal = (e: AuthError): Refusal => {
   }
 };
 
+/** Nur so viel, dass man das eigene Konto erkennt: Der Name steht im Spiel und landet sonst auf Bildschirmfotos und in Streams */
+const kurz = (email: string) => email.replace(/^(.)[^@]*/, '$1…');
+
 /** Das Konto der Website als Anschluss für das Spiel. Ohne Supabase-Schlüssel gibt es keins, das Spiel speichert dann nur auf dem Gerät. */
 export function konto(): AccountPort | undefined {
   if (!supabase) return undefined;
@@ -28,7 +31,7 @@ export function konto(): AccountPort | undefined {
       // Liest die Sitzung aus dem Cookie. Ob sie gilt, prüft die Datenbank bei jedem Zugriff selbst (RLS)
       const { data: { session }, error } = await auth.getSession();
       if (error) throw error;
-      return session && { id: session.user.id, name: session.user.email ?? 'HORIZON' };
+      return session && { id: session.user.id, name: session.user.email ? kurz(session.user.email) : 'HORIZON' };
     },
     async signIn(email, password) {
       const { error } = await auth.signInWithPassword({ email, password });

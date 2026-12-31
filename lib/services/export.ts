@@ -21,6 +21,7 @@ export async function getUserDataExport(supabase: Client, userId: string) {
     followersRes,
     notificationsRes,
     activitiesRes,
+    staubkornRes,
   ] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
     supabase
@@ -40,6 +41,7 @@ export async function getUserDataExport(supabase: Client, userId: string) {
     supabase.from('follows').select('follower_id, created_at').eq('following_id', userId),
     supabase.from('notifications').select('type, title, message, is_read, created_at').eq('user_id', userId),
     supabase.from('user_activities').select('activity_type, media_id, metadata, created_at').eq('user_id', userId),
+    supabase.from('staubkorn_saves').select('save, backup, updated_at').eq('user_id', userId).maybeSingle(),
   ]);
 
   return {
@@ -53,5 +55,6 @@ export async function getUserDataExport(supabase: Client, userId: string) {
     followers: followersRes.data ?? [],
     notifications: notificationsRes.data ?? [],
     activities: activitiesRes.data ?? [],
+    staubkorn: staubkornRes.data ?? null,
   };
 }

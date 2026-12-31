@@ -13,7 +13,8 @@ export function toCoverUrl(posterPath: string | null): string | null {
 }
 
 /**
- * Stellt sicher, dass ein Medien-Eintrag im `media`-Cache existiert (upsert).
+ * Stellt sicher, dass ein Medien-Eintrag im `media`-Cache existiert. Vorhandene Einträge bleiben,
+ * wie sie sind: Der Cache gehört allen, niemand darf ihn für andere überschreiben.
  * Notwendig vor jedem Insert, der per FK auf media(id) verweist
  * (user_watchlist, reviews, custom_list_items).
  */
@@ -23,6 +24,6 @@ export async function ensureMedia(supabase: Client, input: MediaMeta) {
     title: input.title,
     type: input.type,
     cover_url: toCoverUrl(input.posterPath),
-  });
+  }, { ignoreDuplicates: true });
   return { error };
 }

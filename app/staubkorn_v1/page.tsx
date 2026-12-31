@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Rahmen } from '../staubkorn/Rahmen';
+import { vorschau } from '../staubkorn/vorschau';
 import { StaubkornLoader } from './Loader';
 
 export { viewport } from '../staubkorn/Rahmen';
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   applicationName: title,
   keywords: null,
   alternates: { canonical: '/staubkorn_v1' },
-  openGraph: { type: 'website', siteName: title, locale: 'de_DE', url: '/staubkorn_v1', title },
+  ...vorschau('Staubkorn v1: tiny vacuum, filthy PCs', '/staubkorn_v1'),
   manifest: null,
   appleWebApp: { capable: true, title, statusBarStyle: 'black-translucent' },
   robots: { index: false, follow: false },

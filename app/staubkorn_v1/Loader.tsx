@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
+import { melde, zaehle } from '../staubkorn/anschluss';
 import { konto } from '../staubkorn/konto';
 import { Laden } from '../staubkorn/Laden';
 import './spiel/staubkorn.css';
@@ -11,5 +12,5 @@ const Spiel = dynamic(() => import('./spiel/staubkorn.js'), { ssr: false, loadin
 
 export function StaubkornLoader() {
   const [account] = useState(konto);
-  return <Spiel account={account} />;
+  return <Spiel account={account} count={zaehle} feedback={melde} />;
 }

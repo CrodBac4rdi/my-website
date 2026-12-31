@@ -32,5 +32,5 @@ export interface AccountPort {
   forgot?: string;
 }
 
-declare const StaubkornApp: ComponentType<{ account?: AccountPort }>;
+declare const StaubkornApp: ComponentType<{ account?: AccountPort; count?: (what: string) => void; feedback?: (text: string, about: Record<string, string | number>) => Promise<boolean> }>;
 export default StaubkornApp;

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { StaubkornLoader } from './Loader';
 import { Rahmen } from './Rahmen';
+import { vorschau } from './vorschau';
 
 export { viewport } from './Rahmen';
 
@@ -14,8 +15,7 @@ export const metadata: Metadata = {
   applicationName: title,
   keywords: null,
   alternates: { canonical: '/staubkorn' },
-  openGraph: { type: 'website', siteName: title, locale: 'de_DE', url: '/staubkorn', title, description },
-  twitter: { card: 'summary', title, description },
+  ...vorschau('Staubkorn: tiny vacuum, filthy PCs', '/staubkorn'),
   // „Zum Home-Bildschirm“ legt das Spiel ab, im Vollbild. Das Manifest der Website würde deren Startseite öffnen.
   manifest: null,
   appleWebApp: { capable: true, title, statusBarStyle: 'black-translucent' },

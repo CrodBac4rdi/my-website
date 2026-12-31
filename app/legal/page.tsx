@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { FileText, Code2, AlertTriangle, Database, Sparkles } from "lucide-react";
 import { pageMetadata } from '@/lib/seo';
 
@@ -52,7 +53,8 @@ export default function LegalPage() {
               <Code2 className="text-primary-400" /> TMDB API &amp; Credits
             </h2>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 p-6 bg-primary-600/10 border border-primary-700/30 rounded-xl">
-              {/* Die frühere Logo-URL von themoviedb.org liefert 403; offizielles Logo als Datei in /public ablegen. */}
+              {/* Offizielles Logo von themoviedb.org/about/logos-attribution, selbst gehostet (Hotlinks liefern 403) */}
+              <Image src="/tmdb-logo.svg" alt="The Movie Database (TMDB)" width={110} height={79} className="shrink-0" />
               <div className="space-y-2">
                 <p className="text-lg font-bold text-fg">The Movie Database (TMDB)</p>
                 <p className="text-muted leading-relaxed italic">
